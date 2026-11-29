@@ -75,11 +75,10 @@ static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_
 static const int picture_items[] = { ITEM_PIC_LOOK, ITEM_PIC_BRIGHT, ITEM_PIC_CONTRAST, ITEM_PIC_GAMMA, ITEM_PIC_SAT,
                                      ITEM_PIC_RESET, ITEM_BACK };
 static const int sound_items[] = { ITEM_VOLUME, ITEM_3D, ITEM_HRTF, ITEM_BACK };
-/* Orta's ITEM_BOX (Pandora's Box unlocks) and ITEM_LOGOS (skip the boot
- * logos) are out of the list until GunValkyrie has hooks of its own for them;
- * ITEM_RUMBLE too: Mad Dash never sets a controller's motors (no
- * XInputSetState call). */
-static const int gameplay_items[] = { ITEM_LAUNCHER, ITEM_BACK };
+/* ITEM_LOGOS: src/guest/intro_skip.c. Orta's ITEM_BOX (Pandora's Box
+ * unlocks) is out of the list, and ITEM_RUMBLE until GunValkyrie's rumble
+ * is checked. */
+static const int gameplay_items[] = { ITEM_LOGOS, ITEM_LAUNCHER, ITEM_BACK };
 /* Android's on-screen controls (src/android/touch_controls.c). */
 static const int touch_items[] = { ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_BACK };
 #ifdef __ANDROID__

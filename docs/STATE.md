@@ -55,7 +55,10 @@ Facts: `docs/gunvalkyrie-facts.md`.
   CMGameGL's projection and frustum (JSRF's way); `d3d_hle.c` narrows
   every screen-space draw back to 4:3 (`hud_squeeze`), full-width ones too
   when textured (pictures), not when flat (fades). HUD Edges puts each
-  HUD draw out to the side its middle is on. Open: the camera-attached
+  HUD draw out to the side its middle is on; a fade from black is not a
+  menu's dimming (the HUD went out to the edges in view as a stage's
+  fade-in ended). Skip Logos: `src/guest/intro_skip.c`, a press during
+  the boot logos ends them. Open: the camera-attached
   frame (the two dark pillars) stays at the 4:3 edges.
 - Frame interpolation (the renderer's, Mad Dash's): it blends only frames
   marked for it, and the mark is now "the game set its 3D view up this
@@ -98,8 +101,10 @@ Facts: `docs/gunvalkyrie-facts.md`.
 - Cloud: gdb (`thread apply all bt`) on a stuck run names the game
   functions; lavapipe (`apt-get install mesa-vulkan-drivers`),
   `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`; `GVR_FAST=4`,
-  `GVR_SCREENSHOT=dir`, `GVR_CAPTURE=frame`, `GVR_INPUT_SCRIPT` (they
-  need the D3D and input hooks).
+  `GVR_SCREENSHOT=dir` (`GVR_SCREENSHOT_FROM`/`_EVERY`), `GVR_CAPTURE=frame`,
+  `GVR_INPUT_SCRIPT`, `GVR_NO_DRAW=1`, `GVR_HUD_LOG=frame` (each HUD
+  draw's bounds and side). A new game reaches play near frame 3500 with
+  `S="1500:start:8"` plus `:a:8` every 150 frames from 1650 to 6600.
 - Before pushing C changes, check that they build for Windows:
   `x86_64-w64-mingw32-gcc -fsyntax-only` on the changed files (package
   gcc-mingw-w64-x86-64, the include paths from `build/dev/build.ninja`).

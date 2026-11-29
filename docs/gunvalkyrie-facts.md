@@ -194,3 +194,16 @@ default.xbe's (the only one recognised).
   that frame.
 - In the cloud a new game needs Media\SOUNDADX.BIN and SOUNDWAV.BIN: without
   them the sound manager (0x0010CA70) waits for good at the stage load.
+
+## Boot logos and stage start
+
+- Three logo scenes (base vtable 0x001C5098, update 0x00045720): Sega
+  (vtable 0x001C50AC, update 0x00045930), Smilebit (0x001C50B8,
+  0x00045960), CRI ADX (0x001C50C4, 0x000459D0, then the title once the
+  loader is idle). Each counts its frames at this+0x14 and ends past 0xF0
+  (fade in to 60, out from 180); none takes a press. Their pictures are
+  texture-name indices 0x94, 0x95 and 0x96-0x98 (`adx640nb/pb/vb`) of
+  the name table at 0x00223A28, loaded by 0x00045440.
+- A stage starts behind an untextured black full-screen quad: opaque for
+  about 20 frames, then its alpha falls by 12 a frame to 0, with the HUD
+  drawn under it (frames ~3470-3510 of a scripted new game).
