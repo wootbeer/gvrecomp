@@ -1,0 +1,30 @@
+From: GunValkyrie Recomp
+Subject: [PATCH] NtAllocateVirtualMemory: whole pages
+
+The console's kernel rounds an allocation up to whole pages and reports
+the rounded size back. The bridge took exactly the size asked for from
+the heap, so the next heap block could start in the last page of the
+region; when the title then made its region read-only, the host page
+protection covered the start of the neighbour too, and the heap faulted
+zeroing a block it handed out there (GunValkyrie protects its resources
+read-only between uses; the fault came in a DirectSound buffer's alloc).
+Round the size up and report it, as the console does.
+---
+--- a/src/kernel/kernel_bridge.c
++++ b/src/kernel/kernel_bridge.c
+@@ -1052,6 +1052,15 @@
+      * two. This clamp is enough for a title that reserves generously and
+      * commits little, and it fails loudly and later rather than silently and
+      * at startup if one does not. */
++    /* Whole pages, as the console's kernel gives them (it rounds the size up
++     * and reports the rounded size back through RegionSize). Taken as asked,
++     * the heap put the next block in the same page as the end of this one,
++     * and a title that then made its region read-only (NtProtectVirtualMemory
++     * applies to whole host pages) made the start of its neighbour read-only
++     * too: GunValkyrie protects its resources this way, and the heap faulted
++     * zeroing a block it handed out from such a page. */
++    if (size <= 0xFFFFF000u)
++        size = (size + 0xFFFu) & ~0xFFFu;
+     uint32_t xbox_va = xbox_HeapAlloc(size, 4096);
+     if (!xbox_va && (alloc_type & 0x2000) && !(alloc_type & 0x1000)) {
+         /* A pure reservation too big for the heap. Take it from the mapped

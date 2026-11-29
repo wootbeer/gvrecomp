@@ -10,13 +10,15 @@ Android package `io.github.wootbeer.gvrecomp`). The game recompiles
 renderer, opens controller port 1, and with the front end's data (the
 owner's subset of `data\xbox\`) shows its logos, intro, title screen and
 attract demo in the cloud; plays into Stage 1 on the owner's Windows PC.
-DirectSound and CRI are in; sound untested (the cloud has no sound banks).
+DirectSound and CRI are in: sound plays on the owner's PC (first run
+crashed in the heap after a while; patch 0049, to confirm).
 Facts: `docs/gunvalkyrie-facts.md`.
 
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0048. `.data`, `EFFDATA` and `DOLBY` are
+  xboxrecomp and patches 0001-0049 (0049, found here:
+  NtAllocateVirtualMemory hands out whole pages). `.data`, `EFFDATA` and `DOLBY` are
   excluded from the code sweep. Two seeds from the first boot
   (`tools/gvr_seeds.json`).
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump

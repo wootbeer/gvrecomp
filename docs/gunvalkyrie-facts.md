@@ -141,3 +141,14 @@ default.xbe's (the only one recognised).
   CRI never got that far and the game ran silently.
 - Its sound banks are `Media\SOUNDADX.BIN` (ADX) and `Media\SOUNDWAV.BIN`;
   without them it creates no buffers and runs silently.
+
+## Memory protection
+
+- The game toggles its own resource memory read-only (0x2) and back
+  (0x4) through XAPI's VirtualProtect (0x0017AD6C, from 0x0015C460-
+  0x0015FF40): about 20,000 NtProtectVirtualMemory calls in a few minutes,
+  the first on 192 KB at 0x01091000.
+- With NtAllocateVirtualMemory blocks not rounded to whole pages, the
+  heap's next block shared the last page of such a region; on Windows the
+  heap then faulted zeroing a DirectSound buffer it handed out there
+  (guest 0x0164D300, page offset 0x300). Patch 0049 rounds to pages.
