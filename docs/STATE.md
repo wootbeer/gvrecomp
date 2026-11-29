@@ -52,7 +52,9 @@ Facts: `docs/gunvalkyrie-facts.md`.
 - Widescreen (Aspect 16:9 / 21:9): `src/guest/widescreen.c` widens
   CMGameGL's projection and frustum (JSRF's way); `d3d_hle.c` narrows
   every screen-space draw back to 4:3 (`hud_squeeze`), full-width ones too
-  when textured (pictures), not when flat (fades). HUD Edges works.
+  when textured (pictures), not when flat (fades). HUD Edges puts each
+  HUD draw out to the side its middle is on. Open: the camera-attached
+  frame (the two dark pillars) stays at the 4:3 edges.
 - Frame interpolation (the renderer's, Mad Dash's): it blends only frames
   marked for it, and the mark is now "the game set its 3D view up this
   frame" (CMGameGL's projection setter ran, ~3 times a gameplay frame;

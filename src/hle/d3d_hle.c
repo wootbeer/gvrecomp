@@ -2308,19 +2308,13 @@ static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t 
 /* 2D on a wider screen. The game lays its 2D out for 4:3 in a frame the
  * window shows wider, so each screen-space draw is squeezed back by 4:3
  * over the screen's shape. About the middle (Display > HUD Centered: the
- * 4:3 layout in the middle of the screen), or with Edges, for a sprite
- * in the top or bottom third: about the screen's left edge if it starts in
- * the left third and does not reach the right third, about the right edge
- * for the mirror case, else about the middle. The radar and the gauges go
- * out to the sides, whole; menus and story text (across the middle) stay,
- * and so does all of a menu's or a cutscene's frame (hud_menu). A
- * sprite as wide as the screen (a background) is left as it is. Things
- * placed by the camera (the reticle, lock-on marks) are not sprites of the
- * routine. The factor in *k (1: none) and the point it is about, in
- * normalised x (-1 left, 0 middle, 1 right), in *anchor. */
+ * 4:3 layout in the middle of the screen), or with Edges out to the side
+ * its middle is on (below). A sprite as wide as the screen is a backdrop
+ * or a picture (below). The factor in *k (1: none) and the point it is
+ * about, in normalised x (-1 left, 0 middle, 1 right), in *anchor. */
 static void hud_squeeze(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, float *k, float *anchor)
 {
-    float b[4], w3;
+    float b[4];
     int rtw, rth;
 
     *k = 1.0f;
@@ -2351,12 +2345,19 @@ static void hud_squeeze(uint32_t base, uint32_t stride, uint32_t first, uint32_t
         return;
     }
     *k = (4.0f / 3.0f) / gvr_widescreen_ratio();
-    if (gvr_settings_get()->hud_edges && !hud_menu() &&
-        (b[3] <= (float)rth / 3.0f || b[1] >= 2.0f * (float)rth / 3.0f)) {
-        w3 = (float)rtw / 3.0f;
-        if (b[0] < w3 && b[2] <= 2.0f * w3)
+    /* HUD Edges, in play (not a menu): each draw goes out to the side its
+     * middle is on. GunValkyrie's HUD is a few 2D draws, each a batch of
+     * one gauge's pieces from the HUD atlas (the left gauge with its blue
+     * tube, the right one, the red bar), and they reach into the screen's
+     * middle band, so Orta's rule (a sprite wholly in the top or bottom
+     * third, then by thirds across) moved only the small pipe at the left.
+     * By its middle, a whole gauge moves together; what is centred (the
+     * CAUTION sign, text boxes) stays. */
+    if (gvr_settings_get()->hud_edges && !hud_menu()) {
+        float mid = (b[0] + b[2]) * 0.5f;
+        if (mid < (float)rtw * 0.45f)
             *anchor = -1.0f;
-        else if (b[2] > 2.0f * w3 && b[0] >= w3)
+        else if (mid > (float)rtw * 0.55f)
             *anchor = 1.0f;
     }
 }

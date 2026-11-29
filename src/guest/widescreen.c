@@ -93,6 +93,19 @@ void sub_00154740(void)
 {
     MEMF(PROJ_M00) = view_squeeze();
     views_this_frame++;
+    {   /* GVR_VIEW_LOG: which camera objects set their view up, and how */
+        static int n;
+        const char *at = SDL_getenv("GVR_VIEW_LOG");
+        uint64_t gvr_gfx_frame_count(void);
+        if (n < 60 && at && gvr_gfx_frame_count() >= (uint64_t)SDL_strtoull(at, NULL, 10)) {
+            uint32_t self = g_ecx;
+            n++;
+            SDL_Log("widescreen: setup this=%08x from %08x fov-tan %g +58 %g +5c %g +60 %g vp %d,%d %dx%d", self,
+                    MEM32(g_esp), MEMF(self + 0x54), MEMF(self + 0x58), MEMF(self + 0x5C), MEMF(self + 0x60),
+                    (int32_t)MEM32(VIEWPORT), (int32_t)MEM32(VIEWPORT + 4), (int32_t)MEM32(VIEWPORT + 8),
+                    (int32_t)MEM32(VIEWPORT + 12));
+        }
+    }
     sub_00154740_gen();
 }
 

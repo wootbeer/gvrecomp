@@ -164,3 +164,23 @@ default.xbe's (the only one recognised).
 - Most 3D is fixed function (SetTransform), some vertex programs. 2D is
   pre-transformed (XYZRHW); the boot logos are full-screen quads (-192 to
   832) with the logo in the middle of a 1024x1024 texture.
+
+## The HUD (seen at 16:9 in Valley 1, frame capture)
+
+- The gauges are a handful of pre-transformed 2D draws at the end of the
+  frame, each a batch of one gauge's quads from the HUD atlas (A8R8G8B8
+  512x512): the left gauge with its blue tube and counter, the bottom
+  right one, the red and blue bars as untextured quads, the small pipe at
+  the bottom left. HUD Edges places each by its middle (d3d_hle.c).
+- The CAUTION sign and the lock-on brackets are 3D, near the camera
+  (CMGameGL 0x00156482, world identity, blended, no z write).
+- The two dark pillars at the 4:3 edges are a camera-attached 3D frame
+  (CMGameGL 0x001568AF: 647 vertices opaque, 441 blended, 15), drawn with
+  the same camera setup as the scene, so the wider view leaves them at
+  their 4:3 places. Not moved yet.
+- One camera object (0x00F85330) is set up about three times a frame from
+  0x0015491B and 0x00154960, the same field of view (tan 0.766 in play),
+  only the near plane differing. GVR_VIEW_LOG=frame logs 60 setups from
+  that frame.
+- In the cloud a new game needs Media\SOUNDADX.BIN and SOUNDWAV.BIN: without
+  them the sound manager (0x0010CA70) waits for good at the stage load.
