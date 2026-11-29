@@ -53,6 +53,11 @@ Facts: `docs/gunvalkyrie-facts.md`.
   CMGameGL's projection and frustum (JSRF's way); `d3d_hle.c` narrows
   every screen-space draw back to 4:3 (`hud_squeeze`), full-width ones too
   when textured (pictures), not when flat (fades). HUD Edges works.
+- Frame interpolation (the renderer's, Mad Dash's): it blends only frames
+  marked for it, and the mark is now "the game set its 3D view up this
+  frame" (CMGameGL's projection setter ran, ~3 times a gameplay frame;
+  widescreen.c). 2D is never blended. Blended pictures checked in the
+  cloud (GVR_CAPTURE_INTERP); smoothness to judge on the owner's PC.
 - `src/hle/d3d_calltrace.c`: a tracing hook on each of the 73 D3D entry
   points the game calls (`GVR_D3D_TRACE=first-last` frames), made by
   `tools/gen_d3d_calltrace.py --symbols build/xdk_symbols.txt` (the

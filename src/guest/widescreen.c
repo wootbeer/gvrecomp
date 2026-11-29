@@ -31,6 +31,7 @@
 #include "recomp_types.h"
 #include "config.h"
 
+#include <SDL3/SDL.h>
 #include <math.h>
 
 #define PROJ_M00  0x0022ACD0u   /* the projection's x scale */
@@ -57,7 +58,22 @@ bool gvr_widescreen_needs_restart(void)
     return false;
 }
 
-void gvr_widescreen_frame(void) {}
+/* Frame interpolation blends a frame only when the game set its 3D view up
+ * in it (the projection setter ran): gameplay, the title's and intro's 3D.
+ * Called at Swap for the frame being handed over. */
+void gvr_gfx_set_race(bool race);
+static int views_this_frame;
+
+void gvr_widescreen_frame(void)
+{
+    static int logged;
+    if (logged < 20 && SDL_getenv("GVR_VIEW_LOG")) {
+        logged++;
+        SDL_Log("widescreen: %d projection setups this frame", views_this_frame);
+    }
+    gvr_gfx_set_race(views_this_frame > 0);
+    views_this_frame = 0;
+}
 
 /* The x scale for the view: (4/3) / aspect for the whole picture, 1 for a
  * window in a sub-rectangle (a few pixels off the corner, a shake, is
@@ -76,6 +92,7 @@ extern void sub_00154740_gen(void);
 void sub_00154740(void)
 {
     MEMF(PROJ_M00) = view_squeeze();
+    views_this_frame++;
     sub_00154740_gen();
 }
 
