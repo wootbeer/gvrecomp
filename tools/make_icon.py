@@ -9,6 +9,7 @@ wooden grip -- on a dark round badge with a brass rim.
 Our own drawing (paths below), so the icon carries nothing from the game.
 Needs Pillow.
 """
+import math
 import os
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -127,14 +128,17 @@ def shape(cmds, fit=1.0, dy=0):
 # The wing: the first icon's left wing, larger, rising up and back, its
 # stepped feathers clear of the pistol, which crosses only its root.
 WING_ROOT = (500, 560)          # in WING's own coordinates
-WING_AT, WING_SCALE = (700, 710), 1.3
+WING_AT, WING_SCALE, WING_TILT = (700, 730), 1.6, 20   # tilt: degrees clockwise
 
 
 def wing_points(fit):
+    a = math.radians(WING_TILT)
+    c, s_ = math.cos(a), math.sin(a)
     pts = []
     for x, y in path(WING):
-        x = WING_AT[0] + (x - WING_ROOT[0]) * WING_SCALE
-        y = WING_AT[1] + (y - WING_ROOT[1]) * WING_SCALE
+        dx, dy = (x - WING_ROOT[0]) * WING_SCALE, (y - WING_ROOT[1]) * WING_SCALE
+        x = WING_AT[0] + dx * c - dy * s_
+        y = WING_AT[1] + dx * s_ + dy * c
         pts.append((512 + (x - 512) * fit, 512 + (y - 512) * fit))
     return pts
 
