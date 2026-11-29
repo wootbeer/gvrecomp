@@ -22,9 +22,9 @@ CORE = (255, 255, 255)                      # white-hot middle
 
 
 def letters(fit):
-    """The letters as a tube bender would make them: radiused bends only
-    (glass takes no sharp corner), each letter its own tube with flourishes
-    at its ends. Returns the tubes' centre lines on the 1024 square, scaled
+    """The letters as a tube bender would make them: squared off, each
+    letter its own tube with its ends cut straight, and only the tight bends
+    glass needs at the corners. Returns the tubes' centre lines on the 1024 square, scaled
     about its middle by `fit`."""
     def p(x, y):
         return 512 + (x - 512) * fit, 512 + (y - 512) * fit
@@ -39,25 +39,25 @@ def letters(fit):
                 for t in (i / n for i in range(n + 1))]
 
     y0, y1 = 330, 694                            # cap height
-    # G: squared and narrow. It starts in a hook below the top bar's right
-    # end, bends up into the bar, runs round on wide bends, up the right
-    # side, in along the crossbar, and ends in a short tail bent down.
-    x0, x1, rc = 236, 484, 66
-    ym, xbar = 524, 376
-    g = arc(x1 - 30, y0 + 30, 30, -60, 90, 8)    # the hook at the top right
+    # G: squared and narrow, ends cut straight. From the top bar's right
+    # end, round the left on tight bends, up the right side to the middle,
+    # and straight in along the crossbar.
+    x0, x1, rc = 236, 484, 40
+    ym, xbar = 524, 372
+    g = [p(x1, y0)]
     g += arc(x0 + rc, y0 + rc, rc, 90, 180)      # top left
     g += arc(x0 + rc, y1 - rc, rc, 180, 270)     # bottom left
     g += arc(x1 - rc, y1 - rc, rc, 270, 360)     # bottom right
-    g += arc(x1 - 36, ym + 36, 36, 0, 90, 6)     # up the right side, bent in
-    g += arc(xbar, ym + 30, 30, 90, 180, 6)      # the crossbar's end, bent down
-    g += [p(xbar - 30, ym + 62)]                 # its tail
-    # V: narrow, a rounded point, each stroke's top curled outward.
-    vl, vb, vr = (548, y0 + 18), (658, y1), (768, y0 + 18)
-    k = 0.15
-    v = arc(vl[0] - 26, vl[1], 26, -10, 120, 6)[::-1]        # left curl, into the stroke
-    v += bezier((vb[0] + (vl[0] - vb[0]) * k, vb[1] + (vl[1] - vb[1]) * k), (vb[0], vb[1] + 6),
-                (vb[0] + (vr[0] - vb[0]) * k, vb[1] + (vr[1] - vb[1]) * k))
-    v += arc(vr[0] + 26, vr[1], 26, 190, 60, 6)              # right curl, out of the stroke
+    g += arc(x1 - rc, ym + rc, rc, 0, 90)        # up the right side, in to the bar
+    g += [p(xbar, ym)]
+    # V: squared too -- two straight strokes down to a short flat bottom,
+    # ends cut straight.
+    vl, vr = (548, y0), (768, y0)
+    bl, br = (634, y1), (682, y1)                # the flat bottom's corners
+    v = [p(*vl)]
+    v += bezier((bl[0] - (bl[0] - vl[0]) * 0.1, bl[1] - (bl[1] - vl[1]) * 0.1), bl, (bl[0] + 14, bl[1]), 6)
+    v += bezier((br[0] - 14, br[1]), br, (br[0] + (vr[0] - br[0]) * 0.1, br[1] - (br[1] - vr[1]) * 0.1), 6)
+    v += [p(*vr)]
     return [g, v]
 
 
