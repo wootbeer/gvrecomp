@@ -1,8 +1,7 @@
-"""Draws the app icon: an iron-maiden Valkyrie in red-orange with a dark
-outline. A great hooded arch with rigid wing-fins at its shoulders runs
-down on each side as a long arm ending in a rifle barrel; inside it stands
-the maiden, a visored head over a rigid bell-shaped dress. Details are cut
-out as gaps.
+"""Draws the app icon: a great domed hood filling the top half, two small
+swept wing-fins on its crown, thin limbs splaying down from under it (the
+outer pair ending as rifle barrels), and between them a small girl in a
+bell-shaped dress. Red-orange with a dark outline; details cut out as gaps.
 
     python tools/make_icon.py        writes icons/app.png, icons/app.ico and
                                      the Android launcher images
@@ -46,38 +45,38 @@ def path(cmds):
     return pts
 
 
-# Coordinates on a 1024 square, the figure facing us. Left-hand pieces;
-# the right ones are their mirror images.
-# The hood's left half: an arch from the crest, down the side as a long arm
-# that narrows to a rifle barrel at the bottom.
-HOOD = ["M", 512, 96,
-        "L", 494, 118,                              # crest
-        "C", 380, 125, 285, 200, 262, 320,          # outer curve of the hood
-        "C", 250, 380, 250, 440, 256, 500,          # shoulder, down the side
-        "L", 262, 640,                              # the arm
-        "L", 250, 660, "L", 252, 700,               # the fist
-        "L", 268, 708,
-        "L", 266, 928, "L", 286, 928,               # the barrel, down
-        "L", 290, 708,
-        "L", 304, 700, "L", 306, 662, "L", 298, 640,
-        "L", 304, 505,                              # inner side of the arm, up
-        "C", 302, 420, 312, 330, 350, 262,          # inner curve of the hood
-        "C", 395, 192, 450, 168, 512, 165,
-        "L", 512, 96]
-# A rigid wing-fin at the hood's shoulder, swept up and out.
-FIN = ["M", 300, 220, "L", 150, 120, "L", 228, 228, "L", 132, 205,
-       "L", 236, 285, "L", 268, 290, "L", 300, 220]
-# The maiden inside: head, collar, and a bell-shaped dress.
-MAIDEN = ["M", 512, 228,
-          "C", 472, 228, 450, 258, 452, 296,        # head
-          "C", 454, 330, 474, 352, 494, 358,
-          "L", 492, 378,                            # neck
-          "C", 455, 384, 425, 395, 410, 420,        # shoulders, small
-          "C", 404, 440, 410, 460, 420, 470,
-          "C", 432, 560, 420, 650, 380, 760,        # the bell
-          "C", 360, 815, 350, 850, 352, 872,
-          "L", 512, 880,
-          "L", 512, 228]
+# Coordinates on a 1024 square, facing us. Left-hand pieces; the right
+# ones are their mirror images.
+# The dome's left half, with a notch cut at its crest.
+DOME = ["M", 470, 150,                       # the notch's left corner
+        "C", 330, 160, 205, 250, 165, 380,   # the dome's curve
+        "C", 150, 430, 150, 490, 162, 540,   # its side, drooping like a hood
+        "C", 230, 520, 300, 480, 380, 470,   # the underside, arching up
+        "C", 430, 465, 480, 464, 512, 464,
+        "L", 512, 200,                       # up the middle to the notch's floor
+        "L", 488, 200,
+        "L", 470, 150]
+# A small swept wing-fin rising from the dome's crown.
+FIN = ["M", 410, 172, "L", 300, 40, "L", 372, 108, "L", 290, 86,
+       "L", 362, 150, "L", 300, 140, "L", 380, 186, "L", 410, 172]
+# The outer limb: from the hood's lower corner, splaying down and out,
+# ending as a rifle barrel.
+LIMB_OUT = ["M", 168, 548, "L", 210, 528,
+            "L", 150, 800,                    # the limb
+            "L", 122, 935, "L", 106, 932,     # the barrel
+            "L", 118, 795, "L", 168, 548]
+# The inner limb: from under the dome, down and out, a pointed foot.
+LIMB_IN = ["M", 322, 486, "L", 364, 478, "L", 268, 860, "L", 244, 890,
+           "L", 240, 860, "L", 322, 486]
+# The girl: a round head and a bell-shaped dress.
+GIRL = ["M", 512, 540,
+        "C", 485, 540, 470, 560, 470, 584,   # head
+        "C", 470, 607, 485, 622, 500, 626,
+        "L", 498, 640,                       # neck
+        "C", 470, 644, 452, 656, 448, 678,   # shoulders
+        "C", 440, 760, 418, 830, 392, 900,   # the bell
+        "L", 512, 906,
+        "L", 512, 540]
 
 
 def mirror(cmds):
@@ -112,33 +111,22 @@ OUTLINE = (38, 12, 8, 255)
 
 
 def emblem(fit):
-    """The Valkyrie in red-orange, her details cut out as gaps, with a dark
-    outline, transparent around her, on the 1024 square."""
-    def at(x, y):
-        return 512 + (x - 512) * fit, 512 + (y - 512) * fit
-    fins = mask([FIN, mirror(FIN)], fit, 0)
-    hood = mask([HOOD, mirror(HOOD)], fit, 0)
-    maiden = mask([MAIDEN, mirror(MAIDEN)], fit, 0)
+    """The figure in red-orange, its details cut out as gaps, with a dark
+    outline, transparent around it, on the 1024 square."""
+    parts = [mask([p, mirror(p)], fit, 0) for p in (FIN, DOME, LIMB_OUT, LIMB_IN, GIRL)]
     # Parts laid on each other, each cutting a gap around the next.
-    shape_ = fins
-    for part, gap in ((hood, 15), (maiden, 19)):
-        shape_ = ImageChops.subtract(shape_, part.filter(ImageFilter.MaxFilter(gap)))
+    shape_ = parts[0]
+    for part in parts[1:]:
+        shape_ = ImageChops.subtract(shape_, part.filter(ImageFilter.MaxFilter(15)))
         shape_ = ImageChops.lighter(shape_, part)
-    # Cut details: her visor, the collar line, the dress's centre seam and
-    # a band at the waist; a seam down the middle of the hood's crest.
-    det = Image.new("L", (S, S), 0)
-    d = ImageDraw.Draw(det)
-    d.rectangle((*at(462, 288), *at(562, 306)), fill=255)            # visor
-    d.rectangle((*at(418, 400), *at(606, 410)), fill=255)            # collar
-    d.rectangle((*at(507, 420), *at(517, 880)), fill=255)            # centre seam
-    d.rectangle((*at(420, 520), *at(604, 534)), fill=255)            # waist band
-    shape_ = ImageChops.subtract(shape_, ImageChops.multiply(det, maiden))
     # The colour: red-orange, lighter towards the top.
     grad = Image.linear_gradient("L").resize((S, S))
     colour = Image.composite(Image.new("RGBA", (S, S), RED + (255,)),
                              Image.new("RGBA", (S, S), RED_LIGHT + (255,)), grad)
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    outline = ImageChops.lighter(ImageChops.lighter(fins, hood), maiden)
+    outline = parts[0]
+    for part in parts[1:]:
+        outline = ImageChops.lighter(outline, part)
     img.paste(OUTLINE, (0, 0), outline.filter(ImageFilter.MaxFilter(13)))
     img.paste(colour, (0, 0), shape_)
     return img
