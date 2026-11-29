@@ -134,6 +134,15 @@ static bool gamma_dirty = true;
 
 static const char *shot_dir;
 static int shot_every = 1;
+static uint64_t shot_from;      /* GVR_SCREENSHOT_FROM: the first frame shot */
+
+/* GVR_SCREENSHOT=dir: 300 frames, every GVR_SCREENSHOT_EVERY-th from
+ * GVR_SCREENSHOT_FROM (0). */
+static bool shot_at(uint64_t frame)
+{
+    return shot_dir && frame >= shot_from && frame - shot_from <= 300 * (uint64_t)shot_every &&
+           (frame - shot_from) % (uint64_t)shot_every == 0;
+}
 
 /* F11 dumps every thread's stack (hangs). F12 (or GVR_CAPTURE=frame): log every command of the next frame
  * ("capture:" lines) and save it as capture_<frame>.bmp in the working
@@ -3173,6 +3182,8 @@ static bool init_here(int width, int height)
     every = getenv("GVR_SCREENSHOT_EVERY");
     if (every && atoi(every) > 0)
         shot_every = atoi(every);
+    if (getenv("GVR_SCREENSHOT_FROM"))
+        shot_from = (uint64_t)atoll(getenv("GVR_SCREENSHOT_FROM"));
     return true;
 }
 
@@ -7378,7 +7389,7 @@ bool gvr_gfx_present(void)
          * screenshotted, so a debugging run reaches a stage at the game's
          * own pace on a slow (software) GPU. */
         static int no_draw = -1;
-        bool shot = shot_dir && frames <= 300 * (uint64_t)shot_every && frames % (uint64_t)shot_every == 0;
+        bool shot = shot_at(frames);
         if (no_draw < 0)
             no_draw = getenv("GVR_NO_DRAW") && atoi(getenv("GVR_NO_DRAW")) != 0;
         if (no_draw && !shot && frames != capture_frame && frames + 1 != capture_frame) {
@@ -7392,7 +7403,7 @@ bool gvr_gfx_present(void)
 
 static bool shot_frame(const frame_data *f)
 {
-    return shot_dir && f->frame <= 300 * (uint64_t)shot_every && f->frame % (uint64_t)shot_every == 0;
+    return shot_at(f->frame);
 }
 
 /* Main thread: draw a handed-over frame and present it; with prev, the

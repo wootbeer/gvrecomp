@@ -347,6 +347,7 @@ static void peek_guest(void)
  * is at the side for a third of a second as the menu opens. Swap counts
  * the frames. */
 static bool hud_bars_frame, hud_bars_before, hud_backdrop_frame;
+static int hud_dark_frame = -1, hud_dark_before = -1;  /* a dark full-screen sprite's alpha, -1: none */
 static int hud_backdrop_run;        /* frames in a row with a backdrop, to the last Swap */
 static char hud_menu_why[96];       /* the last backdrop or the bars, for the log */
 
@@ -384,6 +385,8 @@ void sub_0019F030(void)
     hud_bars_frame = false;
     hud_backdrop_run = hud_backdrop_frame ? hud_backdrop_run + 1 : 0;
     hud_backdrop_frame = false;
+    hud_dark_before = hud_dark_frame;
+    hud_dark_frame = -1;
     hud_menu_log();
     if (swap_interval > 0) {
         while (current_vblank() < last_vblank + (Uint64)swap_interval)
@@ -2326,8 +2329,19 @@ static void hud_squeeze(uint32_t base, uint32_t stride, uint32_t first, uint32_t
         uint32_t c = (st.vshader & 0x040) ? MEM32(base + first * stride + 16) : 0xFFFFFFFFu;
         bool dark = (c & 0xFF) < 0x40 && ((c >> 8) & 0xFF) < 0x40 && ((c >> 16) & 0xFF) < 0x40;
         /* A backdrop (hud_backdrop_run) is textured or dark: an
-         * untextured light one is a flash in play. */
-        if (b[1] <= 0.5f && b[3] >= (float)rth - 1.5f && !hud_backdrop_frame && (st.tex[0] || dark)) {
+         * untextured light one is a flash in play. A dark one whose alpha
+         * fell since the frame before is a fade from black (a stage
+         * starts with one over its first 20 frames, the HUD under it):
+         * not a menu's dimming, which holds still, so the HUD goes to the
+         * edges as the fade starts, not when it ends (it jumped there in
+         * view). A fade to black stays a backdrop: menus end with one. */
+        bool fade = false;
+        if (!st.tex[0] && dark && b[1] <= 0.5f && b[3] >= (float)rth - 1.5f) {
+            int alpha = (int)(c >> 24);
+            fade = hud_dark_before >= 0 && alpha < hud_dark_before;
+            hud_dark_frame = alpha;
+        }
+        if (b[1] <= 0.5f && b[3] >= (float)rth - 1.5f && !hud_backdrop_frame && !fade && (st.tex[0] || dark)) {
             hud_backdrop_frame = true;
             snprintf(hud_menu_why, sizeof hud_menu_why, "a full-screen sprite, %u vertices, texture %08x, color %08x",
                      count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u, c);
@@ -2359,6 +2373,16 @@ static void hud_squeeze(uint32_t base, uint32_t stride, uint32_t first, uint32_t
             *anchor = -1.0f;
         else if (mid > (float)rtw * 0.55f)
             *anchor = 1.0f;
+    }
+    {   /* GVR_HUD_LOG=frame: each HUD draw's bounds and side, 400 lines from that frame */
+        static int n;
+        const char *at = SDL_getenv("GVR_HUD_LOG");
+        if (at && n < 400 && gvr_gfx_frame_count() >= (uint64_t)SDL_strtoull(at, NULL, 10)) {
+            n++;
+            SDL_Log("hud: frame %llu, %u vertices, texture %08x, x %.0f..%.0f, y %.0f..%.0f, side %.0f",
+                    (unsigned long long)gvr_gfx_frame_count(), count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u,
+                    b[0], b[2], b[1], b[3], *anchor);
+        }
     }
 }
 
