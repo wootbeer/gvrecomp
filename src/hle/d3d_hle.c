@@ -2275,23 +2275,21 @@ static bool timed_fvf(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t fir
     return ok;
 }
 
-/* On a screen wider than 16:9 (21:9, src/guest/widescreen.c): whether this
- * draw is a sprite of the game's HUD routine -- the screen-space sprites of
- * the HUD, menus and story text, all drawn from one routine (the draw
- * returning to 0x0006A24B, from the batch 0x0006A340) -- and if so the
- * bounds of its vertices, in the game's pixels. */
-/* GunValkyrie: Orta's HUD routine has no counterpart found yet
- * (HUD_SPRITE_CALLER, never a return address), so nothing is squeezed and
- * no cutscene bars are recognised. */
-#define HUD_SPRITE_CALLER 0xFFFFFFFFu
+/* Widescreen (src/guest/widescreen.c): whether this draw is screen-space
+ * 2D -- pre-transformed (XYZRHW) fixed-function vertices on the back
+ * buffer: GunValkyrie's HUD, menus, text and fades -- and if so the bounds
+ * of its vertices, in the game's pixels. (Orta Recomp asked this only of
+ * its one HUD routine, and only wider than 16:9, where its own 16:9 layout
+ * ran out; GunValkyrie lays everything out for 4:3.) */
+#define GVR_ORTA_CUTSCENE_BARS 0
 /* Orta's movie quad came from 0x000688E3; GunValkyrie has no CRI movies
  * (MOVIE_CALLER, never a return address). */
 #define MOVIE_CALLER 0xFFFFFFFFu
 static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, float box[4])
 {
-    if (!count || !gvr_widescreen_active() || gvr_widescreen_ratio() <= 16.0f / 9.0f + 0.01f)
+    if (!count || !gvr_widescreen_active() || cur_rt.data)
         return false;
-    if (MEM32(g_esp) != HUD_SPRITE_CALLER || (st.vshader & 1) || (st.vshader & 0x00E) != 0x004)
+    if ((st.vshader & 1) || (st.vshader & 0x00E) != 0x004)
         return false;
     box[0] = box[1] = 1e9f;
     box[2] = box[3] = -1e9f;
@@ -2307,11 +2305,10 @@ static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t 
     return true;
 }
 
-/* The HUD on a screen wider than 16:9. The game lays its HUD out for 16:9,
- * squeezing each piece by 0.75 about the middle in a score of places, so on
- * a wider screen its sprites come out stretched; each is squeezed again, by
- * 16:9 over the screen's width. About the middle (Display > HUD Centered:
- * the 16:9 layout in the middle of the screen), or with Edges, for a sprite
+/* 2D on a wider screen. The game lays its 2D out for 4:3 in a frame the
+ * window shows wider, so each screen-space draw is squeezed back by 4:3
+ * over the screen's shape. About the middle (Display > HUD Centered: the
+ * 4:3 layout in the middle of the screen), or with Edges, for a sprite
  * in the top or bottom third: about the screen's left edge if it starts in
  * the left third and does not reach the right third, about the right edge
  * for the mirror case, else about the middle. The radar and the gauges go
@@ -2341,9 +2338,19 @@ static void hud_squeeze(uint32_t base, uint32_t stride, uint32_t first, uint32_t
             snprintf(hud_menu_why, sizeof hud_menu_why, "a full-screen sprite, %u vertices, texture %08x, color %08x",
                      count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u, c);
         }
-        return;                 /* as wide as the screen */
+        /* As wide as the screen: a fade or a flat backdrop (untextured)
+         * stays as it is and fills the wider screen. A picture (textured:
+         * the boot logos, which are full-screen quads with the logo in the
+         * middle of their texture, the title's art) is narrowed like the
+         * rest, keeping its shape, with the sides dark. */
+        if (!st.tex[0]) {
+            *k = 1.0f;
+            return;
+        }
+        *k = (4.0f / 3.0f) / gvr_widescreen_ratio();
+        return;
     }
-    *k = (16.0f / 9.0f) / gvr_widescreen_ratio();
+    *k = (4.0f / 3.0f) / gvr_widescreen_ratio();
     if (gvr_settings_get()->hud_edges && !hud_menu() &&
         (b[3] <= (float)rth / 3.0f || b[1] >= 2.0f * (float)rth / 3.0f)) {
         w3 = (float)rtw / 3.0f;
@@ -2382,6 +2389,11 @@ static bool cutscene_bars(uint32_t base, uint32_t stride, uint32_t first, uint32
     float q[2][4], b[4];    /* each quad's x0, y0, x1, y1 */
     int rtw, rth;
 
+    /* Orta's bars, by their size and draw; GunValkyrie's letterbox (if it
+     * has one) is not known, and with every 2D draw a candidate now its own
+     * black bars could be taken for them. */
+    if (!GVR_ORTA_CUTSCENE_BARS)
+        return false;
     if (count != 8 || !hud_sprite(base, stride, first, count, b))
         return false;
     target_size(&rtw, &rth);

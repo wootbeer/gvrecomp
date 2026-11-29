@@ -152,3 +152,15 @@ default.xbe's (the only one recognised).
   heap's next block shared the last page of such a region; on Windows the
   heap then faulted zeroing a DirectSound buffer it handed out there
   (guest 0x0164D300, page offset 0x300). Patch 0049 rounds to pages.
+
+## Widescreen (Smilebit's CMGameGL, as JSRF's)
+
+- The projection setter 0x00154740 (JSRF 0x00153EC0) builds every
+  perspective from a matrix at 0x0022ACD0 (x scale m00 constant 1.0) and
+  copies it to 0x00271298 for the vertex programs. The frustum setup
+  0x00154310 (JSRF 0x00153A90) keeps the horizontal side planes at
+  0x00271220..2C from tan(fov/2) at this+0x54. CMGameGL's viewport is at
+  0x00271270 (JSRF's data + 0xC3A0).
+- Most 3D is fixed function (SetTransform), some vertex programs. 2D is
+  pre-transformed (XYZRHW); the boot logos are full-screen quads (-192 to
+  832) with the logo in the middle of a 1024x1024 texture.

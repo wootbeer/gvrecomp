@@ -49,6 +49,10 @@ Facts: `docs/gunvalkyrie-facts.md`.
   GunValkyrie's addresses: LOCK/UNLOCK and pass tracking, and CRI's idle
   thread (0x00140200) yielding the guest CPU each time round (without it
   the game hung at frame 3 once DirectSound worked).
+- Widescreen (Aspect 16:9 / 21:9): `src/guest/widescreen.c` widens
+  CMGameGL's projection and frustum (JSRF's way); `d3d_hle.c` narrows
+  every screen-space draw back to 4:3 (`hud_squeeze`), full-width ones too
+  when textured (pictures), not when flat (fades). HUD Edges works.
 - `src/hle/d3d_calltrace.c`: a tracing hook on each of the 73 D3D entry
   points the game calls (`GVR_D3D_TRACE=first-last` frames), made by
   `tools/gen_d3d_calltrace.py --symbols build/xdk_symbols.txt` (the
