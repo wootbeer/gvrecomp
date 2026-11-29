@@ -69,7 +69,6 @@ void sub_001A0950_enter(void) { d3d_trace_call(0x001A0950u, "D3DTexture_LockRect
 void sub_001A0980_enter(void) { d3d_trace_call(0x001A0980u, "D3DVolumeTexture_LockBox", 0); }
 void sub_001A0A50_enter(void) { d3d_trace_call(0x001A0A50u, "D3DDevice_CreateIndexBuffer", 5); }
 void sub_001A0A90_enter(void) { d3d_trace_call(0x001A0A90u, "D3DDevice_CreateVertexBuffer", 5); }
-void sub_001A0AF0_enter(void) { d3d_trace_call(0x001A0AF0u, "D3DVertexBuffer_Lock", 5); }
 void sub_001A0B50_enter(void) { d3d_trace_call(0x001A0B50u, "?", 1); }
 void sub_001A0B60_enter(void) { d3d_trace_call(0x001A0B60u, "D3D_GetAdapterModeCount", 1); }
 void sub_001A0C00_enter(void) { d3d_trace_call(0x001A0C00u, "D3D_EnumAdapterModes", 3); }

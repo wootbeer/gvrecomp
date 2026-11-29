@@ -148,6 +148,11 @@ typedef struct gvr_draw {
     /* For captures only: the game code that drew it -- the return address
      * of the D3D call, then two up the ebp chain (0 where it ends). */
     uint32_t           caller[3];
+    /* Frame interpolation: never pair this draw with one in the frame
+     * before (vertices the game rebuilds each frame, such as particles,
+     * where the same place holds other things next frame); it is shown at
+     * the game's rate. */
+    bool               no_blend;
 } gvr_draw;
 
 /* Record a draw. idx are indices into v; both are copied. */

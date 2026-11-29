@@ -6433,6 +6433,10 @@ static void match_frames(frame_data *prev, frame_data *cur)
                     continue;           /* no partner (order[k] unset) */
                 }
                 pc = &prev->cmds[pk[i + order[k]].cmd];
+                /* Rebuilt by the game each frame (d3d_hle.c, no_blend):
+                 * what was here last frame is something else. */
+                if (c->draw.no_blend || pc->draw.no_blend)
+                    continue;
                 /* A copy of the picture pasted back on screen (the boost's
                  * and the brake's swirl lays one over the scene through a
                  * quad whose corners move each frame): not blended. Blended,

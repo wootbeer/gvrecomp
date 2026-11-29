@@ -2430,6 +2430,51 @@ static bool cutscene_bars(uint32_t base, uint32_t stride, uint32_t first, uint32
 /* The shared part of every draw: vertices [first, first+count) of stream
  * data at 'base', primitive order given by 'order' (n entries, relative to
  * first). */
+/* ── Vertices the game rebuilds ───────────────────────────────────────
+ * Frame interpolation pairs a draw with the one drawn from the same vertex
+ * data the frame before. GunValkyrie rebuilds its particles and trails
+ * (the smoke the enemies shoot up) every frame in vertex buffers it locks
+ * and rewrites, or passes them in with DrawVerticesUP: the same place
+ * holds other particles next frame, and blended toward them the trails
+ * jittered between each other. Such draws, when blended (alpha), are
+ * marked no_blend and shown at the game's rate. */
+#define LOCKED_MAX 64
+static struct { uint32_t vb; uint64_t frame; } locked[LOCKED_MAX];
+static int locked_next;
+
+static void note_locked(uint32_t vb)
+{
+    uint64_t now = gvr_gfx_frame_count();
+    for (int i = 0; i < LOCKED_MAX; i++)
+        if (locked[i].vb == vb) {
+            locked[i].frame = now;
+            return;
+        }
+    locked[locked_next].vb = vb;
+    locked[locked_next].frame = now;
+    locked_next = (locked_next + 1) % LOCKED_MAX;
+}
+
+/* Locked in this frame or the one before (a buffer filled for the next
+ * frame's draw). */
+static bool locked_lately(uint32_t vb)
+{
+    uint64_t now = gvr_gfx_frame_count();
+    for (int i = 0; vb && i < LOCKED_MAX; i++)
+        if (locked[i].vb == vb)
+            return locked[i].frame + 2 >= now;
+    return false;
+}
+
+/* D3DVertexBuffer_Lock(pVB, OffsetToLock, SizeToLock, ppbData, Flags) */
+void sub_001A0AF0_enter(void)
+{
+    d3d_trace_call(0x001A0AF0u, "D3DVertexBuffer_Lock", 5);
+    note_locked(MEM32(g_esp + 4));
+}
+
+static uint32_t vb_data(void);
+
 static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t first, uint32_t count,
                         const uint32_t *order, uint32_t n)
 {
@@ -2532,6 +2577,7 @@ static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t 
         }
     }
     fill_draw_state(&d, pre);
+    d.no_blend = d.ps.blend_enable && (base != vb_data() || locked_lately(st.vb));
     if (d.caller[0] == MOVIE_CALLER && pre && count >= 2 && stride >= 8)
         mark_movie(st.vshader, base, stride, first, count);
     {   /* GVR_CAPTURE=frame: the render-state table around fog, once. */
@@ -2919,6 +2965,7 @@ void sub_0019F800(void)
             ibuf = SDL_realloc(ibuf, icap * sizeof *ibuf);
         }
         fill_draw_state(&d, (st.vshader & 0x00E) == 0x004);
+        d.no_blend = d.ps.blend_enable;     /* immediate mode: made anew each frame */
         if (imm.type == 1)
             draw_points(&d, imm.v, sequential(imm.n), imm.n);
         else
