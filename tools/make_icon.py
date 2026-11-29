@@ -1,6 +1,7 @@
 """Draws the app icon: the silhouette of a woman in a long dress, a pistol
-in each outstretched hand, with great feathered wings behind her, on a
-dark round badge with a brass rim.
+in each outstretched hand, with great feathered wings behind her: a flat
+white emblem on a red-orange disc with a white rim, its details cut out in
+the disc's red.
 
     python tools/make_icon.py        writes icons/app.png, icons/app.ico and
                                      the Android launcher images
@@ -123,34 +124,51 @@ def mask(pieces, fit, dy):
     return m
 
 
-def emblem(fit):
-    """The figure, her pistols and wings, transparent around them, on the
-    1024 square."""
+RED = (226, 72, 34, 255)          # the disc
+RED_LIGHT = (246, 120, 60, 255)   # its middle
+WHITE = (252, 250, 246, 255)
+
+
+def emblem(fit, cut=RED):
+    """The figure, her pistols and wings in white, the lines between them cut
+    in `cut`, transparent around them, on the 1024 square."""
     dy = 30 * fit
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     wings = mask([WING, mirror(WING)], fit, dy)
     body = mask([HALF, mirror(HALF)], fit, dy)
     guns = mask([pistol(), mirror(pistol())], fit, dy)
-    dark = (16, 18, 34, 255)
-    img.paste((60, 200, 255, 255), (0, 0), wings.filter(ImageFilter.GaussianBlur(20)).point(lambda v: v * 0.7))
-    img.paste((150, 215, 245, 255), (0, 0), wings)
-    # dark edges, so the figure stands apart from the wings and the pistols from her
-    img.paste(dark, (0, 0), body.filter(ImageFilter.MaxFilter(15)))
-    img.paste((255, 180, 90, 255), (0, 0), body.filter(ImageFilter.GaussianBlur(10)).point(lambda v: v * 0.5))
-    img.paste((250, 248, 244, 255), (0, 0), body)
-    img.paste(dark, (0, 0), guns.filter(ImageFilter.MaxFilter(13)))
-    img.paste((214, 160, 72, 255), (0, 0), guns)
+    img.paste(WHITE, (0, 0), wings)
+    img.paste(cut, (0, 0), body.filter(ImageFilter.MaxFilter(17)))      # wings apart from her
+    img.paste(WHITE, (0, 0), body)
+    img.paste(cut, (0, 0), guns.filter(ImageFilter.MaxFilter(13)))      # pistols apart from her arms
+    img.paste(WHITE, (0, 0), guns)
+    # the waist sash: a band cut across the dress
+    sash = Image.new("L", (S, S), 0)
+    y = 512 + (478 - 512) * fit + dy
+    ImageDraw.Draw(sash).rectangle((0, y - 9 * fit, S, y + 9 * fit), fill=255)
+    img.paste(cut, (0, 0), Image.composite(sash, Image.new("L", (S, S), 0), body))
+    return img
+
+
+def disc():
+    """The red-orange disc, lighter in the middle, with a white rim."""
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    glow = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(glow).ellipse((262, 262, S - 262, S - 262), fill=255)
+    base = Image.new("RGBA", (S, S), RED)
+    base.paste(RED_LIGHT, (0, 0), glow.filter(ImageFilter.GaussianBlur(160)))
+    m = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(m).ellipse((24, 24, S - 24, S - 24), fill=255)
+    img.paste(base, (0, 0), m)
+    d = ImageDraw.Draw(img)
+    d.ellipse((24, 24, S - 24, S - 24), outline=WHITE, width=30)          # white rim
+    d.ellipse((70, 70, S - 70, S - 70), outline=(150, 40, 20, 255), width=6)
     return img
 
 
 def draw(size_px):
-    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.ellipse((24, 24, S - 24, S - 24), fill=(16, 18, 34, 255))
-    d.ellipse((24, 24, S - 24, S - 24), outline=(185, 140, 70, 255), width=22)      # brass rim
-    d.ellipse((60, 60, S - 60, S - 60), outline=(95, 75, 45, 255), width=6)
-    em = emblem(0.9)
-    img.alpha_composite(em)
+    img = disc()
+    img.alpha_composite(emblem(0.86))
     return img.resize((size_px, size_px), Image.LANCZOS)
 
 
