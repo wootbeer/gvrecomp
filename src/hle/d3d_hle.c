@@ -2315,13 +2315,79 @@ static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t 
  * its middle is on (below). A sprite as wide as the screen is a backdrop
  * or a picture (below). The factor in *k (1: none) and the point it is
  * about, in normalised x (-1 left, 0 middle, 1 right), in *anchor. */
-static void hud_squeeze(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, float *k, float *anchor)
+#define HUD_SPLIT_MAX 256             /* vertices: a batch up to 64 quads is split */
+static float hud_vertex_anchor[HUD_SPLIT_MAX];
+static bool hud_split;                  /* the draw's anchor is per vertex, in hud_vertex_anchor */
+
+static float hud_side(float x0, float x1, int rtw)
+{
+    float mid = (x0 + x1) * 0.5f;
+    return mid < (float)rtw * 0.45f ? -1.0f : mid > (float)rtw * 0.55f ? 1.0f : 0.0f;
+}
+
+/* HUD Edges for one batch of quads that holds more than one piece of the
+ * HUD. The right gauge comes in one batch of quads with the big lock-on
+ * reticle (its brackets at x 148 and 476 of 640, mirrored about the
+ * middle, its centre and top and bottom bars) and the CAUTION sign, and by
+ * the batch's middle the reticle went out to the right with the gauge.
+ * Quads that touch or overlap make one piece; a piece wholly within the
+ * middle 60 % of the screen is the reticle's and stays in the middle, any
+ * other goes to the side its own middle is on. Per vertex, in
+ * hud_vertex_anchor, when the pieces differ. */
+static void hud_split_quads(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, int rtw)
+{
+    enum { Q = HUD_SPLIT_MAX / 4 };
+    float qb[Q][4], gb[Q][4], side[Q];
+    int group[Q], nq = (int)(count / 4);
+    bool differ = false;
+
+    for (int i = 0; i < nq; i++) {
+        hud_sprite(base, stride, first + 4 * (uint32_t)i, 4, qb[i]);
+        group[i] = i;
+    }
+    for (bool joined = true; joined;) {         /* join touching quads into pieces */
+        joined = false;
+        for (int i = 0; i < nq; i++)
+            for (int j = i + 1; j < nq; j++)
+                if (group[i] != group[j] && qb[i][0] <= qb[j][2] + 1.0f && qb[j][0] <= qb[i][2] + 1.0f &&
+                    qb[i][1] <= qb[j][3] + 1.0f && qb[j][1] <= qb[i][3] + 1.0f) {
+                    int from = group[j], to = group[i];
+                    for (int m = 0; m < nq; m++)
+                        if (group[m] == from)
+                            group[m] = to;
+                    joined = true;
+                }
+    }
+    for (int g = 0; g < nq; g++)
+        gb[g][0] = gb[g][1] = 1e9f, gb[g][2] = gb[g][3] = -1e9f;
+    for (int i = 0; i < nq; i++)
+        for (int c = 0; c < 2; c++) {
+            gb[group[i]][c] = SDL_min(gb[group[i]][c], qb[i][c]);
+            gb[group[i]][c + 2] = SDL_max(gb[group[i]][c + 2], qb[i][c + 2]);
+        }
+    for (int g = 0; g < nq; g++)
+        if (gb[g][2] >= gb[g][0])
+            side[g] = gb[g][0] >= (float)rtw * 0.2f && gb[g][2] <= (float)rtw * 0.8f ? 0.0f
+                                                                                    : hud_side(gb[g][0], gb[g][2], rtw);
+    for (int i = 1; i < nq; i++)
+        differ |= side[group[i]] != side[group[0]];
+    if (!differ)
+        return;
+    for (int i = 0; i < nq; i++)
+        for (int v = 0; v < 4; v++)
+            hud_vertex_anchor[4 * i + v] = side[group[i]];
+    hud_split = true;
+}
+
+static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t first, uint32_t count, float *k,
+                        float *anchor)
 {
     float b[4];
     int rtw, rth;
 
     *k = 1.0f;
     *anchor = 0.0f;
+    hud_split = false;
     if (!hud_sprite(base, stride, first, count, b))
         return;
     target_size(&rtw, &rth);
@@ -2368,11 +2434,9 @@ static void hud_squeeze(uint32_t base, uint32_t stride, uint32_t first, uint32_t
      * By its middle, a whole gauge moves together; what is centred (the
      * CAUTION sign, text boxes) stays. */
     if (gvr_settings_get()->hud_edges && !hud_menu()) {
-        float mid = (b[0] + b[2]) * 0.5f;
-        if (mid < (float)rtw * 0.45f)
-            *anchor = -1.0f;
-        else if (mid > (float)rtw * 0.55f)
-            *anchor = 1.0f;
+        *anchor = hud_side(b[0], b[2], rtw);
+        if (quads)
+            hud_split_quads(base, stride, first, count, rtw);
     }
     {   /* GVR_HUD_LOG=frame: each HUD draw's bounds and side, 400 lines from that frame */
         static int n;
@@ -2382,6 +2446,8 @@ static void hud_squeeze(uint32_t base, uint32_t stride, uint32_t first, uint32_t
             SDL_Log("hud: frame %llu, %u vertices, texture %08x, x %.0f..%.0f, y %.0f..%.0f, side %.0f",
                     (unsigned long long)gvr_gfx_frame_count(), count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u,
                     b[0], b[2], b[1], b[3], *anchor);
+            for (uint32_t q = 0; hud_split && q < count; q += 4)
+                SDL_Log("hud:   quad %u side %.0f", q / 4, hud_vertex_anchor[q]);
         }
     }
 }
@@ -2500,6 +2566,39 @@ void sub_001A0AF0_enter(void)
 
 static uint32_t vb_data(void);
 
+/* Whether a draw's vertices come in fours that each make their own quad:
+ * every triangle with three different vertices has them in one group of
+ * four, as with a quad list, or the HUD's triangle strips of quads joined
+ * by repeated indices (whose joining triangles have no area). For HUD
+ * Edges, which may then move each quad on its own. */
+static bool quads_apart(uint32_t type, const uint32_t *order, uint32_t n, uint32_t count)
+{
+    uint32_t step, size;
+
+    if (count < 8 || count % 4 || count > HUD_SPLIT_MAX)
+        return false;
+    switch (type) {
+    case 5: step = 3, size = 3; break;          /* triangle list */
+    case 6: step = 1, size = 3; break;          /* triangle strip */
+    case 8: step = 4, size = 4; break;          /* quad list */
+    default: return false;
+    }
+    for (uint32_t i = 0; i + size <= n; i += step) {
+        uint32_t v[4];
+        for (uint32_t j = 0; j < size; j++) {
+            v[j] = order ? order[i + j] : i + j;
+            if (v[j] >= count)
+                return false;
+        }
+        if (size == 3 && (v[0] == v[1] || v[1] == v[2] || v[0] == v[2]))
+            continue;                           /* no area: joins two quads */
+        for (uint32_t j = 1; j < size; j++)
+            if (v[j] / 4 != v[0] / 4)
+                return false;
+    }
+    return true;
+}
+
 static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t first, uint32_t count,
                         const uint32_t *order, uint32_t n)
 {
@@ -2517,7 +2616,7 @@ static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t 
     state_init();
     if (cutscene_bars(base, stride, first, count))
         return;
-    hud_squeeze(base, stride, first, count, &hud_k, &hud_at);
+    hud_squeeze(quads_apart(type, order, n, count), base, stride, first, count, &hud_k, &hud_at);
     if (count > vcap) {
         vcap = count * 2;
         vbuf = SDL_realloc(vbuf, vcap * sizeof *vbuf);
@@ -2597,7 +2696,7 @@ static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t 
         return;
     } else if (hud_k != 1.0f) {
         for (uint32_t i = 0; i < count; i++) {  /* clip space: the middle 0, the edges -w and w */
-            float at = hud_at * vbuf[i].pos[3];
+            float at = (hud_split ? hud_vertex_anchor[i] : hud_at) * vbuf[i].pos[3];
             vbuf[i].pos[0] = at + (vbuf[i].pos[0] - at) * hud_k;
         }
     }

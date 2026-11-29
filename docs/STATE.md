@@ -55,7 +55,9 @@ Facts: `docs/gunvalkyrie-facts.md`.
   CMGameGL's projection and frustum (JSRF's way); `d3d_hle.c` narrows
   every screen-space draw back to 4:3 (`hud_squeeze`), full-width ones too
   when textured (pictures), not when flat (fades). HUD Edges puts each
-  HUD draw out to the side its middle is on; a fade from black is not a
+  HUD draw out to the side its middle is on (a batch of quads holding
+  several pieces, piece by piece: the big reticle shares the right
+  gauge's batch and stays centred); a fade from black is not a
   menu's dimming (the HUD went out to the edges in view as a stage's
   fade-in ended). Skip Logos: `src/guest/intro_skip.c`, a press during
   the boot logos ends them. Open: the camera-attached

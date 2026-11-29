@@ -204,6 +204,12 @@ default.xbe's (the only one recognised).
   (fade in to 60, out from 180); none takes a press. Their pictures are
   texture-name indices 0x94, 0x95 and 0x96-0x98 (`adx640nb/pb/vb`) of
   the name table at 0x00223A28, loaded by 0x00045440.
+- The HUD's 2D draws in play (XYZRHW, texture-name atlas 004e0000) are
+  indexed triangle strips of quads joined by repeated indices. One batch
+  of 12 quads holds the right gauge (x 500-640 of 640), the lock-on
+  reticle (brackets at 148-164 and 476-492, centre and bars 251-380) and
+  the CAUTION sign (260-380, y 36-68); the left gauge, its tube and its
+  red bar are draws of their own.
 - A stage starts behind an untextured black full-screen quad: opaque for
   about 20 frames, then its alpha falls by 12 a frame to 0, with the HUD
   drawn under it (frames ~3470-3510 of a scripted new game).
