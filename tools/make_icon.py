@@ -127,7 +127,7 @@ def shape(cmds, fit=1.0, dy=0):
 # The wing: the first icon's left wing, larger, rising up and back, its
 # stepped feathers clear of the pistol, which crosses only its root.
 WING_ROOT = (500, 560)          # in WING's own coordinates
-WING_AT, WING_SCALE = (650, 600), 1.3
+WING_AT, WING_SCALE = (700, 710), 1.3
 
 
 def wing_points(fit):
