@@ -356,6 +356,18 @@ static bool hud_menu(void)
     return hud_bars_frame || hud_bars_before || hud_backdrop_run >= 20;
 }
 
+/* Whether Edges moves this draw. In a menu, the draws before its backdrop
+ * in the frame are the play screen under it: the map (White) dims the
+ * screen with a black quad at alpha 0xC0 over the HUD, and only what comes
+ * after it is the menu's (the gauges went back to the 4:3 layout behind the
+ * map). */
+static bool hud_edges_here(void)
+{
+    if (hud_bars_frame || hud_bars_before)
+        return false;
+    return hud_backdrop_run < 20 || !hud_backdrop_frame;
+}
+
 /* The log says when Edges stops and starts moving the HUD (at most 40
  * lines a run), and what stopped it. At Swap, for the next frame. */
 static void hud_menu_log(void)
@@ -2433,7 +2445,7 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
      * third, then by thirds across) moved only the small pipe at the left.
      * By its middle, a whole gauge moves together; what is centred (the
      * CAUTION sign, text boxes) stays. */
-    if (gvr_settings_get()->hud_edges && !hud_menu()) {
+    if (gvr_settings_get()->hud_edges && hud_edges_here()) {
         *anchor = hud_side(b[0], b[2], rtw);
         if (quads)
             hud_split_quads(base, stride, first, count, rtw);

@@ -210,6 +210,9 @@ default.xbe's (the only one recognised).
   reticle (brackets at 148-164 and 476-492, centre and bars 251-380) and
   the CAUTION sign (260-380, y 36-68); the left gauge, its tube and its
   red bar are draws of their own.
+- The map (White in play) dims the screen with an untextured black quad
+  at alpha 0xC0 drawn after the HUD, then draws itself on top. Back does
+  nothing in play; Start pauses (no dimming, a centred menu).
 - A stage starts behind an untextured black full-screen quad: opaque for
   about 20 frames, then its alpha falls by 12 a frame to 0, with the HUD
   drawn under it (frames ~3470-3510 of a scripted new game).

@@ -57,7 +57,8 @@ Facts: `docs/gunvalkyrie-facts.md`.
   when textured (pictures), not when flat (fades). HUD Edges puts each
   HUD draw out to the side its middle is on (a batch of quads holding
   several pieces, piece by piece: the big reticle shares the right
-  gauge's batch and stays centred); a fade from black is not a
+  gauge's batch and stays centred); in a menu, draws before its backdrop
+  are the play screen and keep Edges (the gauges under the map); a fade from black is not a
   menu's dimming (the HUD went out to the edges in view as a stage's
   fade-in ended). Skip Logos: `src/guest/intro_skip.c`, a press during
   the boot logos ends them. Open: the camera-attached
