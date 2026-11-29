@@ -1,0 +1,4 @@
+[
+  {"start": "0x001ADEB2", "observed": true, "note": "indirect call target at boot, XPP section (input device setup, called through XPP's tables); not found by the static sweep"},
+  {"start": "0x001AD5EC", "observed": true, "note": "indirect call target at boot, XPP section (input device setup, called through XPP's tables); not found by the static sweep"}
+]
