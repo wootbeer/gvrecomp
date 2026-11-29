@@ -1,7 +1,7 @@
-"""Draws the app icon: a great domed hood filling the top half, two small
-swept wing-fins on its crown, thin limbs splaying down from under it (the
-outer pair ending as rifle barrels), and between them a small girl in a
-bell-shaped dress. Red-orange with a dark outline; details cut out as gaps.
+"""Draws the app icon: swept jet wings in a V with a Victorian sci-fi pistol
+laid across them (a long ribbed barrel with brass cooling rings, a brass
+drum, a heavy frame, a wooden grip), on a dark round badge with a brass
+rim.
 
     python tools/make_icon.py        writes icons/app.png, icons/app.ico and
                                      the Android launcher images
@@ -10,7 +10,7 @@ Our own drawing (paths below), so the icon carries nothing from the game.
 Needs Pillow.
 """
 import os
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 S = 1024                                    # drawing size; scaled down after
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "icons")
@@ -45,38 +45,64 @@ def path(cmds):
     return pts
 
 
-# Coordinates on a 1024 square, facing us. Left-hand pieces; the right
-# ones are their mirror images.
-# The dome's left half, with a notch cut at its crest.
-DOME = ["M", 470, 150,                       # the notch's left corner
-        "C", 330, 160, 205, 250, 165, 380,   # the dome's curve
-        "C", 150, 430, 150, 490, 162, 540,   # its side, drooping like a hood
-        "C", 230, 520, 300, 480, 380, 470,   # the underside, arching up
-        "C", 430, 465, 480, 464, 512, 464,
-        "L", 512, 200,                       # up the middle to the notch's floor
-        "L", 488, 200,
-        "L", 470, 150]
-# A small swept wing-fin rising from the dome's crown.
-FIN = ["M", 410, 172, "L", 300, 40, "L", 372, 108, "L", 290, 86,
-       "L", 362, 150, "L", 300, 140, "L", 380, 186, "L", 410, 172]
-# The outer limb: from the hood's lower corner, splaying down and out,
-# ending as a rifle barrel.
-LIMB_OUT = ["M", 168, 548, "L", 210, 528,
-            "L", 150, 800,                    # the limb
-            "L", 122, 935, "L", 106, 932,     # the barrel
-            "L", 118, 795, "L", 168, 548]
-# The inner limb: from under the dome, down and out, a pointed foot.
-LIMB_IN = ["M", 322, 486, "L", 364, 478, "L", 268, 860, "L", 244, 890,
-           "L", 240, 860, "L", 322, 486]
-# The girl: a round head and a bell-shaped dress.
-GIRL = ["M", 512, 540,
-        "C", 485, 540, 470, 560, 470, 584,   # head
-        "C", 470, 607, 485, 622, 500, 626,
-        "L", 498, 640,                       # neck
-        "C", 470, 644, 452, 656, 448, 678,   # shoulders
-        "C", 440, 760, 418, 830, 392, 900,   # the bell
-        "L", 512, 906,
-        "L", 512, 540]
+# Coordinates on a 1024 square. The left wing; the right one is its mirror.
+WING = ["M", 500, 560,                       # root, at the V's point
+        "C", 430, 470, 300, 340, 120, 250,   # leading edge, swept up and out
+        "C", 175, 330, 210, 385, 235, 420,   # first feather step
+        "L", 175, 425,
+        "C", 230, 480, 265, 510, 300, 540,   # second step
+        "L", 245, 560,
+        "C", 330, 600, 410, 610, 470, 615,   # trailing edge back to the root
+        "L", 500, 560]
+STEEL = (190, 200, 214, 255)
+STEEL_DARK = (120, 130, 148, 255)
+BRASS = (222, 168, 78, 255)
+BRASS_DARK = (150, 104, 40, 255)
+WOOD = (120, 66, 38, 255)
+INK = (16, 18, 34, 255)
+
+
+def gun_layer():
+    """The pistol on its own transparent 1024 square, muzzle to the right,
+    tilted up a little, lying across the wings' middle."""
+    L = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(L)
+    ox, oy = 470, 500                     # the frame's middle
+
+    def r(x0, y0, x1, y1, fill):
+        d.rectangle((ox + x0, oy + y0, ox + x1, oy + y1), fill=fill)
+
+    # grip, raked back
+    d.polygon([(ox - 150, oy + 26), (ox - 88, oy + 26), (ox - 104, oy + 150),
+               (ox - 132, oy + 168), (ox - 178, oy + 156), (ox - 170, oy + 120)], fill=WOOD)
+    d.line([(ox - 140, oy + 60), (ox - 120, oy + 140)], fill=(90, 48, 26, 255), width=8)
+    # trigger guard
+    d.arc((ox - 96, oy + 10, ox - 40, oy + 70), 0, 180, fill=STEEL_DARK, width=10)
+    # under-barrel tube
+    r(-40, 6, 250, 26, STEEL_DARK)
+    # barrel
+    r(-60, -32, 300, 4, STEEL)
+    r(-60, -32, 300, -24, (225, 232, 240, 255))           # its highlight
+    # cooling rings
+    for x in (40, 95, 150, 205):
+        r(x, -44, x + 18, 14, BRASS)
+    # muzzle
+    r(290, -44, 336, 14, BRASS)
+    r(326, -26, 342, -4, INK)                             # the bore
+    # frame, with a hammer spur
+    d.rounded_rectangle((ox - 168, oy - 48, ox - 40, oy + 34), radius=18, fill=STEEL)
+    d.polygon([(ox - 160, oy - 44), (ox - 196, oy - 74), (ox - 182, oy - 40)], fill=STEEL_DARK)
+    # the drum
+    d.ellipse((ox - 140, oy - 58, ox - 58, oy + 24), fill=BRASS)
+    d.ellipse((ox - 124, oy - 42, ox - 74, oy + 8), fill=BRASS_DARK)
+    d.ellipse((ox - 108, oy - 26, ox - 90, oy - 8), fill=BRASS)
+    L = L.rotate(14, resample=Image.BICUBIC, center=(ox, oy))
+    # dark outline under it, to lift it off the wings
+    a = L.getchannel("A").point(lambda v: 255 if v > 40 else 0)
+    out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    out.paste(INK, (0, 0), a.filter(ImageFilter.MaxFilter(15)))
+    out.alpha_composite(L)
+    return out
 
 
 def mirror(cmds):
@@ -97,50 +123,38 @@ def shape(cmds, fit=1.0, dy=0):
     return [(512 + (x - 512) * fit, 512 + (y - 512) * fit + dy) for x, y in path(cmds)]
 
 
-def mask(pieces, fit, dy):
-    m = Image.new("L", (S, S), 0)
-    d = ImageDraw.Draw(m)
-    for p in pieces:
-        d.polygon(shape(p, fit, dy), fill=255)
-    return m
-
-
-RED = (232, 78, 36)              # the figure
-RED_LIGHT = (250, 130, 64)        # lighter at the top
-OUTLINE = (38, 12, 8, 255)
-
-
 def emblem(fit):
-    """The figure in red-orange, its details cut out as gaps, with a dark
-    outline, transparent around it, on the 1024 square."""
-    parts = [mask([p, mirror(p)], fit, 0) for p in (FIN, DOME, LIMB_OUT, LIMB_IN, GIRL)]
-    # Parts laid on each other, each cutting a gap around the next.
-    shape_ = parts[0]
-    for part in parts[1:]:
-        shape_ = ImageChops.subtract(shape_, part.filter(ImageFilter.MaxFilter(15)))
-        shape_ = ImageChops.lighter(shape_, part)
-    # The colour: red-orange, lighter towards the top.
-    grad = Image.linear_gradient("L").resize((S, S))
-    colour = Image.composite(Image.new("RGBA", (S, S), RED + (255,)),
-                             Image.new("RGBA", (S, S), RED_LIGHT + (255,)), grad)
+    """The wings and the pistol, transparent around them, on the 1024 square."""
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    outline = parts[0]
-    for part in parts[1:]:
-        outline = ImageChops.lighter(outline, part)
-    img.paste(OUTLINE, (0, 0), outline.filter(ImageFilter.MaxFilter(13)))
-    img.paste(colour, (0, 0), shape_)
+    wings = Image.new("L", (S, S), 0)
+    wd = ImageDraw.Draw(wings)
+    for w in (WING, mirror(WING)):
+        wd.polygon(shape(w, fit, -10 * fit), fill=255)
+    img.paste((60, 200, 255, 255), (0, 0), wings.filter(ImageFilter.GaussianBlur(18)).point(lambda v: v * 0.7))
+    img.paste((225, 245, 255, 255), (0, 0), wings)
+    g = gun_layer()
+    n = int(S * fit)
+    g = g.resize((n, n), Image.LANCZOS)
+    img.alpha_composite(g, ((S - n) // 2, (S - n) // 2))
     return img
 
 
 def draw(size_px):
-    return emblem(1.0).resize((size_px, size_px), Image.LANCZOS)
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse((24, 24, S - 24, S - 24), fill=(16, 18, 34, 255))
+    d.ellipse((24, 24, S - 24, S - 24), outline=(185, 140, 70, 255), width=22)      # brass rim
+    d.ellipse((60, 60, S - 60, S - 60), outline=(95, 75, 45, 255), width=6)
+    em = emblem(0.86)
+    img.alpha_composite(em)
+    return img.resize((size_px, size_px), Image.LANCZOS)
 
 
 def android(res):
     """Android: the adaptive icon's foreground (432 px, the emblem inside the
     middle 66 % the launcher keeps; the background is a colour) and the
-    pre-8.0 icon (144 px, the figure alone)."""
-    fg = emblem(0.64).resize((432, 432), Image.LANCZOS)
+    pre-8.0 icon (144 px, the whole badge)."""
+    fg = emblem(0.62).resize((432, 432), Image.LANCZOS)
     fg.save(os.path.join(res, "drawable-nodpi", "ic_launcher_foreground.png"))
     draw(144).save(os.path.join(res, "mipmap-xxhdpi", "ic_launcher.png"))
 
