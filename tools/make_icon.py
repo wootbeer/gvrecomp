@@ -1,5 +1,5 @@
-"""Draws the app icon: swept jet wings in a V with a Victorian sci-fi pistol
-laid across them (a long ribbed barrel with brass cooling rings, a brass
+"""Draws the app icon: one great swept wing with a Victorian sci-fi pistol
+laid across it (a long ribbed barrel with brass cooling rings, a brass
 drum, a heavy frame, a wooden grip), on a dark round badge with a brass
 rim.
 
@@ -9,8 +9,9 @@ rim.
 Our own drawing (paths below), so the icon carries nothing from the game.
 Needs Pillow.
 """
+import math
 import os
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 S = 1024                                    # drawing size; scaled down after
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "icons")
@@ -123,15 +124,46 @@ def shape(cmds, fit=1.0, dy=0):
     return [(512 + (x - 512) * fit, 512 + (y - 512) * fit + dy) for x, y in path(cmds)]
 
 
+# The wing: six primaries fanning up and back from a root under the
+# pistol's frame, longest at the top, with a layer of coverts over their
+# bases. Angles in degrees (0 = right, -90 = up), lengths on the 1024 square.
+WING_ROOT = (540, 560)
+FEATHERS = [(-118, 560, 44), (-127, 535, 44), (-136, 505, 42),
+            (-145, 470, 40), (-154, 430, 38), (-163, 385, 36), (-172, 335, 34)]
+COVERTS = (-130, 280, 110)
+
+
+def feather(angle, length, width, fit):
+    """A long feather: narrow at the root, full width most of its length,
+    then a rounded point."""
+    a = math.radians(angle)
+    ux, uy = math.cos(a), math.sin(a)          # along the feather
+    px, py = -uy, ux                           # across it
+    rx, ry = WING_ROOT
+    pts = []
+    for t, w in ((0.0, 0.2), (0.25, 0.5), (0.78, 0.5), (0.9, 0.42), (0.97, 0.25), (1.0, 0.0),
+                 (0.97, -0.25), (0.9, -0.42), (0.78, -0.5), (0.25, -0.5), (0.0, -0.2)):
+        x = rx + ux * length * t + px * width * w * 2
+        y = ry + uy * length * t + py * width * w * 2
+        pts.append((512 + (x - 512) * fit, 512 + (y - 512) * fit))
+    return pts
+
+
 def emblem(fit):
-    """The wings and the pistol, transparent around them, on the 1024 square."""
+    """The wing and the pistol, transparent around them, on the 1024 square."""
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    wings = Image.new("L", (S, S), 0)
-    wd = ImageDraw.Draw(wings)
-    for w in (WING, mirror(WING)):
-        wd.polygon(shape(w, fit, -10 * fit), fill=255)
-    img.paste((60, 200, 255, 255), (0, 0), wings.filter(ImageFilter.GaussianBlur(18)).point(lambda v: v * 0.7))
-    img.paste((225, 245, 255, 255), (0, 0), wings)
+    pale, edge = (225, 245, 255, 255), (16, 18, 34, 255)
+    whole = Image.new("L", (S, S), 0)
+    layers = []
+    for spec in FEATHERS + [COVERTS]:
+        m = Image.new("L", (S, S), 0)
+        ImageDraw.Draw(m).polygon(feather(*spec, fit), fill=255)
+        layers.append(m)
+        whole = ImageChops.lighter(whole, m)
+    img.paste((60, 200, 255, 255), (0, 0), whole.filter(ImageFilter.GaussianBlur(22)).point(lambda v: v * 0.7))
+    for m in layers:                           # each over the last, with a dark edge
+        img.paste(edge, (0, 0), m.filter(ImageFilter.MaxFilter(9)))
+        img.paste(pale, (0, 0), m)
     g = gun_layer()
     n = int(S * fit)
     g = g.resize((n, n), Image.LANCZOS)
