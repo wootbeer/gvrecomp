@@ -139,6 +139,16 @@ default.xbe's (the only one recognised).
 - Once DirectSound worked, CRI started and its idle spin (no kernel call)
   held the guest CPU: the game stopped at frame 3. Without DirectSound,
   CRI never got that far and the game ran silently.
+- CRI's LOCK (0x00140120) makes three kernel calls (thread priority get
+  and set, resume the idle thread) before raising its count; UNLOCK
+  (0x00140160) suspends the idle thread and restores the priority. Under
+  the guest CPU lock each call let another thread run: a vblank pass over
+  the 16 stream outputs (0x002808A0, 0xA4 each, byte 0 = in use;
+  0x00144A90 -> 0x00144910 -> 0x00144040) stopped at its LOCK, the game
+  thread destroyed the handle (0x00144CB0 zeroes it) and the pass divided
+  by its buffer size, +0x28 (0x00144113). The outputs sit on CRI's
+  DirectSound layer (interface 0x0022A828, buffer object vtable
+  0x0022A840; buffer size read through IDirectSoundBuffer_Lock).
 - Its sound banks are `Media\SOUNDADX.BIN` (ADX) and `Media\SOUNDWAV.BIN`;
   without them it creates no buffers and runs silently.
 

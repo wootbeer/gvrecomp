@@ -19,11 +19,20 @@
  * unlock on another thread than the one that locked.
  *
  * Here src/guest/guest.c turns xboxrecomp's guest CPU lock on, so one
- * guest thread runs at a time and gives the CPU up only at a kernel call,
- * as on the console, and the count needs nothing more: LOCK, UNLOCK and
- * the passes run as written (JSRF found that host mutexes held from LOCK
- * to UNLOCK deadlock: CRI unlocks on other threads). The overrides of
- * LOCK, UNLOCK and the passes only keep track, for the log.
+ * guest thread runs at a time and gives the CPU up only at a kernel call
+ * (JSRF found that host mutexes held from LOCK to UNLOCK deadlock: CRI
+ * unlocks on other threads). But the outermost LOCK's own work is three
+ * kernel calls (get and set the priority, resume the helper), made before
+ * the count goes up, and each gave the CPU away: a vblank server pass that
+ * had just checked a stream handle was in use stopped there, the game
+ * thread destroyed the handle (zeroing it), and the pass went on to divide
+ * by its zeroed buffer size (0x00144113, starting a new game). On the
+ * console the raised priority meant nothing else ran. So LOCK and UNLOCK
+ * here keep the count and nothing else: no kernel call, no thread switch
+ * inside a LOCK. The host's priorities mean nothing under the guest CPU
+ * lock, and the helper is CRI's idle thread (0x00140200, created
+ * suspended), which only counts; CRI's finalize resumes it itself to end
+ * it.
  *
  * Concept of Love's volume sliders for CRI's streams (music, voices) are
  * left out: this tree's settings have no such sliders yet.
@@ -36,8 +45,6 @@
 int guest_cpu_yield_begin(void);
 void guest_cpu_yield_end(int held);
 
-extern void sub_00140120_gen(void);
-extern void sub_00140160_gen(void);
 extern void sub_00145A50_gen(void);
 extern void sub_00145AB0_gen(void);
 extern void sub_00145AD0_gen(void);
@@ -96,19 +103,21 @@ void gvr_cri_report(void)
             (unsigned long long)last_lock_tid, last_lock_from, (unsigned long long)last_unlock_tid);
 }
 
-/* CRI LOCK */
+/* CRI LOCK: the nesting count only (above). */
 void sub_00140120(void)
 {
     last_lock_tid = SDL_GetCurrentThreadID(), last_lock_from = MEM32(g_esp);
     report_passes();
-    sub_00140120_gen();
+    MEM32(CRI_LOCK_COUNT) += 1;
+    g_esp += 4;
 }
 
-/* CRI UNLOCK */
+/* CRI UNLOCK: the nesting count only. */
 void sub_00140160(void)
 {
-    sub_00140160_gen();
+    MEM32(CRI_LOCK_COUNT) -= 1;
     last_unlock_tid = SDL_GetCurrentThreadID();
+    g_esp += 4;
 }
 
 /* Server pass of one level, cdecl (Level): runs that level's registered

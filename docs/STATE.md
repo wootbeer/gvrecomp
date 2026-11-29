@@ -46,9 +46,11 @@ Facts: `docs/gunvalkyrie-facts.md`.
   each `ret N` checked), Orta's SetMixBinVolumes, Mad Dash's reboot reset.
   Buffers only: no DirectSoundStream in GunValkyrie.
 - `src/hle/cri_hle.c`: JSRF's CRI hooks (the same CRI build), at
-  GunValkyrie's addresses: LOCK/UNLOCK and pass tracking, and CRI's idle
-  thread (0x00140200) yielding the guest CPU each time round (without it
-  the game hung at frame 3 once DirectSound worked).
+  GunValkyrie's addresses: LOCK/UNLOCK as the nesting count alone (their
+  kernel calls let the game thread destroy a stream handle under a vblank
+  pass: divide by zero at 0x00144113 starting a new game), pass tracking,
+  and CRI's idle thread (0x00140200) yielding the guest CPU each time round
+  (without it the game hung at frame 3 once DirectSound worked).
 - Widescreen (Aspect 16:9 / 21:9): `src/guest/widescreen.c` widens
   CMGameGL's projection and frustum (JSRF's way); `d3d_hle.c` narrows
   every screen-space draw back to 4:3 (`hud_squeeze`), full-width ones too
