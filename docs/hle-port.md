@@ -1,8 +1,9 @@
 # Re-addressing the XDK and CRI hooks for GunValkyrie
 
-GunValkyrie is XDK 4134, JSRF's build. `src/hle/` is empty at the start:
-every hook we have is at another game's addresses and waits in
-`src/reference/` (not compiled, not scanned for overrides):
+GunValkyrie is XDK 4134, JSRF's build. Done: `src/hle/d3d_hle.c` and
+`src/hle/input_hle.c` (`docs/STATE.md`). To do: DirectSound, CRI. The
+hooks still at another game's addresses wait in `src/reference/` (not
+compiled, not scanned for overrides):
 
 - `src/reference/maddash/`: Mad Dash Recomp's `d3d_hle.c` (frame clock,
   CreateDevice, Clear, Present, the draw path with its push-buffer

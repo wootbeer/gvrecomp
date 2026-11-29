@@ -1,14 +1,15 @@
 # Current state
 
-v0.0.1, set-up. The repository was set up from Mad Dash Recomp (branch
+v0.0.1, bring-up. The repository was set up from Mad Dash Recomp (branch
 claude/jolly-fermat-x41j47, itself from Orta Recomp v0.1.15): launcher,
 game-file picker (ISO or folder), F1 menu, settings, renderer, mixer,
 crash reports, Android project and the 48 xboxrecomp patches, renamed for
 GunValkyrie (`GunValkyrieRecomp`, `gvrecomp.ini`, `GVR_*`, `gvr_*`,
 Android package `io.github.wootbeer.gvrecomp`). The game recompiles
-(12,258 functions, 0 failed), builds, and boots in the cloud as far as
-the real XDK Direct3D waiting on the GPU (`docs/gunvalkyrie-facts.md`,
-first boot). No XDK hook is re-addressed yet, so it cannot draw. Facts: `docs/gunvalkyrie-facts.md`.
+(12,258 functions, 0 failed), builds, creates its device through our
+renderer, presents its first frames, opens controller port 1, then
+waits for its data (`D:\data\xbox\`), which the cloud does not have yet.
+Facts: `docs/gunvalkyrie-facts.md`.
 
 ## How it fits together
 
@@ -25,23 +26,34 @@ first boot). No XDK hook is re-addressed yet, so it cannot draw. Facts: `docs/gu
   relaunches itself is not known), the window and video calls the
   kernel layer makes (`video_hooks.c`), a 4:3-only `widescreen.c` and
   `hle_pending.c` (empty reboot resets until `src/hle/` provides them).
-- `src/hle/`: empty. `src/reference/`: Mad Dash's and Orta's hooks at
-  their own addresses, not built, not scanned. `docs/hle-port.md`.
+- `src/hle/d3d_hle.c`: Orta Recomp's Direct3D (the API-level draw path,
+  vertex programs, pixel shaders, render targets, lighting, immediate
+  mode) back in 4134's form from Concept of Love's (render-state
+  numbering, SetVertexShaderConstant, GetBackBuffer, KickOff, device
+  offsets), at GunValkyrie's addresses from `tools/xbe_match.py` against
+  JSRF's XBE; Orta's own game hooks left out (its inline vertices, HUD
+  Edges, movie quad), Mad Dash's warm-reboot reset added. Every full
+  replacement's pops checked against GunValkyrie's `ret N`.
+- `src/hle/input_hle.c`: Mad Dash's (XGetDeviceChanges, reboot) plus
+  Orta's GetCapabilities, SetState (rumble) and Poll, at GunValkyrie's
+  addresses.
+- `src/reference/`: Mad Dash's and Orta's hooks at their own addresses,
+  not built, not scanned: DirectSound and CRI still to port
+  (`docs/hle-port.md`). `hle_pending.c` stands in for dsound's reboot reset.
 
 ## Next
 
-1. Names for the library functions: `tools/xbe_match.py` against JSRF's
-   XBE (same XDK 4134 and CRI builds) and/or the XbSymbolDatabase list
-   (`build/xdk_symbols.txt`), both from the owner.
-2. Keep collecting `[ICALL] Failed` lines into `tools/gvr_seeds.json`
-   (`"observed": true`) as the boot gets further.
-3. Direct3D in the usual order (`docs/hle-port.md`), then DirectSound,
-   CRI ADX, input.
-4. GunValkyrie's data files: what the disc holds (the folder check in
-   `src/assets.c` asks for `Media`), save format.
+1. Boot with the game's data (`data\xbox\` from the disc; a front-end
+   subset is enough to start): the title screen, what draws wrong.
+2. DirectSound: Orta's `dsound_hle.c` with Concept of Love's 4134 forms,
+   at the addresses `tools/xbe_match.py` gives (`build/match/report.md`);
+   then CRI ADX (JSRF's `cri_hle.c`: same library builds).
+3. Keep collecting `[ICALL] Failed` lines into `tools/gvr_seeds.json`
+   (`"observed": true`).
+4. `d3d_calltrace.c` (per-call tracing) from an XbSymbolDatabase list:
+   `tools/gen_d3d_calltrace.py --symbols build/xdk_symbols.txt`.
 5. Leftovers of the set-up: comments that tell Mad Dash's or Orta's
-   history were kept where they explain why code is as it is (the mixer's
-   mix-bin notes, the renderer's interpolation notes); the Android
+   history were kept where they explain why code is as it is; the Android
    project (`android/`) is renamed but untested; the app icon is still
    Orta's dragon (`tools/make_icon.py`).
 

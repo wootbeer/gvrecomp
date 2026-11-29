@@ -22,14 +22,14 @@ static void join(char *out, size_t len, const char *dir, const char *name)
     snprintf(out, len, "%s%s%s", dir, sep ? "" : "/", name);
 }
 
-/* GunValkyrie reads its data from D:\Media (Media\SOUNDADX.BIN, the
- * models, textures and ADX music): a game folder must hold that folder
- * beside default.xbe. To confirm against a full copy of the disc. */
+/* GunValkyrie reads its data from D:\data\xbox (xbox.bin, spr_common.spr,
+ * ...; seen at boot): a game folder must hold the data folder beside
+ * default.xbe. */
 static SDL_EnumerationResult SDLCALL find_data_cb(void *userdata, const char *dirname, const char *fname)
 {
     bool *found = userdata;
 
-    if (SDL_strcasecmp(fname, "media") != 0)
+    if (SDL_strcasecmp(fname, "data") != 0)
         return SDL_ENUM_CONTINUE;
     *found = true;
     return SDL_ENUM_SUCCESS;
@@ -66,7 +66,7 @@ bool gvr_assets_check_dir(const char *dir, gvr_game_check *check, char *err, siz
     SDL_EnumerateDirectory(dir, find_data_cb, &found);
     check->has_data = found;
     if (!found) {
-        snprintf(err, err_len, "%s has no media folder beside default.xbe. Pick the "
+        snprintf(err, err_len, "%s has no data folder beside default.xbe. Pick the "
                                "whole game, not just default.xbe.", dir);
         return false;
     }

@@ -38,10 +38,12 @@ default.xbe's (the only one recognised).
   CRI movies.
 - Music `bgm01.adx`-`bgm21.adx`, voices `VOICE_*.adx`, sound effects in
   `Media\SOUNDADX.BIN`, DSP image `dsstdfx.bin`.
-- Data: `Media\` (the `%sMedia\` prefix; models `.mdb`, textures `.txb`,
-  sprites `.spr`, motions `.mtb`, events `.evc`/`.evb`), `GunValData.dat`,
-  stage clip files `st1_clip.bin`-`st10_clip.bin`, `d:\data\xbox\`
-  (`xbox.bin`, `SaveImage.xbx`), `z:\data` (the cache partition).
+- Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
+  `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
+  `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
+  `st1_clip.bin`-`st10_clip.bin`, `SaveImage.xbx`; `Z:\data\xbox\` on the
+  cache partition, where it copies `xbox.bin`. Strings also name
+  `%sMedia\` and `Media\SOUNDADX.BIN` (CRI's sound effects).
 - Smilebit's task names in .rdata (`Title.dll`, `Briefing.dll`,
   `Results.dll`, `Challenge.dll`, `SceneScript.dll`, `MGTexList.dll`,
   `DispSetup.dll`): names only; the XBE imports no loader for them.
@@ -57,7 +59,7 @@ default.xbe's (the only one recognised).
   at boot, now in `tools/gvr_seeds.json` (12,258 functions, 20
   unresolved targets stubbed).
 
-## First boot (no XDK hooks, default.xbe and an empty `Media`)
+## First boot (no XDK hooks, default.xbe only)
 
 - Starts a system thread (0x0013DD5A), makes `TDATA\5345000b` and
   `UDATA\5345000b` (TitleMeta.xbx, TitleImage.xbx), reads partition 0's
@@ -69,3 +71,30 @@ default.xbe's (the only one recognised).
   hooks are re-addressed. Opens no game file before that.
 - The process ignores SIGINT while the guest spins: stop cloud runs with
   `timeout -s KILL`.
+
+## Shared with JSRF (`tools/xbe_match.py`)
+
+- Against JSRF's XBE: 2,472 of 11,686 GunValkyrie functions matched (2,411
+  exact): D3D 263/270, DSOUND 335/346, XPP 219/220, MMATRIX 35/43, XGRPH
+  10/10, and 1,610 in .text (CRT, CRI ADX, shared Smilebit code). 154 of
+  Concept of Love's 206 hooks have a GunValkyrie address; the DirectSound
+  ones without one are methods GunValkyrie does not link.
+- Data the hooks read, paired through identical functions: `D3D__pDevice`
+  0x001AC6F0 (JSRF 0x0019DCE0), `D3D__RenderState` 0x001A97E0,
+  `D3D__TextureState` 0x001A95E0, the library's synchronous-mode flag
+  0x001A95D0, XAPI's gamepad device type 0x001AD440. The render-state
+  encode table (byte-identical to JSRF's 0x001C4248) is at 0x001B52C8;
+  SetShaderConstantMode's fixed constants at 0x001A86B8.
+- 4134's device: vblank callback +0x242C, back buffers +0x207C (by
+  GetBackBuffer's index), GPU DMA registers through +0x2264 (PUT masked to
+  26 bits), enabled lights +0x398.
+
+## Boot with the D3D and input hooks (default.xbe, empty `data`)
+
+- CreateDevice: back buffer 640x480, format 0x11 (LIN_R5G6B5), multisample
+  0x11, flags 0x2E, presentation interval 1. Back buffers 0x001ABC9C (data
+  0x00084000) and 0x001ABCB4 (0x0011A000). Three frames are presented.
+- Opens controller port 1.
+- Then reads `D:\data\xbox\xbox.bin`, copies it to the cache partition,
+  and asks for `spr_common.spr` over and over (about 2.5M times in a
+  minute without the data), then returns to the dashboard.

@@ -478,7 +478,7 @@ def main():
         json.dump(names, f, indent=1, sort_keys=True)
 
     how = collections.Counter(h.split()[0] for _, h in pairs.values())
-    print(f"\nOrta XDK {gv.info['xdk_build']}, JSRF XDK {jsrf.info['xdk_build']}")
+    print(f"\nGunValkyrie XDK {gv.info['xdk_build']}, JSRF XDK {jsrf.info['xdk_build']}")
     print(f"matched {len(pairs)} of {len(pf)} GunValkyrie functions: "
           + ", ".join(f"{n} {k}" for k, n in how.most_common()))
     for sec, (n, m, e) in sorted(per.items(), key=lambda x: -x[1][0]):

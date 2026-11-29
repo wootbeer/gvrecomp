@@ -31,7 +31,7 @@ The same launcher and F1 menu as Orta Recomp and Mad Dash Recomp:
 ## Game files
 
 You need your own copy of **GunValkyrie (USA)**: the disc image, or the
-extracted game folder with its `default.xbe` and `Media` folder.
+extracted game folder with its `default.xbe` and `data` folder.
 
 ## Building
 

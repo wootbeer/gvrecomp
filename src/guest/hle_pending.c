@@ -5,12 +5,8 @@
  * src/hle/.
  */
 
-void gvr_d3d_reboot(void);
 void gvr_dsound_reboot(void);
-void gvr_input_reboot(void);
 
-/* d3d_hle.c, dsound_hle.c, input_hle.c: their state starts over at an
+/* dsound_hle.c: its state starts over at an
  * in-place reboot (relaunch.c). Nothing to reset yet. */
-void gvr_d3d_reboot(void) {}
 void gvr_dsound_reboot(void) {}
-void gvr_input_reboot(void) {}
