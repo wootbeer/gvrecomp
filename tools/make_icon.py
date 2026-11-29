@@ -1,6 +1,6 @@
 """Draws the app icon: one great swept wing (the first icon's wing, larger)
 with a Victorian sci-fi pistol in front of it, muzzle tilted up -- a short
-ribbed barrel with brass cooling rings, a brass drum, a heavy frame, a long
+ribbed barrel with brass cooling rings, a brass drum, a heavy frame, a
 wooden grip -- on a dark round badge with a brass rim.
 
     python tools/make_icon.py        writes icons/app.png, icons/app.ico and
@@ -72,11 +72,11 @@ def gun_layer():
     def r(x0, y0, x1, y1, fill):
         d.rectangle((ox + x0, oy + y0, ox + x1, oy + y1), fill=fill)
 
-    # grip, raked back and long
-    d.polygon([(ox - 150, oy + 26), (ox - 88, oy + 26), (ox - 112, oy + 212),
-               (ox - 140, oy + 234), (ox - 190, oy + 218), (ox - 178, oy + 170)], fill=WOOD)
-    d.line([(ox - 140, oy + 60), (ox - 128, oy + 200)], fill=(90, 48, 26, 255), width=8)
-    d.rectangle((ox - 192, oy + 214, ox - 132, oy + 236), fill=BRASS)   # butt cap
+    # grip, raked back
+    d.polygon([(ox - 150, oy + 26), (ox - 88, oy + 26), (ox - 108, oy + 182),
+               (ox - 136, oy + 202), (ox - 186, oy + 188), (ox - 176, oy + 144)], fill=WOOD)
+    d.line([(ox - 140, oy + 60), (ox - 128, oy + 170)], fill=(90, 48, 26, 255), width=8)
+    d.rectangle((ox - 188, oy + 182, ox - 128, oy + 204), fill=BRASS)   # butt cap
     # trigger guard
     d.arc((ox - 96, oy + 10, ox - 40, oy + 70), 0, 180, fill=STEEL_DARK, width=10)
     # under-barrel tube
