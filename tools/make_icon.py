@@ -72,11 +72,11 @@ def gun_layer():
     def r(x0, y0, x1, y1, fill):
         d.rectangle((ox + x0, oy + y0, ox + x1, oy + y1), fill=fill)
 
-    # grip, raked back
-    d.polygon([(ox - 150, oy + 26), (ox - 88, oy + 26), (ox - 108, oy + 182),
-               (ox - 136, oy + 202), (ox - 186, oy + 188), (ox - 176, oy + 144)], fill=WOOD)
-    d.line([(ox - 140, oy + 60), (ox - 128, oy + 170)], fill=(90, 48, 26, 255), width=8)
-    d.rectangle((ox - 188, oy + 182, ox - 128, oy + 204), fill=BRASS)   # butt cap
+    # grip, raked back, short
+    d.polygon([(ox - 150, oy + 26), (ox - 88, oy + 26), (ox - 100, oy + 138),
+               (ox - 126, oy + 156), (ox - 174, oy + 144), (ox - 168, oy + 108)], fill=WOOD)
+    d.line([(ox - 140, oy + 56), (ox - 128, oy + 128)], fill=(90, 48, 26, 255), width=8)
+    d.rectangle((ox - 176, oy + 138, ox - 120, oy + 158), fill=BRASS)   # butt cap
     # trigger guard
     d.arc((ox - 96, oy + 10, ox - 40, oy + 70), 0, 180, fill=STEEL_DARK, width=10)
     # under-barrel tube
