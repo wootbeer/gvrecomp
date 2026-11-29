@@ -122,3 +122,22 @@ default.xbe's (the only one recognised).
   bias 1 and scale 1 (the factor itself). The logos are drawn with linear
   table fog 10-2000 on and specular alpha 0: taken as vertex fog they were
   black, and the demo's full-screen draws flat fog red.
+
+## DirectSound and CRI
+
+- The game calls 29 DirectSound entry points directly, all named by
+  XbSymbolDatabase; no DirectSoundStream (CRI's RNADS output uses
+  buffers). In JSRF's DSOUND the small IDirectSoundBuffer_* wrappers look
+  alike: by fingerprint alone JSRF's SetMaxDistance paired with
+  GunValkyrie's SetRolloffFactor (0x00191262) and SetPosition with
+  SetVelocity (0x0019122D); the names decide.
+- CRI's data, laid out as JSRF's: lock count 0x00270694, idle count
+  0x0027069C, server passes 0x002706A0, decoder passes 0x002706A4, idle
+  stop flag 0x002706B4; the vblank servers' callbacks 0x00270D78/0x00270D80.
+  CRI's threads: the idle spin 0x00140200, the vblank server 0x00140240
+  (BlockUntilVerticalBlank, then a pass).
+- Once DirectSound worked, CRI started and its idle spin (no kernel call)
+  held the guest CPU: the game stopped at frame 3. Without DirectSound,
+  CRI never got that far and the game ran silently.
+- Its sound banks are `Media\SOUNDADX.BIN` (ADX) and `Media\SOUNDWAV.BIN`;
+  without them it creates no buffers and runs silently.

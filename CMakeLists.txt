@@ -198,8 +198,7 @@ if(EXISTS "${GVR_GEN_DIR}/recomp_dispatch.c")
     add_library(gvr_recomp OBJECT ${GVR_GEN_SOURCES} ${GVR_HLE_SOURCES}
         src/guest/guest_manual.c
         src/guest/video_hooks.c
-        src/guest/widescreen.c
-        src/guest/hle_pending.c)
+        src/guest/widescreen.c)
     gvr_force_include(gvr_recomp "${CMAKE_CURRENT_SOURCE_DIR}/src/guest/gunvalkyrie_names.h")
     # The host's own code, the same whichever program runs.
     add_library(gvr_host OBJECT

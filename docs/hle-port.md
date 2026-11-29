@@ -1,7 +1,7 @@
 # Re-addressing the XDK and CRI hooks for GunValkyrie
 
-GunValkyrie is XDK 4134, JSRF's build. Done: `src/hle/d3d_hle.c` and
-`src/hle/input_hle.c` (`docs/STATE.md`). To do: DirectSound, CRI. The
+GunValkyrie is XDK 4134, JSRF's build. Done: Direct3D, input,
+DirectSound and CRI in `src/hle/` (`docs/STATE.md`). The
 hooks still at another game's addresses wait in `src/reference/` (not
 compiled, not scanned for overrides):
 

@@ -9,7 +9,8 @@ Android package `io.github.wootbeer.gvrecomp`). The game recompiles
 (12,258 functions, 0 failed), builds, creates its device through our
 renderer, opens controller port 1, and with the front end's data (the
 owner's subset of `data\xbox\`) shows its logos, intro, title screen and
-attract demo in the cloud, without sound.
+attract demo in the cloud; plays into Stage 1 on the owner's Windows PC.
+DirectSound and CRI are in; sound untested (the cloud has no sound banks).
 Facts: `docs/gunvalkyrie-facts.md`.
 
 ## How it fits together
@@ -38,13 +39,20 @@ Facts: `docs/gunvalkyrie-facts.md`.
 - `src/hle/input_hle.c`: Mad Dash's (XGetDeviceChanges, reboot) plus
   Orta's GetCapabilities, SetState (rumble) and Poll, at GunValkyrie's
   addresses.
+- `src/hle/dsound_hle.c`: Concept of Love's 4134 DirectSound on our mixer,
+  for the 29 entry points the game calls (all named by XbSymbolDatabase;
+  each `ret N` checked), Orta's SetMixBinVolumes, Mad Dash's reboot reset.
+  Buffers only: no DirectSoundStream in GunValkyrie.
+- `src/hle/cri_hle.c`: JSRF's CRI hooks (the same CRI build), at
+  GunValkyrie's addresses: LOCK/UNLOCK and pass tracking, and CRI's idle
+  thread (0x00140200) yielding the guest CPU each time round (without it
+  the game hung at frame 3 once DirectSound worked).
 - `src/hle/d3d_calltrace.c`: a tracing hook on each of the 73 D3D entry
   points the game calls (`GVR_D3D_TRACE=first-last` frames), made by
   `tools/gen_d3d_calltrace.py --symbols build/xdk_symbols.txt` (the
   owner's XbSymbolDatabase list, never committed).
 - `src/reference/`: Mad Dash's and Orta's hooks at their own addresses,
-  not built, not scanned: DirectSound and CRI still to port
-  (`docs/hle-port.md`). `hle_pending.c` stands in for dsound's reboot reset.
+  not built, not scanned, kept for reference.
 
 ## Next
 
@@ -53,9 +61,9 @@ Facts: `docs/gunvalkyrie-facts.md`.
    Pre-transformed fog (d3d_hle.c pre_fog_from_z, fvf.vert) is shared
    renderer code: the same fix belongs in Orta Recomp, Mad Dash Recomp and
    Concept of Love.
-2. DirectSound: Orta's `dsound_hle.c` with Concept of Love's 4134 forms,
-   at the addresses `tools/xbe_match.py` gives (`build/match/report.md`);
-   then CRI ADX (JSRF's `cri_hle.c`: same library builds).
+2. Sound on the owner's PC (`Media\SOUNDADX.BIN`, `SOUNDWAV.BIN`): ADX
+   music and voices through CRI, effects. `GVR_DSOUND_TRACE=1` logs every
+   DirectSound call; `cri:` lines count CRI's passes every 10 s.
 3. Keep collecting `[ICALL] Failed` lines into `tools/gvr_seeds.json`
    (`"observed": true`).
 4. Leftovers of the set-up: comments that tell Mad Dash's or Orta's

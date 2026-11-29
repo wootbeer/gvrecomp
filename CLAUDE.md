@@ -92,8 +92,7 @@ CRI build: library functions should match byte for byte), disassembly.
 - `tools/xbe_match.py`: functions shared with another XBE (JSRF, Orta)
 - `tools/recomp.py`: XBE/ISO -> `gen/` (xboxrecomp pipeline)
 - `src/`: launcher, game-file picker, XISO reader, XBE identification
-- `src/hle/`: Direct3D and input in place of the Xbox's (DirectSound and
-  CRI to come)
+- `src/hle/`: Direct3D, input, DirectSound and CRI in place of the Xbox's
 - `src/reference/`: hooks from Mad Dash and Orta, not built (above)
 - `src/guest/`: bring-up of the recompiled title and GunValkyrie's own hooks;
   `program.c` routes the dispatch; `relaunch.c` is Mad Dash's in-place

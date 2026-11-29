@@ -1,0 +1,687 @@
+/*
+ * DirectSound, replaced at its API.
+ *
+ * Concept of Love's (JSRF, XDK 4134), which Orta Recomp grew (3D voices,
+ * I3DL2 reverb, mix bins) and gave back. GunValkyrie is XDK 4134 too: each
+ * entry point the game calls (29, all named by XbSymbolDatabase) is JSRF's
+ * hook at GunValkyrie's address (tools/xbe_match.py, the names where the
+ * small wrappers only looked alike), its `ret N` checked in GunValkyrie's
+ * code; SetMixBinVolumes, which JSRF did not call, is Orta's (a DSMIXBINS
+ * pointer in 4134 as in 4928). JSRF's hooks for entry points GunValkyrie
+ * does not call were left out. No DirectSoundStream: GunValkyrie (and
+ * CRI's ADX output, RNADS) uses buffers only.
+ *
+ * The title links the XDK's DirectSound library, which drives the Xbox's
+ * MCPX audio processor directly; with no such hardware its DirectSoundCreate
+ * fails with DSERR_NODRIVER and the title quits. Every DirectSound entry
+ * point the game itself calls is replaced here and routed to our mixer
+ * (src/audio/mixer.c). The library's internals are then never reached.
+ *
+ * Conventions: each function is __stdcall. At entry g_esp points at the
+ * return address and argument n is at g_esp + 4 + 4n. Each one pops the
+ * return address and exactly the argument bytes the original's `ret N` did
+ * (measured from the binary), and returns its HRESULT in g_eax.
+ *
+ * Objects handed to the game are small blocks of guest memory holding a tag
+ * and our ids; the game treats them as opaque interface pointers.
+ *
+ * Not implemented yet, accepted and recorded: envelopes (SetEG), LFOs,
+ * filters, I3DL2 source HF levels, obstruction and occlusion, and the DSP
+ * image's own effects (its I3DL2 reverb is ours, in src/audio/reverb.c). GVR_DSOUND_TRACE=1
+ * logs every call.
+ */
+
+#include "recomp_types.h"
+
+#include "audio/mixer.h"
+#include "config.h"
+#include "xbox_memory_layout.h"
+
+#include <SDL3/SDL.h>
+
+#include <math.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define ARG(n)      MEM32(g_esp + 4 + 4 * (n))
+#define RETURN(argbytes, hr) do { g_eax = (uint32_t)(hr); g_esp += 4 + (argbytes); return; } while (0)
+
+#define DS_OK               0x00000000u
+#define DSERR_INVALIDCALL   0x88780032u
+#define DSERR_OUTOFMEMORY   0x8007000Eu
+
+#define TAG_DSOUND  0x53564C43u     /* "CLVS" */
+#define TAG_BUFFER  0x46564C43u     /* "CLVF" */
+
+/* Object layout in guest memory. */
+#define OBJ_TAG     0
+#define OBJ_VOICE   4
+#define OBJ_REFS    8
+#define OBJ_DATA    12   /* buffer memory we allocated, if any */
+#define OBJ_BYTES   16
+#define OBJ_SIZE    32
+
+static uint32_t the_dsound;
+
+/* 3D state of DSBCAPS_CTRL3D buffers, by voice id (see "3D sound"). */
+#define DS3DMODE_HEADRELATIVE 1
+#define DS3DMODE_DISABLE      2
+#define MAX_3D                513     /* voice ids are 1..512 */
+
+static struct {
+    float pos[3], front[3], top[3], rolloff;
+} listener = { {0, 0, 0}, {0, 0, 1}, {0, 1, 0}, 1.0f };
+
+static struct {
+    bool  used;
+    float pos[3], min_dist, max_dist;
+    uint32_t mode;
+} src3d[MAX_3D];
+
+static int trace_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        const char *v = getenv("GVR_DSOUND_TRACE");
+        on = v && *v && *v != '0';
+    }
+    return on;
+}
+
+#define TRACE(...) do { if (trace_on()) SDL_Log("dsound: " __VA_ARGS__); } while (0)
+
+static void note_once(const char *what)
+{
+    /* Each unimplemented feature is reported the first time it is used. */
+    static const char *seen[64];
+    for (int i = 0; i < 64; i++) {
+        if (seen[i] == what)
+            return;
+        if (!seen[i]) {
+            seen[i] = what;
+            SDL_Log("dsound: %s used by the game (accepted, not implemented yet)", what);
+            return;
+        }
+    }
+}
+
+static int voice_of(uint32_t obj)
+{
+    if (!obj || MEM32(obj + OBJ_TAG) != TAG_BUFFER)
+        return 0;
+    return (int)MEM32(obj + OBJ_VOICE);
+}
+
+static uint32_t guest_alloc(uint32_t bytes)
+{
+    uint32_t va = xbox_HeapAlloc(bytes ? bytes : 4, 32);
+    if (va)
+        memset((void *)((uintptr_t)va + g_xbox_mem_offset), 0, bytes);
+    return va;
+}
+
+/* ── IDirectSound ─────────────────────────────────────────────────────── */
+
+/* DirectSoundCreate(pguid, ppDS, pUnkOuter) */
+void sub_00191D57(void)
+{
+    uint32_t pp = ARG(1);
+
+    if (!the_dsound) {
+        gvr_mixer_init();
+        the_dsound = guest_alloc(OBJ_SIZE);
+        if (!the_dsound)
+            RETURN(12, DSERR_OUTOFMEMORY);
+        MEM32(the_dsound + OBJ_TAG) = TAG_DSOUND;
+    }
+    MEM32(the_dsound + OBJ_REFS) += 1;
+    if (pp)
+        MEM32(pp) = the_dsound;
+    TRACE("DirectSoundCreate -> 0x%08x", the_dsound);
+    RETURN(12, DS_OK);
+}
+
+
+/* IDirectSound_Release(pDS). The device lives for the whole run. */
+void sub_001901C5(void)
+{
+    uint32_t ds = ARG(0), refs = 0;
+    if (ds && MEM32(ds + OBJ_REFS))
+        refs = (MEM32(ds + OBJ_REFS) -= 1);
+    RETURN(4, refs);
+}
+
+
+/* IDirectSound_CreateSoundBuffer(pDS, pdsbd, ppBuffer, pUnkOuter) */
+void sub_00191B9D(void)
+{
+    uint32_t desc = ARG(1), pp = ARG(2);
+    uint32_t flags, bytes, wfx, mixbins, obj, data = 0;
+    gvr_voice_desc vd;
+    int id;
+
+    if (!desc || !pp)
+        RETURN(16, DSERR_INVALIDCALL);
+    flags = MEM32(desc + 4);
+    bytes = MEM32(desc + 8);
+    wfx = MEM32(desc + 12);
+    mixbins = MEM32(desc + 16);
+
+    memset(&vd, 0, sizeof vd);
+    vd.format = GVR_FMT_PCM16;
+    vd.channels = 1;
+    vd.sample_rate = 48000;
+    vd.positional = (flags & 0x10) != 0;    /* DSBCAPS_CTRL3D */
+    if (wfx) {
+        uint16_t tag = MEM16(wfx), bits = MEM16(wfx + 14);
+        vd.channels = MEM16(wfx + 2) == 2 ? 2 : 1;
+        vd.sample_rate = MEM32(wfx + 4);
+        if (tag == 0x0069) {
+            vd.format = GVR_FMT_XADPCM;
+            vd.samples_per_block = MEM16(wfx + 16) >= 2 ? MEM16(wfx + 18) : 64;
+        } else {
+            vd.format = bits == 8 ? GVR_FMT_PCM8 : GVR_FMT_PCM16;
+            if (tag != 1)
+                SDL_Log("dsound: unknown wave format 0x%04x, treating as PCM", tag);
+        }
+    }
+
+    if (mixbins && MEM32(mixbins)) {
+        uint32_t n = MEM32(mixbins), pairs = MEM32(mixbins + 4);
+        for (uint32_t i = 0; i < n && i < GVR_MAX_VOICE_BINS && pairs; i++) {
+            vd.bins[vd.bin_count].bin = MEM32(pairs + i * 8);
+            vd.bins[vd.bin_count].volume = (int32_t)MEM32(pairs + i * 8 + 4);
+            vd.bin_count++;
+        }
+    } else {
+        /* The default routing: a mono buffer to both front speakers, a stereo
+         * one left to left and right to right. */
+        vd.bins[0].bin = GVR_BIN_FRONT_LEFT;
+        vd.bins[1].bin = GVR_BIN_FRONT_RIGHT;
+        vd.bin_count = 2;
+    }
+
+    if (bytes) {
+        data = guest_alloc(bytes);
+        if (!data)
+            RETURN(16, DSERR_OUTOFMEMORY);
+        vd.data = data;
+        vd.bytes = bytes;
+    }
+
+    id = gvr_voice_create(&vd);
+    obj = guest_alloc(OBJ_SIZE);
+    if (!id || !obj)
+        RETURN(16, DSERR_OUTOFMEMORY);
+    MEM32(obj + OBJ_TAG) = TAG_BUFFER;
+    if (id < MAX_3D) {
+        memset(&src3d[id], 0, sizeof src3d[id]);
+        src3d[id].used = vd.positional;
+    }
+    MEM32(obj + OBJ_VOICE) = (uint32_t)id;
+    MEM32(obj + OBJ_REFS) = 1;
+    MEM32(obj + OBJ_DATA) = data;
+    MEM32(obj + OBJ_BYTES) = bytes;
+    MEM32(pp) = obj;
+
+    TRACE("CreateSoundBuffer voice %d", id);
+    TRACE("CreateSoundBuffer flags 0x%x, %u bytes, %s %u ch %u Hz, %d bins -> 0x%08x",
+          flags, bytes, vd.format == GVR_FMT_XADPCM ? "adpcm" : vd.format == GVR_FMT_PCM8 ? "pcm8" : "pcm16",
+          vd.channels, vd.sample_rate, vd.bin_count, obj);
+    for (int i = 0; i < vd.bin_count; i++)
+        TRACE("  0x%08x bin %u volume %d", obj, vd.bins[i].bin, vd.bins[i].volume);
+    RETURN(16, DS_OK);
+}
+
+/* DirectSound HRTF setup (called once during sound init); our mixer needs
+ * no tables. Takes no arguments. */
+void sub_001901F6(void)
+{
+    note_once("HRTF");
+    g_esp += 4;
+}
+
+/* DirectSoundDoWork(): the mixer runs on its own thread. */
+void sub_00190BF8(void)
+{
+    g_esp += 4;
+}
+
+/* IDirectSound_CommitDeferredSettings(pDS) */
+void sub_001911C4(void) { RETURN(4, DS_OK); }
+
+/* ── DSP effects image ─────────────────────────────────────────────────
+ * The title loads a DSP program (reverb and the like) and then reads and
+ * writes its parameters by effect index. We return a descriptor whose state
+ * segments are plain memory, so parameter traffic works, and record it. */
+
+#define FX_COUNT       32
+#define FX_STATE_BYTES 4096
+static uint32_t fx_desc;
+
+/* IDirectSound_DownloadEffectsImage(pDS, pvImage, dwSize, pImageLoc, ppDesc) */
+void sub_00190A99(void)
+{
+    uint32_t pp = ARG(4);
+
+    note_once("DSP effects image (reverb)");
+    TRACE("DownloadEffectsImage %u bytes at 0x%08x, image loc 0x%08x", ARG(2), ARG(1), ARG(3));
+    if (!fx_desc) {
+        fx_desc = guest_alloc(8 + FX_COUNT * 32);
+        if (!fx_desc)
+            RETURN(20, DSERR_OUTOFMEMORY);
+        MEM32(fx_desc) = FX_COUNT;
+        for (int i = 0; i < FX_COUNT; i++) {
+            uint32_t map = fx_desc + 8 + (uint32_t)i * 32;
+            MEM32(map + 8) = guest_alloc(FX_STATE_BYTES);    /* lpvStateSegment */
+            MEM32(map + 12) = FX_STATE_BYTES;
+        }
+    }
+    if (pp)
+        MEM32(pp) = fx_desc;
+    RETURN(20, DS_OK);
+}
+
+static uint32_t fx_state(uint32_t index, uint32_t offset, uint32_t size)
+{
+    uint32_t map;
+    if (!fx_desc || index >= FX_COUNT || offset > FX_STATE_BYTES || size > FX_STATE_BYTES - offset)
+        return 0;
+    map = fx_desc + 8 + index * 32;
+    return MEM32(map + 8) + offset;
+}
+
+
+
+/* ── 3D sound ─────────────────────────────────────────────────────────
+ * DSBCAPS_CTRL3D buffers are placed relative to the listener: DirectSound's
+ * distance model (full volume up to the minimum distance, then
+ * min / (min + rolloff * (d - min)), held from the maximum distance on) and
+ * an equal-power left/right pan from the listener's orientation. No HRTF,
+ * cones or Doppler. Deferred settings apply at once. Orta gives positions
+ * relative to the camera with the listener at the origin; enemy gunfire
+ * (looping 3D buffers, stopped when the enemy stops) is near enough to
+ * stay at full volume, panned. */
+
+
+static float fget(uint32_t va)
+{
+    uint32_t v = MEM32(va);
+    float f;
+    memcpy(&f, &v, 4);
+    return f;
+}
+
+static float fval(uint32_t v)
+{
+    float f;
+    memcpy(&f, &v, 4);
+    return f;
+}
+
+static void apply_3d(int id)
+{
+    float rel[3], right[3], d, g, x = 0.0f, l, r;
+    const float *f = listener.front, *t = listener.top;
+
+    if (id <= 0 || id >= MAX_3D || !src3d[id].used)
+        return;
+    if (src3d[id].mode == DS3DMODE_DISABLE) {
+        gvr_voice_set_3d_distance(id, 1.0f);
+        gvr_voice_set_3d(id, 1.0f, 1.0f);
+        return;
+    }
+    for (int k = 0; k < 3; k++)
+        rel[k] = src3d[id].pos[k] - (src3d[id].mode == DS3DMODE_HEADRELATIVE ? 0.0f : listener.pos[k]);
+    d = sqrtf(rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]);
+    {
+        float mn = src3d[id].min_dist > 0 ? src3d[id].min_dist : 1.0f;
+        float mx = src3d[id].max_dist > mn ? src3d[id].max_dist : 1e9f;
+        float dc = d < mn ? mn : d > mx ? mx : d;
+        g = mn / (mn + listener.rolloff * (dc - mn));
+    }
+    gvr_voice_set_3d_distance(id, g);
+    /* Right = top x front (D3D is left-handed); head-relative uses the
+     * listener's own axes, which are the identity there. */
+    if (src3d[id].mode == DS3DMODE_HEADRELATIVE) {
+        right[0] = 1; right[1] = 0; right[2] = 0;
+    } else {
+        right[0] = t[1] * f[2] - t[2] * f[1];
+        right[1] = t[2] * f[0] - t[0] * f[2];
+        right[2] = t[0] * f[1] - t[1] * f[0];
+    }
+    if (d > 1e-6f) {
+        float n = sqrtf(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
+        if (n > 1e-6f)
+            x = (rel[0] * right[0] + rel[1] * right[1] + rel[2] * right[2]) / (d * n);
+    }
+    /* Headphones (a model head) and 5.1 (around four speakers), the output
+     * setting: both need ahead or behind too (from Orta Recomp). */
+    if (gvr_settings_get()->audio_out != GVR_AUDIO_STEREO) {
+        float fz = 0.0f;
+        const float fr[3] = { 0.0f, 0.0f, 1.0f };
+        const float *ff = src3d[id].mode == DS3DMODE_HEADRELATIVE ? fr : f;
+        float n = sqrtf(ff[0] * ff[0] + ff[1] * ff[1] + ff[2] * ff[2]);
+        if (d > 1e-6f && n > 1e-6f)
+            fz = (rel[0] * ff[0] + rel[1] * ff[1] + rel[2] * ff[2]) / (d * n);
+        if (gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND)
+            gvr_voice_set_3d_surround(id, g, x, fz);
+        else
+            gvr_voice_set_3d_ears(id, g, x, fz);
+        return;
+    }
+    /* Equal-power pan: a source straight ahead is -3 dB in each ear. */
+    l = sqrtf(0.5f * (1.0f - x));
+    r = sqrtf(0.5f * (1.0f + x));
+    gvr_voice_set_3d(id, g * l, g * r);
+}
+
+static void apply_3d_all(void)
+{
+    for (int id = 1; id < MAX_3D; id++)
+        if (src3d[id].used)
+            apply_3d(id);
+}
+
+
+/* IDirectSound_SetOrientation(pDS, xFront, yFront, zFront, xTop, yTop, zTop, apply) */
+void sub_00191865(void)
+{
+    for (int k = 0; k < 3; k++) {
+        listener.front[k] = fval(ARG(1 + k));
+        listener.top[k] = fval(ARG(4 + k));
+    }
+    apply_3d_all();
+    RETURN(32, DS_OK);
+}
+
+/* IDirectSound_SetPosition(pDS, x, y, z, apply) */
+void sub_001918AF(void)
+{
+    for (int k = 0; k < 3; k++)
+        listener.pos[k] = fval(ARG(1 + k));
+    TRACE("listener SetPosition %g %g %g", listener.pos[0], listener.pos[1], listener.pos[2]);
+    apply_3d_all();
+    RETURN(20, DS_OK);
+}
+
+void sub_001918E4(void) { RETURN(20, DS_OK); }  /* SetVelocity */
+/* IDirectSound_SetI3DL2Listener(pDS, pds3dl, dwApply). DSI3DL2LISTENER:
+ * lRoom, lRoomHF, flRoomRolloffFactor, flDecayTime, flDecayHFRatio,
+ * lReflections, flReflectionsDelay, lReverb, flReverbDelay, flDiffusion,
+ * flDensity, flHFReference. */
+void sub_00191919(void)
+{
+    uint32_t p = ARG(1);
+
+    if (p) {
+        gvr_i3dl2 env = {
+            .room = (int32_t)MEM32(p), .room_hf = (int32_t)MEM32(p + 4),
+            .room_rolloff = fval(MEM32(p + 8)), .decay_time = fval(MEM32(p + 12)),
+            .decay_hf_ratio = fval(MEM32(p + 16)), .reflections = (int32_t)MEM32(p + 20),
+            .reflections_delay = fval(MEM32(p + 24)), .reverb = (int32_t)MEM32(p + 28),
+            .reverb_delay = fval(MEM32(p + 32)), .diffusion = fval(MEM32(p + 36)),
+            .density = fval(MEM32(p + 40)), .hf_reference = fval(MEM32(p + 44)),
+        };
+        gvr_mixer_set_i3dl2(&env);
+    }
+    if (p)
+        TRACE("SetI3DL2Listener room %d hf %d rolloff %.2f decay %.2f s hf ratio %.2f "
+              "reflections %d delay %.3f reverb %d delay %.3f diffusion %.0f density %.0f "
+              "hf ref %.0f", (int32_t)MEM32(p), (int32_t)MEM32(p + 4), fval(MEM32(p + 8)),
+              fval(MEM32(p + 12)), fval(MEM32(p + 16)), (int32_t)MEM32(p + 20),
+              fval(MEM32(p + 24)), (int32_t)MEM32(p + 28), fval(MEM32(p + 32)),
+              fval(MEM32(p + 36)), fval(MEM32(p + 40)), fval(MEM32(p + 44)));
+    RETURN(12, DS_OK);
+}
+
+/* ── IDirectSoundBuffer ───────────────────────────────────────────────── */
+
+
+/* IDirectSoundBuffer_Release(pBuf) */
+void sub_001901E0(void)
+{
+    uint32_t b = ARG(0), refs = 0;
+    int id = voice_of(b);
+
+    if (id && MEM32(b + OBJ_REFS)) {
+        refs = (MEM32(b + OBJ_REFS) -= 1);
+        if (!refs) {
+            if (id < MAX_3D)
+                src3d[id].used = false;
+            gvr_voice_destroy(id);
+            MEM32(b + OBJ_TAG) = 0;
+            if (MEM32(b + OBJ_DATA))
+                xbox_HeapFree(MEM32(b + OBJ_DATA));
+            xbox_HeapFree(b);
+        }
+    }
+    TRACE("Release 0x%08x (voice %d) -> %u", b, id, refs);
+    RETURN(4, refs);
+}
+
+/* IDirectSoundBuffer_SetBufferData(pBuf, pvData, dwBytes): play the game's
+ * own memory. */
+void sub_00191939(void)
+{
+    int id = voice_of(ARG(0));
+    if (!id)
+        RETURN(12, DSERR_INVALIDCALL);
+    gvr_voice_set_data(id, ARG(1), ARG(2));
+    TRACE("SetBufferData 0x%08x: 0x%08x, %u bytes", ARG(0), ARG(1), ARG(2));
+    RETURN(12, DS_OK);
+}
+
+/* IDirectSoundBuffer_Lock(pBuf, offset, bytes, ppv1, pdw1, ppv2, pdw2, flags) */
+void sub_00190BC8(void)
+{
+    uint32_t b = ARG(0), off = ARG(1), n = ARG(2), flags = ARG(7);
+    uint32_t data = MEM32(b + OBJ_DATA), size = MEM32(b + OBJ_BYTES);
+    uint32_t n1, n2;
+    int id = voice_of(b);
+
+    if (!id || !data || !size)
+        RETURN(32, DSERR_INVALIDCALL);
+    if (flags & 2)              /* DSBLOCK_ENTIREBUFFER */
+        off = 0, n = size;
+    else if (flags & 1)         /* DSBLOCK_FROMWRITECURSOR */
+        off = gvr_voice_position(id);
+    off %= size;
+    if (n > size)
+        n = size;
+    n1 = size - off < n ? size - off : n;
+    n2 = n - n1;
+    TRACE("Lock 0x%08x offset %u, %u bytes, flags 0x%x", b, off, n, flags);
+    if (ARG(3)) MEM32(ARG(3)) = data + off;
+    if (ARG(4)) MEM32(ARG(4)) = n1;
+    if (ARG(5)) MEM32(ARG(5)) = n2 ? data : 0;
+    if (ARG(6)) MEM32(ARG(6)) = n2;
+    RETURN(32, DS_OK);
+}
+
+/* IDirectSoundBuffer_Unlock: nothing to do, the voice reads the memory. */
+void sub_001901DB(void) { RETURN(20, DS_OK); }
+
+/* IDirectSoundBuffer_Play(pBuf, reserved1, reserved2, flags) */
+void sub_00190B14(void)
+{
+    int id = voice_of(ARG(0));
+    if (!id)
+        RETURN(16, DSERR_INVALIDCALL);
+    if (ARG(3) & 2)             /* DSBPLAY_FROMSTART */
+        gvr_voice_set_position(id, 0);
+    gvr_voice_play(id, (ARG(3) & 1) != 0);
+    TRACE("Play 0x%08x flags 0x%x", ARG(0), ARG(3));
+    RETURN(16, DS_OK);
+}
+
+/* IDirectSoundBuffer_Stop(pBuf) */
+void sub_00190B38(void)
+{
+    int id = voice_of(ARG(0));
+    if (id)
+        gvr_voice_stop(id);
+    TRACE("Stop 0x%08x", ARG(0));
+    RETURN(4, DS_OK);
+}
+
+/* IDirectSoundBuffer_GetStatus(pBuf, pdwStatus) */
+void sub_00190B70(void)
+{
+    int id = voice_of(ARG(0));
+    bool looping = false, playing = id && gvr_voice_playing(id, &looping);
+    if (ARG(1))
+        MEM32(ARG(1)) = (playing ? 1u : 0u) | (playing && looping ? 4u : 0u);
+    TRACE("GetStatus 0x%08x -> %s", ARG(0), playing ? "playing" : "stopped");
+    RETURN(8, id ? DS_OK : DSERR_INVALIDCALL);
+}
+
+/* IDirectSoundBuffer_GetCurrentPosition(pBuf, pdwPlay, pdwWrite) */
+void sub_00190B8C(void)
+{
+    int id = voice_of(ARG(0));
+    uint32_t pos = id ? gvr_voice_position(id) : 0;
+    TRACE("GetCurrentPosition 0x%08x -> %u", ARG(0), pos);
+    if (ARG(1)) MEM32(ARG(1)) = pos;
+    if (ARG(2)) MEM32(ARG(2)) = pos;
+    RETURN(12, id ? DS_OK : DSERR_INVALIDCALL);
+}
+
+/* IDirectSoundBuffer_SetCurrentPosition(pBuf, dwOffset) */
+void sub_00190BAC(void)
+{
+    int id = voice_of(ARG(0));
+    if (id)
+        gvr_voice_set_position(id, ARG(1));
+    RETURN(8, DS_OK);
+}
+
+/* IDirectSoundBuffer_SetLoopRegion(pBuf, dwStart, dwLength) */
+void sub_00190B50(void)
+{
+    int id = voice_of(ARG(0));
+    if (id)
+        gvr_voice_set_loop_region(id, ARG(1), ARG(2));
+    TRACE("SetLoopRegion 0x%08x %u, %u bytes", ARG(0), ARG(1), ARG(2));
+    RETURN(12, DS_OK);
+}
+
+/* IDirectSoundBuffer_SetVolume(pBuf, lVolume) */
+void sub_00190AC0(void)
+{
+    int id = voice_of(ARG(0));
+    if (id)
+        gvr_voice_set_volume(id, (int32_t)ARG(1));
+    TRACE("SetVolume 0x%08x %d", ARG(0), (int32_t)ARG(1));
+    RETURN(8, DS_OK);
+}
+
+/* IDirectSoundBuffer_SetHeadroom(pBuf, dwHeadroom) */
+void sub_00190ADC(void)
+{
+    int id = voice_of(ARG(0));
+    if (id)
+        gvr_voice_set_headroom(id, ARG(1));
+    TRACE("SetHeadroom 0x%08x %u", ARG(0), ARG(1));
+    RETURN(8, DS_OK);
+}
+
+/* IDirectSoundBuffer_SetMixBinVolumes(pBuf, pMixBins): new volumes for the
+ * listed bins. Our voices hold only the bins they route to, so this sets
+ * the same list (the game passes the whole set). */
+void sub_00190AF8(void)
+{
+    int id = voice_of(ARG(0));
+    uint32_t mb = ARG(1);
+    gvr_voice_bin bins[GVR_MAX_VOICE_BINS];
+    int n = 0;
+
+    if (id && mb) {
+        uint32_t count = MEM32(mb), pairs = MEM32(mb + 4);
+        for (uint32_t i = 0; i < count && n < GVR_MAX_VOICE_BINS && pairs; i++, n++) {
+            bins[n].bin = MEM32(pairs + i * 8);
+            bins[n].volume = (int32_t)MEM32(pairs + i * 8 + 4);
+        }
+        gvr_voice_set_bins(id, bins, n);
+    }
+    for (int i = 0; i < n; i++)
+        TRACE("  0x%08x bin %u volume %d", ARG(0), bins[i].bin, bins[i].volume);
+    RETURN(8, DS_OK);
+}
+
+/* IDirectSoundBuffer_SetFrequency(pBuf, dwFrequency) */
+void sub_001911DC(void)
+{
+    int id = voice_of(ARG(0));
+    TRACE("SetFrequency 0x%08x %u Hz", ARG(0), ARG(1));
+    if (id)
+        gvr_voice_set_frequency(id, ARG(1));
+    RETURN(8, DS_OK);
+}
+
+
+
+/* Per-buffer 3D state (see "3D sound" above). */
+static int src_of(uint32_t buf)
+{
+    int id = voice_of(buf);
+    return id > 0 && id < MAX_3D && src3d[id].used ? id : 0;
+}
+
+
+
+
+
+/* IDirectSoundBuffer_SetPosition(pBuf, x, y, z, apply) */
+void sub_001911F8(void)
+{
+    int id = src_of(ARG(0));
+    if (id) {
+        for (int k = 0; k < 3; k++)
+            src3d[id].pos[k] = fval(ARG(1 + k));
+        TRACE("3D 0x%08x SetPosition %g %g %g apply %u", ARG(0), src3d[id].pos[0], src3d[id].pos[1],
+              src3d[id].pos[2], ARG(4));
+        apply_3d(id);
+    }
+    RETURN(20, DS_OK);
+}
+void sub_0019122D(void) { RETURN(20, DS_OK); }  /* SetVelocity */
+void sub_00191262(void) { RETURN(12, DS_OK); }  /* SetRolloffFactor */
+/* SetI3DL2Source(pBuf, pds3db, dwApply). DSI3DL2BUFFER: lDirect, lDirectHF,
+ * lRoom, lRoomHF, flRoomRolloffFactor, Obstruction {lHFLevel, flLFRatio},
+ * Occlusion {lHFLevel, flLFRatio}. */
+static void trace_i3dl2_source(const char *what, uint32_t obj, uint32_t p)
+{
+    if (p)
+        TRACE("%s 0x%08x direct %d hf %d room %d hf %d rolloff %.2f obstruction %d %.2f "
+              "occlusion %d %.2f", what, obj, (int32_t)MEM32(p), (int32_t)MEM32(p + 4),
+              (int32_t)MEM32(p + 8), (int32_t)MEM32(p + 12), fval(MEM32(p + 16)),
+              (int32_t)MEM32(p + 20), fval(MEM32(p + 24)), (int32_t)MEM32(p + 28),
+              fval(MEM32(p + 32)));
+}
+/* IDirectSoundBuffer_SetI3DL2Source */
+void sub_00191286(void)
+{
+    trace_i3dl2_source("buffer SetI3DL2Source", ARG(0), ARG(1));
+    if (ARG(1))
+        gvr_voice_set_i3dl2(voice_of(ARG(0)), (int32_t)MEM32(ARG(1)), (int32_t)MEM32(ARG(1) + 8));
+    RETURN(12, DS_OK);
+}
+
+/* ── Calls Orta needed that are linked in JSRF too ─────────────────────── */
+
+
+/* ── Warm reboot (src/guest/guest.c) ──────────────────────────────────────
+ * From Mad Dash Recomp: the title boots again in place, so every voice and
+ * the objects handed to the old boot go. */
+void gvr_dsound_reboot(void)
+{
+    gvr_mixer_drop_voices();
+    the_dsound = 0;
+    fx_desc = 0;
+    memset(src3d, 0, sizeof src3d);
+    listener.pos[0] = listener.pos[1] = listener.pos[2] = 0.0f;
+    listener.front[0] = 0.0f; listener.front[1] = 0.0f; listener.front[2] = 1.0f;
+    listener.top[0] = 0.0f; listener.top[1] = 1.0f; listener.top[2] = 0.0f;
+    listener.rolloff = 1.0f;
+}
