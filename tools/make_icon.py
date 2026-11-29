@@ -1,7 +1,7 @@
-"""Draws the app icon: one great swept wing with a Victorian sci-fi pistol
-laid across it (a long ribbed barrel with brass cooling rings, a brass
-drum, a heavy frame, a wooden grip), on a dark round badge with a brass
-rim.
+"""Draws the app icon: one great swept wing (the first icon's wing, larger)
+with a Victorian sci-fi pistol in front of it, muzzle tilted up -- a short
+ribbed barrel with brass cooling rings, a brass drum, a heavy frame, a long
+wooden grip -- on a dark round badge with a brass rim.
 
     python tools/make_icon.py        writes icons/app.png, icons/app.ico and
                                      the Android launcher images
@@ -9,9 +9,8 @@ rim.
 Our own drawing (paths below), so the icon carries nothing from the game.
 Needs Pillow.
 """
-import math
 import os
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 S = 1024                                    # drawing size; scaled down after
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "icons")
@@ -65,31 +64,32 @@ INK = (16, 18, 34, 255)
 
 def gun_layer():
     """The pistol on its own transparent 1024 square, muzzle to the right,
-    tilted up a little, lying across the wings' middle."""
+    tilted up a little, across the wing's root."""
     L = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(L)
-    ox, oy = 470, 500                     # the frame's middle
+    ox, oy = 500, 640                     # the frame's middle
 
     def r(x0, y0, x1, y1, fill):
         d.rectangle((ox + x0, oy + y0, ox + x1, oy + y1), fill=fill)
 
-    # grip, raked back
-    d.polygon([(ox - 150, oy + 26), (ox - 88, oy + 26), (ox - 104, oy + 150),
-               (ox - 132, oy + 168), (ox - 178, oy + 156), (ox - 170, oy + 120)], fill=WOOD)
-    d.line([(ox - 140, oy + 60), (ox - 120, oy + 140)], fill=(90, 48, 26, 255), width=8)
+    # grip, raked back and long
+    d.polygon([(ox - 150, oy + 26), (ox - 88, oy + 26), (ox - 112, oy + 212),
+               (ox - 140, oy + 234), (ox - 190, oy + 218), (ox - 178, oy + 170)], fill=WOOD)
+    d.line([(ox - 140, oy + 60), (ox - 128, oy + 200)], fill=(90, 48, 26, 255), width=8)
+    d.rectangle((ox - 192, oy + 214, ox - 132, oy + 236), fill=BRASS)   # butt cap
     # trigger guard
     d.arc((ox - 96, oy + 10, ox - 40, oy + 70), 0, 180, fill=STEEL_DARK, width=10)
     # under-barrel tube
-    r(-40, 6, 250, 26, STEEL_DARK)
-    # barrel
-    r(-60, -32, 300, 4, STEEL)
-    r(-60, -32, 300, -24, (225, 232, 240, 255))           # its highlight
+    r(-40, 6, 150, 26, STEEL_DARK)
+    # barrel, short
+    r(-60, -32, 200, 4, STEEL)
+    r(-60, -32, 200, -24, (225, 232, 240, 255))           # its highlight
     # cooling rings
-    for x in (40, 95, 150, 205):
+    for x in (30, 80, 130):
         r(x, -44, x + 18, 14, BRASS)
     # muzzle
-    r(290, -44, 336, 14, BRASS)
-    r(326, -26, 342, -4, INK)                             # the bore
+    r(190, -44, 236, 14, BRASS)
+    r(226, -26, 242, -4, INK)                             # the bore
     # frame, with a hammer spur
     d.rounded_rectangle((ox - 168, oy - 48, ox - 40, oy + 34), radius=18, fill=STEEL)
     d.polygon([(ox - 160, oy - 44), (ox - 196, oy - 74), (ox - 182, oy - 40)], fill=STEEL_DARK)
@@ -97,7 +97,7 @@ def gun_layer():
     d.ellipse((ox - 140, oy - 58, ox - 58, oy + 24), fill=BRASS)
     d.ellipse((ox - 124, oy - 42, ox - 74, oy + 8), fill=BRASS_DARK)
     d.ellipse((ox - 108, oy - 26, ox - 90, oy - 8), fill=BRASS)
-    L = L.rotate(14, resample=Image.BICUBIC, center=(ox, oy))
+    L = L.rotate(26, resample=Image.BICUBIC, center=(ox, oy))
     # dark outline under it, to lift it off the wings
     a = L.getchannel("A").point(lambda v: 255 if v > 40 else 0)
     out = Image.new("RGBA", (S, S), (0, 0, 0, 0))
@@ -124,27 +124,17 @@ def shape(cmds, fit=1.0, dy=0):
     return [(512 + (x - 512) * fit, 512 + (y - 512) * fit + dy) for x, y in path(cmds)]
 
 
-# The wing: six primaries fanning up and back from a root under the
-# pistol's frame, longest at the top, with a layer of coverts over their
-# bases. Angles in degrees (0 = right, -90 = up), lengths on the 1024 square.
-WING_ROOT = (540, 560)
-FEATHERS = [(-118, 560, 44), (-127, 535, 44), (-136, 505, 42),
-            (-145, 470, 40), (-154, 430, 38), (-163, 385, 36), (-172, 335, 34)]
-COVERTS = (-130, 280, 110)
+# The wing: the first icon's left wing, larger, rising up and back, its
+# stepped feathers clear of the pistol, which crosses only its root.
+WING_ROOT = (500, 560)          # in WING's own coordinates
+WING_AT, WING_SCALE = (650, 600), 1.3
 
 
-def feather(angle, length, width, fit):
-    """A long feather: narrow at the root, full width most of its length,
-    then a rounded point."""
-    a = math.radians(angle)
-    ux, uy = math.cos(a), math.sin(a)          # along the feather
-    px, py = -uy, ux                           # across it
-    rx, ry = WING_ROOT
+def wing_points(fit):
     pts = []
-    for t, w in ((0.0, 0.2), (0.25, 0.5), (0.78, 0.5), (0.9, 0.42), (0.97, 0.25), (1.0, 0.0),
-                 (0.97, -0.25), (0.9, -0.42), (0.78, -0.5), (0.25, -0.5), (0.0, -0.2)):
-        x = rx + ux * length * t + px * width * w * 2
-        y = ry + uy * length * t + py * width * w * 2
+    for x, y in path(WING):
+        x = WING_AT[0] + (x - WING_ROOT[0]) * WING_SCALE
+        y = WING_AT[1] + (y - WING_ROOT[1]) * WING_SCALE
         pts.append((512 + (x - 512) * fit, 512 + (y - 512) * fit))
     return pts
 
@@ -152,18 +142,10 @@ def feather(angle, length, width, fit):
 def emblem(fit):
     """The wing and the pistol, transparent around them, on the 1024 square."""
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    pale, edge = (225, 245, 255, 255), (16, 18, 34, 255)
-    whole = Image.new("L", (S, S), 0)
-    layers = []
-    for spec in FEATHERS + [COVERTS]:
-        m = Image.new("L", (S, S), 0)
-        ImageDraw.Draw(m).polygon(feather(*spec, fit), fill=255)
-        layers.append(m)
-        whole = ImageChops.lighter(whole, m)
-    img.paste((60, 200, 255, 255), (0, 0), whole.filter(ImageFilter.GaussianBlur(22)).point(lambda v: v * 0.7))
-    for m in layers:                           # each over the last, with a dark edge
-        img.paste(edge, (0, 0), m.filter(ImageFilter.MaxFilter(9)))
-        img.paste(pale, (0, 0), m)
+    wing = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(wing).polygon(wing_points(fit), fill=255)
+    img.paste((60, 200, 255, 255), (0, 0), wing.filter(ImageFilter.GaussianBlur(20)).point(lambda v: v * 0.7))
+    img.paste((225, 245, 255, 255), (0, 0), wing)
     g = gun_layer()
     n = int(S * fit)
     g = g.resize((n, n), Image.LANCZOS)
