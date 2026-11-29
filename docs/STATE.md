@@ -68,10 +68,17 @@ Facts: `docs/gunvalkyrie-facts.md`.
    DirectSound call; `cri:` lines count CRI's passes every 10 s.
 3. Keep collecting `[ICALL] Failed` lines into `tools/gvr_seeds.json`
    (`"observed": true`).
-4. Leftovers of the set-up: comments that tell Mad Dash's or Orta's
-   history were kept where they explain why code is as it is; the Android
-   project (`android/`) is renamed but untested; the app icon is still
-   Orta's dragon (`tools/make_icon.py`).
+4. Platforms (the owner wants all three; Windows first):
+   - Linux / Steam Deck: the game builds and runs on Linux already (every
+     cloud test). For a release: build on Ubuntu 22.04 (glibc 2.35, runs
+     on SteamOS), `tools/package.py` (tarball, libstdc++ linked in); SDL
+     loads X11/Wayland, the sound server and Vulkan at run time, so no
+     runtime beyond a Vulkan driver. Not yet tried: the packaged build, a
+     Deck, Steam Input's gamepad.
+   - Android: the project (`android/`) is renamed and has its icons, not
+     built or tried yet; later.
+5. Leftovers of the set-up: comments that tell Mad Dash's or Orta's
+   history were kept where they explain why code is as it is.
 
 ## Testing
 
