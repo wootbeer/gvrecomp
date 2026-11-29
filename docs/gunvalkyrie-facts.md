@@ -85,6 +85,11 @@ default.xbe's (the only one recognised).
   0x001A95D0, XAPI's gamepad device type 0x001AD440. The render-state
   encode table (byte-identical to JSRF's 0x001C4248) is at 0x001B52C8;
   SetShaderConstantMode's fixed constants at 0x001A86B8.
+- XbSymbolDatabase on the XBE (315 names, `build/xdk_symbols.txt`) agrees
+  with every hook address and data address taken from the match, and with
+  the 4134 render-state indices (FogEnable 82, PSTextureModes 117,
+  StencilEnable 125, CullMode 128). It also names DSOUND's entry points
+  for the DirectSound port.
 - 4134's device: vblank callback +0x242C, back buffers +0x207C (by
   GetBackBuffer's index), GPU DMA registers through +0x2264 (PUT masked to
   26 bits), enabled lights +0x398.
@@ -94,7 +99,9 @@ default.xbe's (the only one recognised).
 - CreateDevice: back buffer 640x480, format 0x11 (LIN_R5G6B5), multisample
   0x11, flags 0x2E, presentation interval 1. Back buffers 0x001ABC9C (data
   0x00084000) and 0x001ABCB4 (0x0011A000). Three frames are presented.
-- Opens controller port 1.
+- Opens controller port 1. Before the data reads, the game makes vertex
+  buffers (0xC000 and 0xBFA0 bytes), an index buffer and 128 x 128
+  textures (`GVR_D3D_TRACE`).
 - Then reads `D:\data\xbox\xbox.bin`, copies it to the cache partition,
   and asks for `spr_common.spr` over and over (about 2.5M times in a
   minute without the data), then returns to the dashboard.

@@ -37,6 +37,10 @@ Facts: `docs/gunvalkyrie-facts.md`.
 - `src/hle/input_hle.c`: Mad Dash's (XGetDeviceChanges, reboot) plus
   Orta's GetCapabilities, SetState (rumble) and Poll, at GunValkyrie's
   addresses.
+- `src/hle/d3d_calltrace.c`: a tracing hook on each of the 73 D3D entry
+  points the game calls (`GVR_D3D_TRACE=first-last` frames), made by
+  `tools/gen_d3d_calltrace.py --symbols build/xdk_symbols.txt` (the
+  owner's XbSymbolDatabase list, never committed).
 - `src/reference/`: Mad Dash's and Orta's hooks at their own addresses,
   not built, not scanned: DirectSound and CRI still to port
   (`docs/hle-port.md`). `hle_pending.c` stands in for dsound's reboot reset.
@@ -50,9 +54,7 @@ Facts: `docs/gunvalkyrie-facts.md`.
    then CRI ADX (JSRF's `cri_hle.c`: same library builds).
 3. Keep collecting `[ICALL] Failed` lines into `tools/gvr_seeds.json`
    (`"observed": true`).
-4. `d3d_calltrace.c` (per-call tracing) from an XbSymbolDatabase list:
-   `tools/gen_d3d_calltrace.py --symbols build/xdk_symbols.txt`.
-5. Leftovers of the set-up: comments that tell Mad Dash's or Orta's
+4. Leftovers of the set-up: comments that tell Mad Dash's or Orta's
    history were kept where they explain why code is as it is; the Android
    project (`android/`) is renamed but untested; the app icon is still
    Orta's dragon (`tools/make_icon.py`).
