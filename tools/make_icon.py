@@ -128,19 +128,36 @@ def shape(cmds, fit=1.0, dy=0):
 # The wing: the first icon's left wing, larger, rising up and back, its
 # stepped feathers clear of the pistol, which crosses only its root.
 WING_ROOT = (500, 560)          # in WING's own coordinates
-WING_AT, WING_SCALE, WING_TILT = (700, 730), 1.6, 20   # tilt: degrees clockwise
+# Scaled along the wing's length (root to tip) and across it separately,
+# tilted clockwise, and placed with its middle behind the pistol's.
+WING_LENGTH, WING_WIDTH, WING_TILT = 1.45, 1.7, 12
+WING_CENTRE = (505, 560)        # where the wing's middle goes
+
+
+def _wing_shape():
+    """The wing around its root: stretched, then tilted."""
+    tip = (120, 250)
+    ux, uy = tip[0] - WING_ROOT[0], tip[1] - WING_ROOT[1]
+    n = math.hypot(ux, uy)
+    ux, uy = ux / n, uy / n                     # along the wing
+    px, py = -uy, ux                            # across it
+    a = math.radians(WING_TILT)
+    c, s_ = math.cos(a), math.sin(a)
+    out = []
+    for x, y in path(WING):
+        dx, dy = x - WING_ROOT[0], y - WING_ROOT[1]
+        along, across = (dx * ux + dy * uy) * WING_LENGTH, (dx * px + dy * py) * WING_WIDTH
+        dx, dy = along * ux + across * px, along * uy + across * py
+        out.append((dx * c - dy * s_, dx * s_ + dy * c))
+    return out
 
 
 def wing_points(fit):
-    a = math.radians(WING_TILT)
-    c, s_ = math.cos(a), math.sin(a)
-    pts = []
-    for x, y in path(WING):
-        dx, dy = (x - WING_ROOT[0]) * WING_SCALE, (y - WING_ROOT[1]) * WING_SCALE
-        x = WING_AT[0] + dx * c - dy * s_
-        y = WING_AT[1] + dx * s_ + dy * c
-        pts.append((512 + (x - 512) * fit, 512 + (y - 512) * fit))
-    return pts
+    pts = _wing_shape()
+    cx = sum(x for x, _ in pts) / len(pts)
+    cy = sum(y for _, y in pts) / len(pts)
+    return [(512 + (WING_CENTRE[0] + x - cx - 512) * fit, 512 + (WING_CENTRE[1] + y - cy - 512) * fit)
+            for x, y in pts]
 
 
 def emblem(fit):
