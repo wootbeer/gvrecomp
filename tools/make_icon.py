@@ -1,5 +1,6 @@
-"""Draws the app icon: swept jet wings in a V over an orange thrust flame,
-on a dark round badge with a brass rim.
+"""Draws the app icon: the silhouette of a woman in a long dress, a pistol
+in each outstretched hand, with great feathered wings behind her, on a
+dark round badge with a brass rim.
 
     python tools/make_icon.py        writes icons/app.png, icons/app.ico and
                                      the Android launcher images
@@ -7,6 +8,7 @@ on a dark round badge with a brass rim.
 Our own drawing (paths below), so the icon carries nothing from the game.
 Needs Pillow.
 """
+import math
 import os
 from PIL import Image, ImageDraw, ImageFilter
 
@@ -43,19 +45,56 @@ def path(cmds):
     return pts
 
 
-# Coordinates on a 1024 square. The left wing; the right one is its mirror.
-WING = ["M", 500, 560,                       # root, at the V's point
-        "C", 430, 470, 300, 340, 120, 250,   # leading edge, swept up and out
-        "C", 175, 330, 210, 385, 235, 420,   # first feather step
-        "L", 175, 425,
-        "C", 230, 480, 265, 510, 300, 540,   # second step
-        "L", 245, 560,
-        "C", 330, 600, 410, 610, 470, 615,   # trailing edge back to the root
-        "L", 500, 560]
-FLAME = ["M", 512, 590, "C", 560, 650, 575, 730, 512, 880,
-         "C", 449, 730, 464, 650, 512, 590]
-CORE = ["M", 512, 620, "C", 540, 670, 545, 720, 512, 800,
-        "C", 479, 720, 484, 670, 512, 620]
+# Coordinates on a 1024 square, the figure facing us. Left-hand pieces;
+# the right ones are their mirror images.
+WING = ["M", 468, 330,                        # root, behind the shoulder blade
+        "C", 420, 230, 300, 120, 140, 60,     # leading edge, high and out
+        "C", 175, 110, 195, 150, 200, 185,
+        "L", 120, 160,                        # primaries, each tip a step down
+        "C", 160, 215, 185, 245, 195, 270,
+        "L", 110, 260,
+        "C", 150, 310, 180, 340, 200, 360,
+        "L", 125, 370,
+        "C", 175, 410, 215, 430, 245, 445,
+        "L", 185, 475,
+        "C", 260, 500, 330, 505, 390, 495,
+        "C", 430, 470, 455, 430, 470, 400,    # trailing edge back to the body
+        "L", 468, 330]
+# The body's left half, from the crown down to the hem's middle.
+HALF = ["M", 512, 140,
+        "C", 492, 140, 482, 155, 484, 172,    # hair bun
+        "C", 462, 182, 455, 210, 460, 235,    # head
+        "C", 465, 262, 482, 280, 497, 286,
+        "L", 495, 305,                        # neck
+        "C", 465, 310, 440, 316, 425, 330,    # shoulder
+        "L", 300, 388,                        # top of the arm, out and down
+        "L", 282, 392,                        # the fist
+        "L", 280, 422,
+        "L", 302, 424,
+        "L", 432, 376,                        # under the arm, back in
+        "C", 445, 400, 462, 430, 474, 455,    # bodice
+        "C", 478, 465, 478, 472, 474, 480,    # waist
+        "C", 450, 540, 385, 640, 300, 760,    # skirt, flaring
+        "C", 270, 805, 255, 835, 262, 858,
+        "C", 300, 872, 340, 852, 382, 868,    # ruffled hem
+        "C", 420, 882, 455, 860, 490, 874,
+        "C", 500, 878, 506, 876, 512, 874,
+        "L", 512, 140]
+# A pistol, in its own frame: the hand at the origin, the muzzle out along
+# -x, the grip down and back. Placed in the left fist, muzzle a little up.
+PISTOL_LOCAL = [(18, -16), (-150, -16), (-156, -22), (-162, -16), (-168, -16),   # slide, front sight
+                (-168, 6), (-40, 6), (-36, 20), (-20, 22), (-14, 6),             # barrel, trigger guard
+                (-6, 6), (8, 66), (34, 62), (24, 6), (18, -16)]                  # grip
+GUN_AT, GUN_TURN = (292, 404), 0.22
+
+
+def pistol():
+    c, s_ = math.cos(GUN_TURN), math.sin(GUN_TURN)
+    pts = [(GUN_AT[0] + x * c - y * s_, GUN_AT[1] + x * s_ + y * c) for x, y in PISTOL_LOCAL]
+    cmds = ["M", *pts[0]]
+    for p in pts[1:]:
+        cmds += ["L", *p]
+    return cmds
 
 
 def mirror(cmds):
@@ -76,23 +115,31 @@ def shape(cmds, fit=1.0, dy=0):
     return [(512 + (x - 512) * fit, 512 + (y - 512) * fit + dy) for x, y in path(cmds)]
 
 
+def mask(pieces, fit, dy):
+    m = Image.new("L", (S, S), 0)
+    d = ImageDraw.Draw(m)
+    for p in pieces:
+        d.polygon(shape(p, fit, dy), fill=255)
+    return m
+
+
 def emblem(fit):
-    """The wings and flame, transparent around them, on the 1024 square."""
+    """The figure, her pistols and wings, transparent around them, on the
+    1024 square."""
+    dy = 30 * fit
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    wings = Image.new("L", (S, S), 0)
-    wd = ImageDraw.Draw(wings)
-    for w in (WING, mirror(WING)):
-        wd.polygon(shape(w, fit, -40 * fit), fill=255)
-    flame = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(flame).polygon(shape(FLAME, fit, -40 * fit), fill=255)
-    core = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(core).polygon(shape(CORE, fit, -40 * fit), fill=255)
-    # glows first, so the shapes read on the dark badge
-    img.paste((255, 120, 30, 255), (0, 0), flame.filter(ImageFilter.GaussianBlur(26)).point(lambda v: v * 0.8))
-    img.paste((60, 200, 255, 255), (0, 0), wings.filter(ImageFilter.GaussianBlur(18)).point(lambda v: v * 0.7))
-    img.paste((255, 140, 40, 255), (0, 0), flame)
-    img.paste((255, 235, 170, 255), (0, 0), core)
-    img.paste((225, 245, 255, 255), (0, 0), wings)
+    wings = mask([WING, mirror(WING)], fit, dy)
+    body = mask([HALF, mirror(HALF)], fit, dy)
+    guns = mask([pistol(), mirror(pistol())], fit, dy)
+    dark = (16, 18, 34, 255)
+    img.paste((60, 200, 255, 255), (0, 0), wings.filter(ImageFilter.GaussianBlur(20)).point(lambda v: v * 0.7))
+    img.paste((150, 215, 245, 255), (0, 0), wings)
+    # dark edges, so the figure stands apart from the wings and the pistols from her
+    img.paste(dark, (0, 0), body.filter(ImageFilter.MaxFilter(15)))
+    img.paste((255, 180, 90, 255), (0, 0), body.filter(ImageFilter.GaussianBlur(10)).point(lambda v: v * 0.5))
+    img.paste((250, 248, 244, 255), (0, 0), body)
+    img.paste(dark, (0, 0), guns.filter(ImageFilter.MaxFilter(13)))
+    img.paste((214, 160, 72, 255), (0, 0), guns)
     return img
 
 
@@ -102,7 +149,7 @@ def draw(size_px):
     d.ellipse((24, 24, S - 24, S - 24), fill=(16, 18, 34, 255))
     d.ellipse((24, 24, S - 24, S - 24), outline=(185, 140, 70, 255), width=22)      # brass rim
     d.ellipse((60, 60, S - 60, S - 60), outline=(95, 75, 45, 255), width=6)
-    em = emblem(0.86)
+    em = emblem(0.9)
     img.alpha_composite(em)
     return img.resize((size_px, size_px), Image.LANCZOS)
 
@@ -111,7 +158,7 @@ def android(res):
     """Android: the adaptive icon's foreground (432 px, the emblem inside the
     middle 66 % the launcher keeps; the background is a colour) and the
     pre-8.0 icon (144 px, the whole badge)."""
-    fg = emblem(0.62).resize((432, 432), Image.LANCZOS)
+    fg = emblem(0.64).resize((432, 432), Image.LANCZOS)
     fg.save(os.path.join(res, "drawable-nodpi", "ic_launcher_foreground.png"))
     draw(144).save(os.path.join(res, "mipmap-xxhdpi", "ic_launcher.png"))
 
