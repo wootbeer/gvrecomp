@@ -22,23 +22,49 @@ CORE = (255, 255, 255)                      # white-hot middle
 
 
 def letters(fit):
-    """The two letters as centre lines (lists of points), on the 1024
-    square, scaled about its middle by `fit`."""
+    """The sign as a tube bender would make it: one continuous tube, bent
+    with radiused corners (glass will not take a sharp one), lit along the
+    letters and painted black (blocked out) where it crosses from the V to
+    the G. Returns the lit runs, the blocked-out run and the two electrode
+    ends (point, direction out of the tube), on the 1024 square scaled about
+    its middle by `fit`."""
     def p(x, y):
         return 512 + (x - 512) * fit, 512 + (y - 512) * fit
 
-    # G: an arc from the upper right, over the top and round the left to
-    # just below the middle on the right, then up and in as the crossbar.
-    cx, cy, r = 335, 512, 190
-    g = []
-    for i in range(0, 61):
-        a = math.radians(40 + 300 * i / 60)    # 40 deg round to 340 deg
-        g.append(p(cx + r * math.cos(a), cy - r * math.sin(a)))
-    end = g[-1]
-    g += [p(cx + r * math.cos(math.radians(340)), 520), p(cx + 45, 520)]
-    # V: two strokes meeting at the bottom.
-    v = [p(575, 322), p(700, 702), p(825, 322)]
-    return [g, v], end
+    def arc(cx, cy, r, a0, a1, n=10):
+        return [p(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
+                  cy - r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+
+    def bezier(p0, c, p1, n=12):
+        return [p((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c[0] + t * t * p1[0],
+                  (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c[1] + t * t * p1[1])
+                for t in (i / n for i in range(n + 1))]
+
+    # The V, from its electrode at the top right, down to a rounded point
+    # and up the left stroke.
+    vr, vb, vl = (825, 322), (700, 702), (575, 322)
+    k = 0.16                                     # how far up the strokes the bend starts
+    v = [p(*vr)]
+    v += bezier((vb[0] + (vr[0] - vb[0]) * k, vb[1] + (vr[1] - vb[1]) * k), (vb[0], vb[1] + 6),
+                (vb[0] + (vl[0] - vb[0]) * k, vb[1] + (vl[1] - vb[1]) * k))
+    v += [p(*vl)]
+    # The crossover: from the V's top, bent over and down into the G's top
+    # bar, painted black.
+    cross = bezier(vl, (558, 268), (528, 286), 8) + bezier((528, 286), (500, 300), (488, 322), 8)
+    # The G, squared off: along the top from the right, down the left side,
+    # along the bottom, up the right side to the middle, then in as the
+    # crossbar to its electrode. Bends of a wide radius, as glass needs.
+    x0, x1, y0, y1, rc = 160, 500, 322, 702, 72
+    ym, xbar, rb = 526, 372, 40                  # crossbar height, inner end, its bend
+    g = [p(488, y0)]
+    g += arc(x0 + rc, y0 + rc, rc, 90, 180)      # top left
+    g += arc(x0 + rc, y1 - rc, rc, 180, 270)     # bottom left
+    g += arc(x1 - rc, y1 - rc, rc, 270, 360)     # bottom right
+    g += arc(x1 - rb, ym + rb, rb, 0, 90)        # up the right side, bent in
+    g += [p(xbar, ym)]
+    ends = [(v[0], (125 / 400, -380 / 400)),     # the V's electrode, on up out of the stroke
+            (g[-1], (-1.0, 0.0))]                # the G's, on in out of the crossbar
+    return [v, g], cross, ends
 
 
 def tube_mask(lines, width):
@@ -52,26 +78,40 @@ def tube_mask(lines, width):
 
 
 def neon(fit, glow_scale=1.0):
-    """The lit tubes and their glow, transparent around them."""
-    lines, _ = letters(fit)
+    """The sign: glow, the blocked-out crossover, the electrodes and the lit
+    tubes, transparent around them."""
+    lines, cross, ends = letters(fit)
     w = 44 * fit
     img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     tube = tube_mask(lines, w)
     for blur, strength in ((60, 0.55), (28, 0.7), (12, 0.9)):   # the glow, wide to tight
         g = tube.filter(ImageFilter.GaussianBlur(blur * fit * glow_scale)).point(lambda v: min(255, v * strength * 1.6))
         img.paste(GLOW + (255,), (0, 0), g)
+    # the crossover: glass painted black, a faint highlight along it
+    img.paste((30, 28, 30, 255), (0, 0), tube_mask([cross], w))
+    img.paste((88, 92, 104, 255), (0, 0), tube_mask([[(x - 6 * fit, y - 6 * fit) for x, y in cross]], w * 0.18))
+    # the electrodes: a wider glass housing, a metal band, a dark cap
+    d = ImageDraw.Draw(img)
+    for (x, y), (dx, dy) in ends:
+        a = (x + dx * 14 * fit, y + dy * 14 * fit)
+        b = (x + dx * 60 * fit, y + dy * 60 * fit)
+        d.line((a, b), fill=(96, 102, 116, 255), width=int(w * 1.3))
+        d.ellipse((b[0] - w * 0.65, b[1] - w * 0.65, b[0] + w * 0.65, b[1] + w * 0.65), fill=(40, 40, 46, 255))
+        band = (x + dx * 22 * fit, y + dy * 22 * fit)
+        d.line((band, (band[0] + dx * 8 * fit, band[1] + dy * 8 * fit)), fill=(170, 150, 110, 255), width=int(w * 1.4))
     img.paste(TUBE + (255,), (0, 0), tube)
     img.paste(CORE + (255,), (0, 0), tube_mask(lines, w * 0.45).filter(ImageFilter.GaussianBlur(3 * fit)))
     return img
 
 
 def brackets(fit):
-    """Small dark tube clips where the letters are held to the plate."""
-    lines, _ = letters(fit)
+    """The glass supports: small dark clips where the tube is held off the
+    plate."""
+    lines, _, _ = letters(fit)
     m = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(m)
-    g, v = lines
-    for x, y in (g[8], g[30], g[52], v[0], v[2], v[1]):
+    v, g = lines
+    for x, y in (g[len(g) // 6], g[len(g) // 2], g[len(g) * 4 // 5], v[len(v) // 5], v[len(v) * 4 // 5]):
         d.rectangle((x - 10 * fit, y - 22 * fit, x + 10 * fit, y + 22 * fit), fill=(40, 34, 30, 255))
     return m
 
