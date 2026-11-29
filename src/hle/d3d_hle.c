@@ -1330,6 +1330,19 @@ static void mark_movie(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t fi
         gvr_gfx_mark_movie(x0, y0, x1, y0 + (x1 - x0) * 9.0f / 16.0f);
 }
 
+/* Pre-transformed (XYZRHW) vertices go through a pass-through program of
+ * the XDK's own, one of three (SetVertexShader -> 0x001A0150): with fog
+ * table mode NONE it writes oFog = specular alpha (the vertex fog factor);
+ * with a table mode, oFog = 1/rhw (0x001A86E8), or z when the device's
+ * flag 2 (+8) is set (0x001A87A8), as the table's distance. GunValkyrie's
+ * boot logos are drawn so with linear table fog on: as specular alpha (0)
+ * they came out fully fogged, black. */
+static bool pre_fog_from_z(void)
+{
+    uint32_t dev = MEM32(D3D_DEVICE_PTR);
+    return dev && (MEM32(dev + 8) & 2);
+}
+
 static void fill_draw_state(gvr_draw *d, bool pretransformed)
 {
     int rtw, rth;
@@ -1517,7 +1530,7 @@ static void fill_draw_state(gvr_draw *d, bool pretransformed)
     if (RS(RS_FOGENABLE)) {
         uint32_t v;
         d->ff.fog_mode[0] = 1;
-        d->ff.fog_mode[1] = pretransformed ? 0 : (int32_t)RS(RS_FOGTABLEMODE);
+        d->ff.fog_mode[1] = (int32_t)RS(RS_FOGTABLEMODE);
         unpack_d3dcolor(RS(RS_FOGCOLOR), d->ff.fog_color);
         v = RS(RS_FOGSTART);   memcpy(&d->ff.fog_params[0], &v, 4);
         v = RS(RS_FOGEND);     memcpy(&d->ff.fog_params[1], &v, 4);
@@ -1731,9 +1744,13 @@ static bool fetch_fvf(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t fir
             o->specular = 0;
         }
         /* Fog coordinate: eye depth for table fog, else the specular
-         * alpha as the factor (no specular: no fog). */
+         * alpha as the factor (no specular: no fog). Pre-transformed
+         * vertices with table fog: what the XDK's pass-through program
+         * gives (pre_fog_from_z). */
         if (!*pretransformed && RS(RS_FOGTABLEMODE))
             o->fog = x * wv[2] + y * wv[6] + z * wv[10] + wv[14];
+        else if (*pretransformed && RS(RS_FOGTABLEMODE))
+            o->fog = pre_fog_from_z() ? z : o->pos[3];
         else
             o->fog = has_specular ? (float)(o->specular >> 24) / 255.0f : 1.0f;
         for (int s = 0; s < 4; s++) {
@@ -1797,7 +1814,8 @@ static bool fvf_gpu_job(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t f
     if (l.has_specular) flags |= GVR_FVF_SPECULAR;
     if (l.has_normal) flags |= GVR_FVF_NORMAL;
     if (!l.pre && RS(RS_LIGHTING)) flags |= GVR_FVF_LIT;
-    if (!l.pre && RS(RS_FOGTABLEMODE)) flags |= GVR_FVF_FOGTABLE;
+    if (RS(RS_FOGTABLEMODE)) flags |= GVR_FVF_FOGTABLE;
+    if (l.pre && RS(RS_FOGTABLEMODE) && pre_fog_from_z()) flags |= GVR_FVF_PRE_FOG_Z;
     u->layout0[1] = (int32_t)stride;
     u->layout0[2] = flags;
     u->layout0[3] = (int32_t)l.ntc;

@@ -57,7 +57,8 @@ layout(location = 4) out vec4 v_tc2;
 layout(location = 5) out vec4 v_tc3;
 layout(location = 6) out float v_fog;
 
-const int F_PRE = 1, F_DIFFUSE = 2, F_SPECULAR = 4, F_NORMAL = 8, F_LIT = 16, F_FOGTABLE = 32;
+const int F_PRE = 1, F_DIFFUSE = 2, F_SPECULAR = 4, F_NORMAL = 8, F_LIT = 16, F_FOGTABLE = 32,
+          F_PRE_FOG_Z = 64;
 
 bool from_prev;
 uint word(uint i) { return from_prev ? pblob[i] : blob[i]; }
@@ -230,7 +231,12 @@ void main()
     v_diffuse = interp.z != 0 ? vec4(1.0, 0.0, 1.0, 1.0) : diffuse;
     v_specular = specular;
     // Fog: eye depth for table fog, else the specular alpha (lit: 0).
-    v_fog = (!pre && (flags & F_FOGTABLE) != 0) ? e.z : (hs ? specular.a : 1.0);
+    // Pre-transformed with table fog: the XDK's pass-through program's
+    // oFog, 1/rhw or z (d3d_hle.c, pre_fog_from_z).
+    if ((flags & F_FOGTABLE) != 0)
+        v_fog = !pre ? e.z : (flags & F_PRE_FOG_Z) != 0 ? p.z : (rhw != 0.0 ? 1.0 / rhw : 1.0);
+    else
+        v_fog = hs ? specular.a : 1.0;
 
     vec4 tc[4];
     for (int s = 0; s < 4; s++) {

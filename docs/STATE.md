@@ -7,8 +7,9 @@ crash reports, Android project and the 48 xboxrecomp patches, renamed for
 GunValkyrie (`GunValkyrieRecomp`, `gvrecomp.ini`, `GVR_*`, `gvr_*`,
 Android package `io.github.wootbeer.gvrecomp`). The game recompiles
 (12,258 functions, 0 failed), builds, creates its device through our
-renderer, presents its first frames, opens controller port 1, then
-waits for its data (`D:\data\xbox\`), which the cloud does not have yet.
+renderer, opens controller port 1, and with the front end's data (the
+owner's subset of `data\xbox\`) shows its logos, intro, title screen and
+attract demo in the cloud, without sound.
 Facts: `docs/gunvalkyrie-facts.md`.
 
 ## How it fits together
@@ -47,8 +48,11 @@ Facts: `docs/gunvalkyrie-facts.md`.
 
 ## Next
 
-1. Boot with the game's data (`data\xbox\` from the disc; a front-end
-   subset is enough to start): the title screen, what draws wrong.
+1. Check the picture against the console (the owner's run on Windows, or
+   xemu): the demo looked right in the cloud, nothing compared yet.
+   Pre-transformed fog (d3d_hle.c pre_fog_from_z, fvf.vert) is shared
+   renderer code: the same fix belongs in Orta Recomp, Mad Dash Recomp and
+   Concept of Love.
 2. DirectSound: Orta's `dsound_hle.c` with Concept of Love's 4134 forms,
    at the addresses `tools/xbe_match.py` gives (`build/match/report.md`);
    then CRI ADX (JSRF's `cri_hle.c`: same library builds).

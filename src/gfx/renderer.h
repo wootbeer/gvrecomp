@@ -265,7 +265,8 @@ bool gvr_gfx_depth_reversed(void);
 bool gvr_gfx_building(void);
 
 enum { GVR_FVF_PRE = 1, GVR_FVF_DIFFUSE = 2, GVR_FVF_SPECULAR = 4, GVR_FVF_NORMAL = 8,
-       GVR_FVF_LIT = 16, GVR_FVF_FOGTABLE = 32 };
+       GVR_FVF_LIT = 16, GVR_FVF_FOGTABLE = 32,
+       GVR_FVF_PRE_FOG_Z = 64 };
 
 typedef struct gvr_gpu_fvf {
     const uint8_t *data;         /* host pointer at the draw's first vertex */

@@ -105,3 +105,20 @@ default.xbe's (the only one recognised).
 - Then reads `D:\data\xbox\xbox.bin`, copies it to the cache partition,
   and asks for `spr_common.spr` over and over (about 2.5M times in a
   minute without the data), then returns to the dashboard.
+
+## Boot with the front end's data (`data\xbox\` top level, Media's small files)
+
+- Copies its files to the cache partition as it goes (`Z:\data\xbox\`),
+  then: the Sega, Smilebit and ADX logos, the intro, the title screen,
+  the "Valley 1" loading screen and the attract demo, in a loop; 60 fps
+  on lavapipe outside the first loads, no dropped draws, no ICALL
+  failures (without DirectSound and CRI hooks: no sound yet).
+- Fog and pre-transformed vertices: for XYZRHW the XDK runs a pass-through
+  program of its own (SetVertexShader -> 0x001A0150, execution mode 6, the
+  privileged program range), picked by the fog table mode: NONE ->
+  0x001A8858 (oFog = specular alpha), a table mode -> 0x001A86E8 (oFog =
+  1/rhw) or, with the device's flag 2 (+8), 0x001A87A8 (oFog = z). The
+  fog setup (0x001A54F0) gives NONE: spec-alpha generation, linear with
+  bias 1 and scale 1 (the factor itself). The logos are drawn with linear
+  table fog 10-2000 on and specular alpha 0: taken as vertex fog they were
+  black, and the demo's full-screen draws flat fog red.
