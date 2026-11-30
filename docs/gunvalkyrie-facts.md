@@ -253,3 +253,11 @@ default.xbe's (the only one recognised).
   while a marker is left. At boot the cache reads as empty again (the
   partition's first sectors are rewritten, @0..114688), so files are cached
   once per session.
+
+## Rocket Dash
+
+- The dash's heat haze: the scene goes into a 512x384 linear render target
+  (viewport 512x288), then one full-screen quad (XYZRHW, pixel shader with
+  texture modes PROJECT2D, BUMPENVMAP) draws it back: stage 0 an R5G6B5
+  128x128 ripple map, stage 1 the target in texel coordinates (0..512,
+  0..288), bump matrix 2, 0, 0, 2. The HUD is drawn after it.

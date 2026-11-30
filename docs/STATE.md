@@ -64,7 +64,9 @@ Facts: `docs/gunvalkyrie-facts.md`.
   are the play screen and keep Edges; a translucent dark dimming (the map,
   the tutorial/dialogue panel) is no menu backdrop; a piece wider than
   half the screen goes to the edge it hugs, and draws inside it (the
-  dialogue's text) go with it; a fade from black is not a
+  dialogue's text) go with it; a full-screen draw of one of the game's
+  render targets (the Rocket Dash's haze) is the frame, not a picture; a
+  fade from black is not a
   menu's dimming (the HUD went out to the edges in view as a stage's
   fade-in ended). Skip Logos: `src/guest/intro_skip.c`, a press during
   the boot logos ends them. Open: the camera-attached

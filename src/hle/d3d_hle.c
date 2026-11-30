@@ -733,6 +733,29 @@ static void target_size(int *w, int *h)
     gvr_gfx_surface_size(&cur_rt, w, h);
 }
 
+/* The game's own render targets (their data), so a draw that reads one
+ * is known for a picture the game made, not one it loaded. */
+#define RENDER_TARGETS_MAX 16
+static uint32_t render_targets[RENDER_TARGETS_MAX];
+static int render_target_count;
+
+static void note_render_target(uint32_t data)
+{
+    for (int i = 0; i < render_target_count; i++)
+        if (render_targets[i] == data)
+            return;
+    if (render_target_count < RENDER_TARGETS_MAX)
+        render_targets[render_target_count++] = data;
+}
+
+static bool is_render_target(uint32_t data)
+{
+    for (int i = 0; data && i < render_target_count; i++)
+        if (render_targets[i] == data)
+            return true;
+    return false;
+}
+
 static gvr_surface surface_of(uint32_t surf)
 {
     gvr_surface s = { 0, 0, 0 };
@@ -773,6 +796,8 @@ void sub_0019B470(void)
     }
     if (a[0])
         cur_rt = surface_of(a[0]);
+    if (cur_rt.data)
+        note_render_target(cur_rt.data);
     gvr_gfx_set_target(&cur_rt);
     if (getenv("GVR_D3D_TRACE"))
         SDL_Log("d3d: SetRenderTarget 0x%08x data 0x%08x format 0x%08x size 0x%08x, depth 0x%08x",
@@ -2439,6 +2464,17 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
     target_size(&rtw, &rth);
     if (b[0] <= 0.5f && b[2] >= (float)rtw - 1.5f) {
         uint32_t c = (st.vshader & 0x040) ? MEM32(base + first * stride + 16) : 0xFFFFFFFFu;
+        /* The frame itself, drawn back from a copy: a stage reads one of the
+         * game's render targets. The Rocket Dash draws the scene into a
+         * 512x384 target and back over the screen through a bump map (the
+         * heat haze); squeezed as a picture, the whole view went 4:3 for the
+         * length of the dash, and as a backdrop it could have taken the HUD
+         * with it. It is already the wide view: as it is, and no menu. */
+        for (int s = 0; s < 4; s++)
+            if (st.tex[s] && is_render_target(MEM32(st.tex[s] + 4))) {
+                *k = 1.0f;
+                return;
+            }
         bool dark = (c & 0xFF) < 0x40 && ((c >> 8) & 0xFF) < 0x40 && ((c >> 16) & 0xFF) < 0x40;
         /* A backdrop (hud_backdrop_run) is textured or dark: an
          * untextured light one is a flash in play. A dark one whose alpha
