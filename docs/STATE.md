@@ -74,9 +74,9 @@ water, Skip Logos. Facts: `docs/gunvalkyrie-facts.md`.
   fade from black is not a
   menu's dimming (the HUD went out to the edges in view as a stage's
   fade-in ended). Skip Logos: `src/guest/intro_skip.c`, a press during
-  the boot logos ends them. Right stick: Turn (F1 > Gameplay,
-  `src/guest/stick_turn.c`): the right stick's x turns the player as the
-  left's does, no twist; not yet tried on the PC. Open: the camera-attached
+  the boot logos ends them. Sticks: Modern (F1 > Gameplay,
+  `src/guest/modern_sticks.c`): the left stick strafes, the right stick's
+  x turns; seen in the cloud, not yet on the PC. Open: the camera-attached
   frame (the two dark pillars) stays at the 4:3 edges.
 - Frame interpolation blends a texture matrix only if no offset stepped by
   a quarter of its axis's scale (flipbooks: the waterfalls).

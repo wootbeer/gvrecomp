@@ -287,6 +287,15 @@ default.xbe's (the only one recognised).
   0x00237A44.
 - The right x only twists the upper body, about 40 degrees each way at
   full, springing back on release; the heading does not change.
-- Right stick: Turn (`src/guest/stick_turn.c`) adds the right x to the
-  left x after 0x00013AA0 and zeroes the right x: the heading follows the
-  right stick at the left stick's rate. Seen in the cloud.
+- The motion object: +0x00 the position, +0x10 the velocity (a vector a
+  frame, kept along the heading by the movement states and turned with
+  it), +0x20 the heading as (sin, 0, cos). 0x000212F0 is a character's
+  physics step (ecx the character, +8 its motion object; plain `ret`):
+  position plus velocity, walls and floors. Walking forward at full is
+  about 1.15 a frame; turning while walking is 1.25 degrees a frame, a
+  third of turning standing still.
+- Sticks: Modern (`src/guest/modern_sticks.c`): the left stick becomes
+  straight forward or back as far as it is pushed, the right x becomes the
+  left x (the turn), and the physics step gets the velocity turned by the
+  stick's angle and turned back after. Seen in the cloud: strafes at the
+  walking speed, momentum keeps its direction.

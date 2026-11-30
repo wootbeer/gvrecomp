@@ -46,7 +46,7 @@ typedef struct gvr_settings {
     int  mouse_speed;       /* 10-400 % */
     bool unlock_box;        /* every Pandora's Box item open, the save untouched (src/guest/unlocks.c) */
     bool skip_logos;        /* a press during the boot logos goes to the title (src/guest/intro_skip.c) */
-    bool right_stick_turn;  /* the right stick's x turns the player as the left's (src/guest/stick_turn.c) */
+    bool modern_sticks;     /* the left stick strafes, the right turns (src/guest/modern_sticks.c) */
     bool skip_launcher;     /* start the game without the launcher (src/main.c; Shift held shows it) */
     int  rumble;            /* controller vibration strength, 0-100 % (src/hle/input_hle.c) */
     int  touch_buttons;     /* Android: GVR_TOUCH_*, when the on-screen controls show (src/android/) */

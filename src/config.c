@@ -246,8 +246,8 @@ static bool load_setting(gvr_config *cfg, const char *line, const char *value)
             settings.unlock_box = SDL_atoi(value) != 0;
         else if (strcmp(line, "skip_logos") == 0)
             settings.skip_logos = SDL_atoi(value) != 0;
-        else if (strcmp(line, "right_stick_turn") == 0)
-            settings.right_stick_turn = SDL_atoi(value) != 0;
+        else if (strcmp(line, "modern_sticks") == 0)
+            settings.modern_sticks = SDL_atoi(value) != 0;
         else if (strcmp(line, "skip_launcher") == 0)
             settings.skip_launcher = SDL_atoi(value) != 0;
         else if (strcmp(line, "rumble") == 0)
@@ -322,7 +322,7 @@ static int config_text(const gvr_config *cfg, char *text, size_t cap)
                  "mouse_speed=%d\n"
                  "unlock_box=%d\n"
                  "skip_logos=%d\n"
-                 "right_stick_turn=%d\n"
+                 "modern_sticks=%d\n"
                  "skip_launcher=%d\n"
                  "rumble=%d\n"
                  "touch_buttons=%s\n"
@@ -352,7 +352,7 @@ static int config_text(const gvr_config *cfg, char *text, size_t cap)
                  settings.fps30 ? 30 : 60,
                  settings.shadow_original ? "low" : "high",
                  settings.win_x, settings.win_y, settings.win_w, settings.win_h, settings.win_maximized,
-                 settings.mouse_aim, settings.mouse_speed, settings.unlock_box, settings.skip_logos, settings.right_stick_turn, settings.skip_launcher, settings.rumble,
+                 settings.mouse_aim, settings.mouse_speed, settings.unlock_box, settings.skip_logos, settings.modern_sticks, settings.skip_launcher, settings.rumble,
                  settings.touch_buttons == GVR_TOUCH_ALWAYS ? "always" : settings.touch_buttons == GVR_TOUCH_OFF ? "off" : "auto",
                  settings.touch_size, settings.touch_opacity, settings.gpu_driver, settings.depth_reversed,
                  settings.picture_crt, settings.pic_brightness, settings.pic_contrast, settings.pic_gamma,
