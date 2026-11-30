@@ -18,8 +18,10 @@ Facts: `docs/gunvalkyrie-facts.md`.
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
   xboxrecomp and patches 0001-0050 (found here: 0049,
-  NtAllocateVirtualMemory hands out whole pages; 0050, no unbuffered
-  file I/O on Windows, the hard disk cache's sharing violations). `.data`, `EFFDATA` and `DOLBY` are
+  NtAllocateVirtualMemory hands out whole pages; 0050, NtWriteFile
+  answers STATUS_PENDING on an asynchronous handle, as NtReadFile does: the
+  hard disk cache's writers were never closed, sharing violations on
+  Windows). `.data`, `EFFDATA` and `DOLBY` are
   excluded from the code sweep. Two seeds from the first boot
   (`tools/gvr_seeds.json`).
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump

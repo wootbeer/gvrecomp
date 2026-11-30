@@ -246,6 +246,10 @@ default.xbe's (the only one recognised).
   (the host's `saves/Cache/data/xbox/`) on first use: it creates an empty
   `<name>.tmp` marker (write, unshared, synchronous), opens `<name>` for
   writing (unshared, asynchronous, FILE_NO_INTERMEDIATE_BUFFERING:
-  options 0x48), writes it, closes it and deletes the marker
-  (NtDeleteFile). A load opens `<name>` shared for reading (options 0x60)
-  and copies again while a marker is left.
+  options 0x48), later writes it in one NtWriteFile with an event, deletes
+  the marker (NtDeleteFile) and closes the file only where a pending write
+  completes (a write answered STATUS_SUCCESS left it open for good). A
+  load opens `<name>` shared for reading (options 0x60) and copies again
+  while a marker is left. At boot the cache reads as empty again (the
+  partition's first sectors are rewritten, @0..114688), so files are cached
+  once per session.

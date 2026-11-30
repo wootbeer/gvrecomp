@@ -1,0 +1,32 @@
+From: GunValkyrie Recomp
+Subject: [PATCH] NtWriteFile: STATUS_PENDING on an asynchronous handle
+
+NtReadFile answers STATUS_PENDING for a request on an asynchronous handle
+(RECOMP_ASYNC_IO), the read already done and its status block written;
+NtWriteFile answered STATUS_SUCCESS. GunValkyrie copies disc files to its
+hard disk cache through an unshared asynchronous handle and closes it
+only on the path where a pending write completes: told STATUS_SUCCESS,
+it never closed one. Linux does not mind; on Windows every later open of
+the cached file failed with a sharing violation (hundreds a session), and
+the file was read from the disc and copied again. Answer as NtReadFile
+does.
+---
+--- a/src/kernel/kernel_bridge.c
++++ b/src/kernel/kernel_bridge.c
+@@ -3849,6 +3849,16 @@
+     bridge_write_iostatus(iostatus, ios.Status, (uint32_t)ios.Information);
+     bridge_complete_file_io(STACK_ARG(1), STACK_ARG(2), STACK_ARG(3),
+                             iostatus);
++
++    /* As NtReadFile: an asynchronous request answers STATUS_PENDING, the
++     * write already done, its status block written and its event set.
++     * GunValkyrie copies disc files to its hard disk cache through an
++     * unshared asynchronous handle and closes it only where a pending write
++     * completes: told STATUS_SUCCESS, it never closed one, and on Windows
++     * every later open of the copy was a sharing violation (Linux does not
++     * enforce share modes). */
++    if (bridge_async_io_enabled() && bridge_handle_is_async(STACK_ARG(0)))
++        g_eax = STATUS_PENDING;
+ }
+ 
+ /* ── NtQueryInformationFile (ordinal 211, 5 args = 20 bytes) */
