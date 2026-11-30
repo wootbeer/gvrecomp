@@ -357,10 +357,9 @@ static bool hud_menu(void)
 }
 
 /* Whether Edges moves this draw. In a menu, the draws before its backdrop
- * in the frame are the play screen under it: the map (White) dims the
- * screen with a black quad at alpha 0xC0 over the HUD, and only what comes
- * after it is the menu's (the gauges went back to the 4:3 layout behind the
- * map). */
+ * in the frame are the play screen under it, and only what comes after it
+ * is the menu's. (The map's dimming, a black quad at alpha 0xC0 over the
+ * HUD, is no backdrop now; see hud_squeeze.) */
 static bool hud_edges_here(void)
 {
     if (hud_bars_frame || hud_bars_before)
@@ -2412,14 +2411,20 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
          * starts with one over its first 20 frames, the HUD under it):
          * not a menu's dimming, which holds still, so the HUD goes to the
          * edges as the fade starts, not when it ends (it jumped there in
-         * view). A fade to black stays a backdrop: menus end with one. */
-        bool fade = false;
+         * view). A fade to black stays a backdrop: menus end with one.
+         * A dark one that lets the picture through (alpha under 0xF0) is a
+         * dimming, not a menu's backdrop either: the tutorial and dialogue
+         * panel (the left gauge turns into it) dims the screen and is HUD,
+         * and taken for a menu after 20 frames it jumped in view from the
+         * left edge back to the 4:3 layout. The map (White) dims at alpha
+         * 0xC0 and is centred, so it stays where it is without. */
+        bool fade = false, opaque = (c >> 24) >= 0xF0;
         if (!st.tex[0] && dark && b[1] <= 0.5f && b[3] >= (float)rth - 1.5f) {
             int alpha = (int)(c >> 24);
             fade = hud_dark_before >= 0 && alpha < hud_dark_before;
             hud_dark_frame = alpha;
         }
-        if (b[1] <= 0.5f && b[3] >= (float)rth - 1.5f && !hud_backdrop_frame && !fade && (st.tex[0] || dark)) {
+        if (b[1] <= 0.5f && b[3] >= (float)rth - 1.5f && !hud_backdrop_frame && !fade && (st.tex[0] || (dark && opaque))) {
             hud_backdrop_frame = true;
             snprintf(hud_menu_why, sizeof hud_menu_why, "a full-screen sprite, %u vertices, texture %08x, color %08x",
                      count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u, c);

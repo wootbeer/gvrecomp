@@ -213,6 +213,8 @@ default.xbe's (the only one recognised).
 - The map (White in play) dims the screen with an untextured black quad
   at alpha 0xC0 drawn after the HUD, then draws itself on top. Back does
   nothing in play; Start pauses (no dimming, a centred menu).
+- Tutorial and dialogue text: the left gauge turns over into a panel with
+  a face and a text box while the screen dims behind it; the panel is HUD.
 - A stage starts behind an untextured black full-screen quad: opaque for
   about 20 frames, then its alpha falls by 12 a frame to 0, with the HUD
   drawn under it (frames ~3470-3510 of a scripted new game).
