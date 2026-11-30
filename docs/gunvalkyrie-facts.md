@@ -215,6 +215,11 @@ default.xbe's (the only one recognised).
   nothing in play; Start pauses (no dimming, a centred menu).
 - Tutorial and dialogue text: the left gauge turns over into a panel with
   a face and a text box while the screen dims behind it; the panel is HUD.
+  It swings in as one batch (texture-name atlas 005e0000) from x 0..278
+  to 0..638, then settles at x -112..599, y 260..480; its text is a draw
+  of its own (x 182..466), then a 4-vertex arrow at 560..580. Walking
+  forward from the start of Valley 1 brings the first one up (frame ~3700
+  of the scripted new game, with `3600:lsu:240`).
 - A stage starts behind an untextured black full-screen quad: opaque for
   about 20 frames, then its alpha falls by 12 a frame to 0, with the HUD
   drawn under it (frames ~3470-3510 of a scripted new game).

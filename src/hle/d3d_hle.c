@@ -347,6 +347,13 @@ static void peek_guest(void)
  * is at the side for a third of a second as the menu opens. Swap counts
  * the frames. */
 static bool hud_bars_frame, hud_bars_before, hud_backdrop_frame;
+
+/* Wide panels placed this frame (hud_side), so what is drawn inside one
+ * afterwards (the dialogue's text, its arrow) goes with it; the text alone
+ * is centred in the box and stayed in the 4:3 layout. Cleared at Swap. */
+#define HUD_PANELS 8
+static struct { float box[4], side; } hud_panels[HUD_PANELS];
+static int hud_panel_count;
 static int hud_dark_frame = -1, hud_dark_before = -1;  /* a dark full-screen sprite's alpha, -1: none */
 static int hud_backdrop_run;        /* frames in a row with a backdrop, to the last Swap */
 static char hud_menu_why[96];       /* the last backdrop or the bars, for the log */
@@ -396,6 +403,7 @@ void sub_0019F030(void)
     hud_bars_frame = false;
     hud_backdrop_run = hud_backdrop_frame ? hud_backdrop_run + 1 : 0;
     hud_backdrop_frame = false;
+    hud_panel_count = 0;
     hud_dark_before = hud_dark_frame;
     hud_dark_frame = -1;
     hud_menu_log();
@@ -2330,10 +2338,34 @@ static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t 
 static float hud_vertex_anchor[HUD_SPLIT_MAX];
 static bool hud_split;                  /* the draw's anchor is per vertex, in hud_vertex_anchor */
 
+/* The side a HUD piece from x0 to x1 goes to: by its middle; a piece
+ * wider than half the screen (the dialogue panel the left gauge turns into,
+ * x -112..599 of 640, and the same panel as it swings in) by the edge it
+ * hugs, as its middle crosses the centre as it animates. A wide one well in
+ * from both edges (the map, a title card) stays. */
 static float hud_side(float x0, float x1, int rtw)
 {
-    float mid = (x0 + x1) * 0.5f;
-    return mid < (float)rtw * 0.45f ? -1.0f : mid > (float)rtw * 0.55f ? 1.0f : 0.0f;
+    float mid = (x0 + x1) * 0.5f, w = (float)rtw;
+
+    if (x1 - x0 > w * 0.5f) {
+        float left = x0, right = w - x1;
+        if (SDL_min(left, right) >= w * 0.15f)
+            return 0.0f;
+        return left <= right ? -1.0f : 1.0f;
+    }
+    return mid < w * 0.45f ? -1.0f : mid > w * 0.55f ? 1.0f : 0.0f;
+}
+
+static bool hud_in_panel(const float b[4], float *side)
+{
+    for (int i = hud_panel_count - 1; i >= 0; i--) {
+        const float *p = hud_panels[i].box;
+        if (b[0] >= p[0] - 1.0f && b[2] <= p[2] + 1.0f && b[1] >= p[1] - 1.0f && b[3] <= p[3] + 1.0f) {
+            *side = hud_panels[i].side;
+            return true;
+        }
+    }
+    return false;
 }
 
 /* HUD Edges for one batch of quads that holds more than one piece of the
@@ -2451,14 +2483,21 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
      * By its middle, a whole gauge moves together; what is centred (the
      * CAUTION sign, text boxes) stays. */
     if (gvr_settings_get()->hud_edges && hud_edges_here()) {
+        float inside;
         *anchor = hud_side(b[0], b[2], rtw);
         if (quads)
             hud_split_quads(base, stride, first, count, rtw);
+        if (!hud_split && hud_in_panel(b, &inside))
+            *anchor = inside;
+        else if (!hud_split && *anchor != 0.0f && b[2] - b[0] > (float)rtw * 0.5f && hud_panel_count < HUD_PANELS) {
+            memcpy(hud_panels[hud_panel_count].box, b, sizeof hud_panels[0].box);
+            hud_panels[hud_panel_count++].side = *anchor;
+        }
     }
-    {   /* GVR_HUD_LOG=frame: each HUD draw's bounds and side, 400 lines from that frame */
+    {   /* GVR_HUD_LOG=frame: each HUD draw's bounds and side, 4000 lines from that frame */
         static int n;
         const char *at = SDL_getenv("GVR_HUD_LOG");
-        if (at && n < 400 && gvr_gfx_frame_count() >= (uint64_t)SDL_strtoull(at, NULL, 10)) {
+        if (at && n < 4000 && gvr_gfx_frame_count() >= (uint64_t)SDL_strtoull(at, NULL, 10)) {
             n++;
             SDL_Log("hud: frame %llu, %u vertices, texture %08x, x %.0f..%.0f, y %.0f..%.0f, side %.0f",
                     (unsigned long long)gvr_gfx_frame_count(), count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u,
