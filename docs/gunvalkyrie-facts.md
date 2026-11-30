@@ -261,6 +261,10 @@ default.xbe's (the only one recognised).
   texture modes PROJECT2D, BUMPENVMAP) draws it back: stage 0 an R5G6B5
   128x128 ripple map, stage 1 the target in texel coordinates (0..512,
   0..288), bump matrix 2, 0, 0, 2. The HUD is drawn after it.
+- The dash sizes its picture's area of the render target from the
+  projection it reads back through CMGameGL's GetTransform (virtual,
+  0x00154B20: object, state, out, transposed; state 1 returns the setter's
+  copy at 0x00271298): 512 wide by 512 * m00 / m11 high, 384 at 4:3.
 - The dash's view comes from the camera's setter too (x scale 0.75 at
   16:9, y 1.78 = 512/288), with the projection's w column scaled to 0.77
   (a zoom: x and y effectively / 0.77). CMGameGL's transform call is

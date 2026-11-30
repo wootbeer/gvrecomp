@@ -88,10 +88,13 @@ static float view_squeeze(void)
 
 /* CMGameGL's projection setter (thiscall, ecx = this): m00 for the aspect
  * shown, then the game's own computation. */
+static float applied_squeeze = 1.0f;    /* in the projection the setter made last */
+
 extern void sub_00154740_gen(void);
 void sub_00154740(void)
 {
-    MEMF(PROJ_M00) = view_squeeze();
+    applied_squeeze = view_squeeze();
+    MEMF(PROJ_M00) = applied_squeeze;
     views_this_frame++;
     {   /* GVR_VIEW_LOG: which camera objects set their view up, and how */
         static int n;
@@ -125,4 +128,26 @@ void sub_00154310(void)
         MEMF(FRUSTUM_H + 0x8) = c;
         MEMF(FRUSTUM_H + 0xC) = t;
     }
+}
+
+/* CMGameGL's GetTransform (virtual, stdcall: object, state, out matrix,
+ * transposed;
+ * state 1 is the projection, read from the setter's copy at 0x00271298).
+ * The game reads the projection back to fit things to the screen's shape:
+ * the Rocket Dash sizes its picture's area of a render target as 512 wide
+ * by 512 * x scale / y scale high (384 at 4:3), and given the squeezed x
+ * scale it drew into 512x288 and stretched that over the screen, the view
+ * changing shape for the dash in widescreen only. It gets the game's own
+ * projection, without the squeeze (as a 2D point projected with it is then
+ * narrowed by the HUD's squeeze like the rest of the 2D). */
+extern void sub_00154B20_gen(void);
+void sub_00154B20(void)
+{
+    uint32_t state = MEM32(g_esp + 8), out = MEM32(g_esp + 12), transposed = MEM32(g_esp + 16);
+    float k = applied_squeeze;
+
+    sub_00154B20_gen();     /* a fourth argument set: transposed (0x00154AD0) */
+    if (state == 1 && out && k != 1.0f && k != 0.0f)
+        for (int i = 0; i < 4; i++)
+            MEMF(out + (transposed ? 4 * i : 16 * i)) /= k;     /* the x column */
 }
