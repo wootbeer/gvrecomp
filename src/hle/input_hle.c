@@ -191,6 +191,7 @@ static void apply_script(pad_state *s)
         { "start", XB_START, -1 }, { "back", XB_BACK, -1 },
         { "up", XB_DPAD_UP, -1 }, { "down", XB_DPAD_DOWN, -1 },
         { "left", XB_DPAD_LEFT, -1 }, { "right", XB_DPAD_RIGHT, -1 },
+        { "lthumb", XB_LTHUMB, -1 }, { "rthumb", XB_RTHUMB, -1 },
     };
     uint64_t now;
 
