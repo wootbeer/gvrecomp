@@ -10,9 +10,12 @@ Android package `io.github.wootbeer.gvrecomp`). The game recompiles
 renderer, opens controller port 1, and with the front end's data (the
 owner's subset of `data\xbox\`) shows its logos, intro, title screen and
 attract demo in the cloud; plays into Stage 1 on the owner's Windows PC.
-DirectSound and CRI are in: sound plays on the owner's PC (first run
-crashed in the heap after a while; patch 0049, to confirm).
-Facts: `docs/gunvalkyrie-facts.md`.
+DirectSound and CRI are in: sound plays on the owner's PC (heap crash
+fixed by patch 0049; the CRI divide-by-zero at a new game by keeping
+LOCK/UNLOCK to the count). Confirmed on the owner's PC since: widescreen
+with HUD Edges (gauges, reticle, map, dialogue panel, pause dialogs, the
+Rocket Dash), frame interpolation (smoke, waterfalls), the bump-mapped
+water, Skip Logos. Facts: `docs/gunvalkyrie-facts.md`.
 
 ## How it fits together
 
@@ -96,9 +99,11 @@ Facts: `docs/gunvalkyrie-facts.md`.
    Pre-transformed fog (d3d_hle.c pre_fog_from_z, fvf.vert) is shared
    renderer code: the same fix belongs in Orta Recomp, Mad Dash Recomp and
    Concept of Love.
-2. Sound on the owner's PC (`Media\SOUNDADX.BIN`, `SOUNDWAV.BIN`): ADX
-   music and voices through CRI, effects. `GVR_DSOUND_TRACE=1` logs every
-   DirectSound call; `cri:` lines count CRI's passes every 10 s.
+2. Hard disk cache on Windows: after patch 0050 about 100 sharing
+   violations a session remain, files read back while their copy is still
+   being written (the console would do the same); the cache reads as empty
+   at each boot. The options screen from the title (full-height panels)
+   is fixed in the cloud, not yet confirmed on the PC.
 3. Keep collecting `[ICALL] Failed` lines into `tools/gvr_seeds.json`
    (`"observed": true`).
 4. Platforms (the owner wants all three; Windows first):
