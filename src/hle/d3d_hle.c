@@ -756,12 +756,6 @@ static bool is_render_target(uint32_t data)
     return false;
 }
 
-/* Whether draws go to one of the game's textures now (not the screen). */
-bool gvr_d3d_drawing_to_texture(void)
-{
-    return cur_rt.data != 0;
-}
-
 static gvr_surface surface_of(uint32_t surf)
 {
     gvr_surface s = { 0, 0, 0 };

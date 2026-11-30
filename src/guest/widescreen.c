@@ -77,27 +77,12 @@ void gvr_widescreen_frame(void)
 
 /* The x scale for the view: (4/3) / aspect for the whole picture, 1 for a
  * window in a sub-rectangle (a few pixels off the corner, a shake, is
- * still the whole picture). A view drawn into one of the game's own
- * render targets is a whole picture wherever its viewport sits: the Rocket
- * Dash draws the scene into a 512x288 area of a texture and stretches it
- * over the screen, and kept 4:3 it changed shape in widescreen only
- * (Concept of Love's boost, the same kind of pass). */
-bool gvr_d3d_drawing_to_texture(void);
-
+ * still the whole picture). */
 static float view_squeeze(void)
 {
     int32_t x = (int32_t)MEM32(VIEWPORT), y = (int32_t)MEM32(VIEWPORT + 4);
-    bool offset = x > 8 || x < -8 || y > 8 || y < -8;
-    bool window = offset && !gvr_d3d_drawing_to_texture();
+    bool window = x > 8 || x < -8 || y > 8 || y < -8;
 
-    if (offset && gvr_widescreen_active()) {        /* which one, a few times */
-        static int logged;
-        if (logged < 6) {
-            logged++;
-            SDL_Log("widescreen: a view at %d,%d %dx%d, %s", x, y, (int32_t)MEM32(VIEWPORT + 8),
-                    (int32_t)MEM32(VIEWPORT + 12), window ? "a window: kept 4:3" : "into a texture: wide");
-        }
-    }
     return window ? 1.0f : (4.0f / 3.0f) / gvr_widescreen_ratio();
 }
 
@@ -140,4 +125,34 @@ void sub_00154310(void)
         MEMF(FRUSTUM_H + 0x8) = c;
         MEMF(FRUSTUM_H + 0xC) = t;
     }
+}
+
+/* CMGameGL's transform call (stdcall: object, state, matrix; matrix -1:
+ * the object's matrix stack top). State 1 is the projection: the Rocket
+ * Dash hands its own, zoomed one through here (x scale 0.98, y 2.32 where
+ * the camera's is 1 and 1.33), not through the setter above, so its view
+ * kept the game's 4:3 x scale and changed shape in widescreen. A
+ * perspective projection for the whole picture gets the same x squeeze,
+ * on its x column, for the call; the game's matrix is left as it was. */
+extern void sub_00154CA0_gen(void);
+void sub_00154CA0(void)
+{
+    uint32_t object = MEM32(g_esp + 4), state = MEM32(g_esp + 8), m = MEM32(g_esp + 12);
+    float k = view_squeeze(), saved[4];
+    bool squeeze = false;
+
+    if (state == 1 && m == 0xFFFFFFFFu && object)
+        m = MEM32(MEM32(object + 0x64));
+    if (state == 1 && m && m != 0xFFFFFFFFu && k != 1.0f &&
+        MEMF(m + 44) == 1.0f && MEMF(m + 60) == 0.0f) {         /* perspective: w = z */
+        squeeze = true;
+        for (int r = 0; r < 4; r++) {
+            saved[r] = MEMF(m + 16 * r);
+            MEMF(m + 16 * r) = saved[r] * k;
+        }
+    }
+    sub_00154CA0_gen();
+    if (squeeze)
+        for (int r = 0; r < 4; r++)
+            MEMF(m + 16 * r) = saved[r];
 }

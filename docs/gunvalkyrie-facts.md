@@ -261,3 +261,7 @@ default.xbe's (the only one recognised).
   texture modes PROJECT2D, BUMPENVMAP) draws it back: stage 0 an R5G6B5
   128x128 ripple map, stage 1 the target in texel coordinates (0..512,
   0..288), bump matrix 2, 0, 0, 2. The HUD is drawn after it.
+- The dash's view has a projection of its own (x scale 0.98, y 2.32,
+  against the camera's 1 and 1.33), handed to CMGameGL's transform call
+  0x00154CA0 (stdcall object, state, matrix; state 1 projection, matrix -1
+  the object's stack top at +0x64), not built by the setter 0x00154740.

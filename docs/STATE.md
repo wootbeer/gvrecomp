@@ -55,7 +55,8 @@ Facts: `docs/gunvalkyrie-facts.md`.
   and CRI's idle thread (0x00140200) yielding the guest CPU each time round
   (without it the game hung at frame 3 once DirectSound worked).
 - Widescreen (Aspect 16:9 / 21:9): `src/guest/widescreen.c` widens
-  CMGameGL's projection and frustum (JSRF's way); `d3d_hle.c` narrows
+  CMGameGL's projection and frustum (JSRF's way), and projections handed
+  to its transform call (the Rocket Dash's); `d3d_hle.c` narrows
   every screen-space draw back to 4:3 (`hud_squeeze`), full-width ones too
   when textured (pictures), not when flat (fades). HUD Edges puts each
   HUD draw out to the side its middle is on (a batch of quads holding
