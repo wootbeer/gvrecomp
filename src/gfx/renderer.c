@@ -6761,8 +6761,27 @@ static void match_frames(frame_data *prev, frame_data *cur)
                             dmax = SDL_max(dmax, SDL_fabsf(u->tex[st][m] - pu->tex[st][m]));
                             mag = SDL_max(mag, SDL_max(SDL_fabsf(u->tex[st][m]), SDL_fabsf(pu->tex[st][m])));
                         }
-                        if (dmax <= mag * 0.5f)
-                            u->interp2[0] |= 1 << st;
+                        if (dmax > mag * 0.5f)
+                            continue;
+                        /* 2D coordinates (u, v, 1): the third row is the
+                         * offset. A step of a quarter of the axis's own
+                         * scale or more is a flipbook frame (the
+                         * waterfalls: u scaled by 1/16 into 16 frames side
+                         * by side, the offset stepping 1/16): blended, the
+                         * picture slid sideways across the frames. */
+                        if (u->stage_gen[st] == 0 && u->stage_set[st] >= 0 && u->stage_set[st] < 4 &&
+                            u->tc_n[u->stage_set[st]] == 2) {
+                            bool step = false;
+                            for (int c = 0; c < 2; c++) {
+                                float scale = SDL_max(SDL_fabsf(u->tex[st][c]), SDL_fabsf(u->tex[st][4 + c]));
+                                if (SDL_fabsf(u->tex[st][8 + c] - pu->tex[st][8 + c]) >= scale * 0.25f &&
+                                    u->tex[st][8 + c] != pu->tex[st][8 + c])
+                                    step = true;
+                            }
+                            if (step)
+                                continue;
+                        }
+                        u->interp2[0] |= 1 << st;
                     }
                     memcpy(u->prev_tex, pu->tex, sizeof u->prev_tex);
                     c->unpaired = false;

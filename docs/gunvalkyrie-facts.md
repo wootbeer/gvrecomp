@@ -235,3 +235,7 @@ default.xbe's (the only one recognised).
   blue and dv in green as two's complement bytes around 0, red a
   constant 0x84; the bump matrix is a rotation of magnitude 8 that turns
   each frame.
+- Waterfalls are flipbooks: a 512x512 DXT1 texture of 16 frames side by
+  side (32 px each, each frame the one before 8 px further down), the
+  stage's texture matrix scaling u by 1/16 and stepping its offset (third
+  row) 1/16 every two frames, wrapping.

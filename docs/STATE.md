@@ -66,6 +66,8 @@ Facts: `docs/gunvalkyrie-facts.md`.
   fade-in ended). Skip Logos: `src/guest/intro_skip.c`, a press during
   the boot logos ends them. Open: the camera-attached
   frame (the two dark pillars) stays at the 4:3 edges.
+- Frame interpolation blends a texture matrix only if no offset stepped by
+  a quarter of its axis's scale (flipbooks: the waterfalls).
 - Bump mapping (`ff.frag`): (du, dv) from the previous texel's blue and
   green as signed bytes, filtered after the conversion (the water).
 - Frame interpolation (the renderer's, Mad Dash's): it blends only frames
