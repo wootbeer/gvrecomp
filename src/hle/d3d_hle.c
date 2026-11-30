@@ -2524,6 +2524,12 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
     if (gvr_settings_get()->hud_edges && hud_edges_here()) {
         float inside;
         *anchor = hud_side(b[0], b[2], rtw);
+        /* A panel from the top of the screen to the bottom is a menu's (the
+         * options screen's two, x 18..526 and 251..622 of 640): it stays,
+         * and so does what is drawn in it. The HUD in play never spans the
+         * height. */
+        if (b[1] <= 1.0f && b[3] >= (float)rth - 1.0f)
+            *anchor = 0.0f;
         if (quads)
             hud_split_quads(base, stride, first, count, rtw);
         if (!hud_split && hud_in_panel(b, &inside))
