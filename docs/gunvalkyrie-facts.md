@@ -223,3 +223,15 @@ default.xbe's (the only one recognised).
 - A stage starts behind an untextured black full-screen quad: opaque for
   about 20 frames, then its alpha falls by 12 a frame to 0, with the HUD
   drawn under it (frames ~3470-3510 of a scripted new game).
+
+## Water
+
+- Valley 1's pool (frames ~4050-4250 of the scripted new game, the
+  intro's waterfall shot): the cliffs are drawn into a 64x64 linear
+  render target (draws from 0x001568AF into a 64x64 viewport), then the
+  water is one quad (a vertex program, 14 instructions) with texture
+  modes PROJECT2D, BUMPENVMAP: stage 0 an R5G6B5 128x128 ripple map, stage
+  1 the target in texel coordinates (-45..109). The ripple map holds du in
+  blue and dv in green as two's complement bytes around 0, red a
+  constant 0x84; the bump matrix is a rotation of magnitude 8 that turns
+  each frame.

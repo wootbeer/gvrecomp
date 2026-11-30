@@ -3577,6 +3577,11 @@ static void log_command(uint32_t i, const command *c, SDL_GPUTexture *const *tex
                 d->ff.alpha_op[s][0], d->ff.alpha_op[s][1], d->ff.alpha_op[s][2], d->ff.alpha_op[s][3],
                 t->data, t->format_word, t->size_word, gvr_xtex_format_name(ti.format), ti.width, ti.height,
                 what);
+        if (d->ff.bump_mat[s][0] != 0.0f || d->ff.bump_mat[s][1] != 0.0f || d->ff.bump_mat[s][2] != 0.0f ||
+            d->ff.bump_mat[s][3] != 0.0f)
+            SDL_Log("capture:     stage %d bump matrix 00 %g 01 %g 11 %g 10 %g, luminance scale %g offset %g", s,
+                    d->ff.bump_mat[s][0], d->ff.bump_mat[s][1], d->ff.bump_mat[s][2], d->ff.bump_mat[s][3],
+                    d->ff.bump_lum[s][0], d->ff.bump_lum[s][1]);
     }
     if (c->vsh)
         SDL_Log("capture:     vertex program on the GPU: %d instructions at %d, constants at %d%s",

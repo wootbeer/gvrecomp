@@ -363,6 +363,41 @@ vec4 ps_scale(vec4 v, int mapping)
     return clamp(v, -1.0, 1.0);
 }
 
+// A channel read as a two's complement byte, -1..1.
+float signed_byte(float x)
+{
+    float b = floor(x * 255.0 + 0.5);
+    return (b >= 128.0 ? b - 256.0 : b) / 127.0;
+}
+
+vec4 fetch_texel(int s, ivec2 p)
+{
+    ivec2 n = tex_size(s);
+    p = ((p % n) + n) % n;                  // the bump maps tile (wrap)
+    if (s == 0) return texelFetch(tex0, p, 0);
+    if (s == 1) return texelFetch(tex1, p, 0);
+    if (s == 2) return texelFetch(tex2, p, 0);
+    return texelFetch(tex3, p, 0);
+}
+
+// A bump map's (du, dv) for a BUMPENVMAP stage, from stage s's blue and
+// green read as signed bytes, then filtered: filtering the stored bytes
+// first blends a small positive offset (0x02) with a small negative one
+// (0xFE) into a large negative one (0x80), and the ripples sparkled.
+vec2 bump_offset(int s, int mode)
+{
+    vec4 tc = tc_for(s);
+    if (mode == 1 && tc.w != 0.0) tc.xy /= tc.w;
+    vec2 p = tc.xy * tc_scale[s].xy * vec2(tex_size(s)) - 0.5;
+    vec2 f = fract(p);
+    ivec2 i = ivec2(floor(p));
+    vec4 a = fetch_texel(s, i), b = fetch_texel(s, i + ivec2(1, 0));
+    vec4 c = fetch_texel(s, i + ivec2(0, 1)), d = fetch_texel(s, i + ivec2(1, 1));
+    vec2 sa = vec2(signed_byte(a.b), signed_byte(a.g)), sb = vec2(signed_byte(b.b), signed_byte(b.g));
+    vec2 sc = vec2(signed_byte(c.b), signed_byte(c.g)), sd = vec2(signed_byte(d.b), signed_byte(d.g));
+    return mix(mix(sa, sb, f.x), mix(sc, sd, f.x), f.y);
+}
+
 vec4 ps_texture(int s, int mode)
 {
     if (mode == 0) return vec4(0.0, 0.0, 0.0, 1.0);       // no texture
@@ -381,9 +416,20 @@ vec4 ps_texture(int s, int mode)
         // u += M00 du + M10 dv, v += M01 du + M11 dv. The offset is in the
         // coordinates' own units, so on a linear texture (a copy of the
         // frame: texel coordinates) it is scaled with them.
+        // The NV2A reads (du, dv) from the previous texel's blue and green
+        // (a V8U8 texel's U and V bytes; sample_tex has those as r, g) as
+        // signed bytes. GunValkyrie's water ripples are an R5G6B5 map with
+        // du in blue and dv in green, two's complement around 0, and red a
+        // constant: read as unsigned red and green, the offset was a large
+        // constant one that the game's turning matrix swung round and
+        // round, the reflection swirling.
         vec4 prev = tex_reg(s - 1);
+        int pm = (ps_final.w >> (5 * (s - 1))) & 31;
+        vec2 d = tc_scale[s - 1].w != 0.0 ? prev.rg
+               : pm == 1 || pm == 2 ? bump_offset(s - 1, pm)
+               : vec2(signed_byte(prev.b), signed_byte(prev.g));
         vec4 m = bump_mat[s];
-        vec2 off = vec2(m.x * prev.r + m.w * prev.g, m.y * prev.r + m.z * prev.g);
+        vec2 off = vec2(m.x * d.x + m.w * d.y, m.y * d.x + m.z * d.y);
         uv = (tc.xy + off) * tc_scale[s].xy;
         vec4 c = sample_tex(s, uv);
         if (mode == 7)          // luminance from the previous texel's blue
