@@ -17,8 +17,9 @@ Facts: `docs/gunvalkyrie-facts.md`.
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0049 (0049, found here:
-  NtAllocateVirtualMemory hands out whole pages). `.data`, `EFFDATA` and `DOLBY` are
+  xboxrecomp and patches 0001-0050 (found here: 0049,
+  NtAllocateVirtualMemory hands out whole pages; 0050, no unbuffered
+  file I/O on Windows, the hard disk cache's sharing violations). `.data`, `EFFDATA` and `DOLBY` are
   excluded from the code sweep. Two seeds from the first boot
   (`tools/gvr_seeds.json`).
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump

@@ -239,3 +239,13 @@ default.xbe's (the only one recognised).
   side (32 px each, each frame the one before 8 px further down), the
   stage's texture matrix scaling u by 1/16 and stepping its offset (third
   row) 1/16 every two frames, wrapping.
+
+## Hard disk cache
+
+- The game copies disc files to `\Device\Harddisk0\Partition5\data\xbox\`
+  (the host's `saves/Cache/data/xbox/`) on first use: it creates an empty
+  `<name>.tmp` marker (write, unshared, synchronous), opens `<name>` for
+  writing (unshared, asynchronous, FILE_NO_INTERMEDIATE_BUFFERING:
+  options 0x48), writes it, closes it and deletes the marker
+  (NtDeleteFile). A load opens `<name>` shared for reading (options 0x60)
+  and copies again while a marker is left.
