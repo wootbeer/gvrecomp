@@ -209,13 +209,15 @@ static void apply_script(pad_state *s)
                 if (names[j].ab >= 0)
                     s->analog[names[j].ab] = 255;
             }
-        /* The left stick, full over: lsl, lsr, lsu, lsd. */
-        if (SDL_strncmp(script[i].button, "ls", 2) == 0) {
+        /* The sticks, full over: lsl, lsr, lsu, lsd; rsl, rsr, rsu, rsd. */
+        if ((script[i].button[0] == 'l' || script[i].button[0] == 'r') && script[i].button[1] == 's' &&
+            script[i].button[2] && !script[i].button[3]) {
+            int o = script[i].button[0] == 'r' ? 2 : 0;
             char d = script[i].button[2];
-            if (d == 'l') s->thumb[0] = -32767;
-            if (d == 'r') s->thumb[0] = 32767;
-            if (d == 'u') s->thumb[1] = 32767;
-            if (d == 'd') s->thumb[1] = -32767;
+            if (d == 'l') s->thumb[o] = -32767;
+            if (d == 'r') s->thumb[o] = 32767;
+            if (d == 'u') s->thumb[o + 1] = 32767;
+            if (d == 'd') s->thumb[o + 1] = -32767;
         }
     }
 }

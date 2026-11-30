@@ -270,3 +270,23 @@ default.xbe's (the only one recognised).
   (a zoom: x and y effectively / 0.77). CMGameGL's transform call is
   0x00154CA0 (stdcall object, state, matrix; state 1 projection, matrix -1
   the object's stack top at +0x64).
+
+## Sticks and turning
+
+- 0x00013AA0 makes the pad's six axes into floats in -1..1 (eax: the
+  whole numbers, ecx: the floats; plain `ret`): left x, left y, right x,
+  right y and two more. Port 1's are at 0x00233F10 (in the input object
+  at 0x00233EC0, whose pointer is at 0x00233CA0); copies at +0x60 and,
+  for the right x, at 0x002341E4 and 0x002343D4.
+- The left x turns the player: in the movement states (0x0005B630 and its
+  neighbours, `this`+0x64 the left x) the turn is added to the heading, a
+  whole number in 65536ths of a turn that is not wrapped, at +0x44 of the
+  player's motion object (also +0x54, +0x84, +0x94), and the matrix at
+  +0x10 is turned by it (0x0014BCD0). Full over: 0x2AA a frame, about
+  3.75 degrees (225 a second). The motion object's pointer is at
+  0x00237A44.
+- The right x only twists the upper body, about 40 degrees each way at
+  full, springing back on release; the heading does not change.
+- Right stick: Turn (`src/guest/stick_turn.c`) adds the right x to the
+  left x after 0x00013AA0 and zeroes the right x: the heading follows the
+  right stick at the left stick's rate. Seen in the cloud.
