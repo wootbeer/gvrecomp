@@ -77,12 +77,27 @@ void gvr_widescreen_frame(void)
 
 /* The x scale for the view: (4/3) / aspect for the whole picture, 1 for a
  * window in a sub-rectangle (a few pixels off the corner, a shake, is
- * still the whole picture). */
+ * still the whole picture). A view drawn into one of the game's own
+ * render targets is a whole picture wherever its viewport sits: the Rocket
+ * Dash draws the scene into a 512x288 area of a texture and stretches it
+ * over the screen, and kept 4:3 it changed shape in widescreen only
+ * (Concept of Love's boost, the same kind of pass). */
+bool gvr_d3d_drawing_to_texture(void);
+
 static float view_squeeze(void)
 {
     int32_t x = (int32_t)MEM32(VIEWPORT), y = (int32_t)MEM32(VIEWPORT + 4);
-    bool window = x > 8 || x < -8 || y > 8 || y < -8;
+    bool offset = x > 8 || x < -8 || y > 8 || y < -8;
+    bool window = offset && !gvr_d3d_drawing_to_texture();
 
+    if (offset && gvr_widescreen_active()) {        /* which one, a few times */
+        static int logged;
+        if (logged < 6) {
+            logged++;
+            SDL_Log("widescreen: a view at %d,%d %dx%d, %s", x, y, (int32_t)MEM32(VIEWPORT + 8),
+                    (int32_t)MEM32(VIEWPORT + 12), window ? "a window: kept 4:3" : "into a texture: wide");
+        }
+    }
     return window ? 1.0f : (4.0f / 3.0f) / gvr_widescreen_ratio();
 }
 
