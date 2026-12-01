@@ -359,6 +359,7 @@ static bool hud_bars_frame, hud_bars_before, hud_backdrop_frame;
 #define HUD_PANELS 8
 static struct { float box[4], side; } hud_panels[HUD_PANELS];
 static int hud_panel_count;
+static bool hud_menu_panels;        /* a full-height panel drawn this frame: a menu screen */
 static int hud_dark_frame = -1, hud_dark_before = -1;  /* a dark full-screen sprite's alpha, -1: none */
 static int hud_backdrop_run;        /* frames in a row with a backdrop, to the last Swap */
 static char hud_menu_why[96];       /* the last backdrop or the bars, for the log */
@@ -409,6 +410,7 @@ void sub_0019F030(void)
     hud_backdrop_run = hud_backdrop_frame ? hud_backdrop_run + 1 : 0;
     hud_backdrop_frame = false;
     hud_panel_count = 0;
+    hud_menu_panels = false;
     hud_dark_before = hud_dark_frame;
     hud_dark_frame = -1;
     hud_menu_log();
@@ -2530,14 +2532,26 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
          * options screen's two, x 18..526 and 251..622 of 640): it stays,
          * and so does what is drawn in it. The HUD in play never spans the
          * height. */
-        if (b[1] <= 1.0f && b[3] >= (float)rth - 1.0f)
+        bool menu_panel = b[1] <= 1.0f && b[3] >= (float)rth - 1.0f, in_panel = false;
+        if (menu_panel)
+            hud_menu_panels = true;
+        /* After one, the whole screen is the menu: its items (a batch that
+         * reaches past both panels for a few frames as the cursor moves)
+         * stay too. */
+        menu_panel |= hud_menu_panels;
+        if (menu_panel)
             *anchor = 0.0f;
-        if (quads)
-            hud_split_quads(base, stride, first, count, rtw);
-        if (!hud_split && hud_in_panel(b, &inside))
+        /* What lies inside a panel goes with it, whole. A menu's panel is not placed piece by piece either: the options
+         * screen's right one is two quads, and its right quad went out to
+         * the edge on its own. */
+        if (!menu_panel && hud_in_panel(b, &inside)) {
             *anchor = inside;
-        else if (!hud_split && hud_panel_count < HUD_PANELS &&
-                 (b[2] - b[0] > (float)rtw * 0.4f || (*anchor == 0.0f && b[2] - b[0] > (float)rtw * 0.25f))) {
+            in_panel = true;
+        }
+        if (!in_panel && quads && !menu_panel)
+            hud_split_quads(base, stride, first, count, rtw);
+        if (!in_panel && !hud_split && hud_panel_count < HUD_PANELS &&
+            (b[2] - b[0] > (float)rtw * 0.4f || (*anchor == 0.0f && b[2] - b[0] > (float)rtw * 0.25f))) {
             memcpy(hud_panels[hud_panel_count].box, b, sizeof hud_panels[0].box);
             hud_panels[hud_panel_count++].side = *anchor;
         }
