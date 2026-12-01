@@ -117,7 +117,12 @@ water, Skip Logos. Facts: `docs/gunvalkyrie-facts.md`.
      Deck, Steam Input's gamepad.
    - Android: the project (`android/`) is renamed and has its icons, not
      built or tried yet; later.
-5. Leftovers of the set-up: comments that tell Mad Dash's or Orta's
+5. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
+   big levels, terrain seams; its 432cc89..820ba5b) is not brought over:
+   on the owner's PC pairing is never slow (no "pairing took" lines, 144
+   fps shown), so it would only add risk. Take it if a level shows seams
+   or slow pairing.
+6. Leftovers of the set-up: comments that tell Mad Dash's or Orta's
    history were kept where they explain why code is as it is.
 
 ## Testing
