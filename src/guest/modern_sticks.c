@@ -1,7 +1,7 @@
 /*
- * Sticks: Modern (F1 > Gameplay, off by default). GunValkyrie has tank
- * controls: the left stick's y walks forward or back along the player's
- * heading, its x turns, and the right stick's x only twists the upper
+ * Sticks: Modern (F1 > Controls, experimental, off by default).
+ * GunValkyrie has tank controls: the left stick's y walks forward or
+ * back along the player's heading, its x turns, and the right stick's x only twists the upper
  * body about 40 degrees each way, springing back. With Modern the left
  * stick moves the player the way it points, strafing, and the right
  * stick's x turns, without a limit, as in newer games; the right stick's

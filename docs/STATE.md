@@ -74,7 +74,7 @@ water, Skip Logos. Facts: `docs/gunvalkyrie-facts.md`.
   fade from black is not a
   menu's dimming (the HUD went out to the edges in view as a stage's
   fade-in ended). Skip Logos: `src/guest/intro_skip.c`, a press during
-  the boot logos ends them. Sticks: Modern (F1 > Gameplay,
+  the boot logos ends them. Sticks: Modern (F1 > Controls, experimental,
   `src/guest/modern_sticks.c`): the left stick strafes, the right stick's
   x turns; seen in the cloud, not yet on the PC. Open: the camera-attached
   frame (the two dark pillars) stays at the 4:3 edges.

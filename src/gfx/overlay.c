@@ -30,7 +30,7 @@
 #endif
 
 enum { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS, ITEM_VOLUME,
-       ITEM_FPS, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_BOX, ITEM_LOGOS, ITEM_STICKS, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
+       ITEM_FPS, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_BOX, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
        ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_ABOUT, ITEM_CONTROLS, ITEM_CLOSE, ITEM_QUIT,
        /* the launcher's own */
        ITEM_START, ITEM_PICK, ITEM_GPU, ITEM_GPUDRV, ITEM_FULLSCREEN, ITEM_EXIT,
@@ -75,10 +75,10 @@ static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_
 static const int picture_items[] = { ITEM_PIC_LOOK, ITEM_PIC_BRIGHT, ITEM_PIC_CONTRAST, ITEM_PIC_GAMMA, ITEM_PIC_SAT,
                                      ITEM_PIC_RESET, ITEM_BACK };
 static const int sound_items[] = { ITEM_VOLUME, ITEM_3D, ITEM_HRTF, ITEM_BACK };
-/* ITEM_LOGOS: src/guest/intro_skip.c; ITEM_STICKS: src/guest/modern_sticks.c. Orta's ITEM_BOX (Pandora's Box
+/* ITEM_LOGOS: src/guest/intro_skip.c. Orta's ITEM_BOX (Pandora's Box
  * unlocks) is out of the list, and ITEM_RUMBLE until GunValkyrie's rumble
  * is checked. */
-static const int gameplay_items[] = { ITEM_STICKS, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_BACK };
+static const int gameplay_items[] = { ITEM_LOGOS, ITEM_LAUNCHER, ITEM_BACK };
 /* Android's on-screen controls (src/android/touch_controls.c). */
 static const int touch_items[] = { ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_BACK };
 #ifdef __ANDROID__
@@ -124,7 +124,7 @@ static int nitems(void)
 
 /* The Controls page: a line per Xbox button, then these two. While a line
  * waits for its new key or controller button, capture is set. */
-enum { CTL_MOUSE = GVR_IN_COUNT, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
+enum { CTL_STICKS = GVR_IN_COUNT, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
 static bool controls, capture;
 
 static bool open_, dirty = true, swallow;
@@ -384,7 +384,6 @@ static void change(int dir)
     case ITEM_VOLUME: s->master_volume = SDL_clamp(s->master_volume + 5 * dir, 0, 100); break;
     case ITEM_BOX:    s->unlock_box = !s->unlock_box; break;
     case ITEM_LOGOS:  s->skip_logos = !s->skip_logos; break;
-    case ITEM_STICKS: s->modern_sticks = !s->modern_sticks; break;
     case ITEM_LAUNCHER: s->skip_launcher = !s->skip_launcher; break;
     case ITEM_VSYNC:  s->vsync = (s->vsync + (dir < 0 ? 2 : 1)) % 3; break;
     case ITEM_SHADOWS: s->shadow_original = !s->shadow_original; break;
@@ -482,7 +481,9 @@ static void control_act(int a, int dir)
 {
     gvr_settings *st = gvr_settings_get();
 
-    if (selected == CTL_MOUSE) {
+    if (selected == CTL_STICKS) {
+        st->modern_sticks = !st->modern_sticks;
+    } else if (selected == CTL_MOUSE) {
         st->mouse_aim = !st->mouse_aim;
     } else if (selected == CTL_MSPEED) {
         st->mouse_speed = SDL_clamp(st->mouse_speed + 10 * dir, 10, 400);
@@ -867,7 +868,7 @@ static void help(float col, float row, int cols, const char *s)
 static void draw_controls(void)
 {
     const gvr_binding *b = gvr_input_bindings();
-    const float w = 38, x0 = (cols - w) / 2, y0 = 0.75f, h = 28.5f;
+    const float w = 38, x0 = (cols - w) / 2, y0 = 0.5f, h = 29.25f;
 
     frame(x0, y0, w, h, "CONTROLS");
     COLOR(COL_DIM);
@@ -881,6 +882,10 @@ static void draw_controls(void)
                      gvr_input_pad_label(b[i].pad), gvr_input_mouse_name(b[i].mouse));
             if (i == selected && capture)
                 snprintf(line, sizeof line, "%-9s press a key/button/click", gvr_input_button_name(i));
+        } else if (i == CTL_STICKS) {
+            /* src/guest/modern_sticks.c */
+            snprintf(line, sizeof line, "%-9s %s", "Sticks",
+                     gvr_settings_get()->modern_sticks ? "Modern (experimental)" : "Original");
         } else if (i == CTL_MOUSE) {
             snprintf(line, sizeof line, "%-9s %s", "Mouse aim", gvr_settings_get()->mouse_aim ? "On" : "Off");
         } else if (i == CTL_MSPEED) {
@@ -899,8 +904,8 @@ static void draw_controls(void)
         text(x0 + 2, y, line);
     }
     COLOR(COL_DIM);
-    text(x0 + 1.5f, y0 + h - 2.25f, "A/Enter rebind  Left clear");
-    text(x0 + 1.5f, y0 + h - 1.25f, "B/Esc back      Esc frees the mouse");
+    text(x0 + 1.5f, y0 + h - 2.0f, "A/Enter rebind  Left clear");
+    text(x0 + 1.5f, y0 + h - 1.0f, "B/Esc back      Esc frees the mouse");
 }
 
 /* A line's value as shown, and for a slider its fill (0..1), else -1. */
@@ -946,7 +951,6 @@ static float value_of(int item, char *v, size_t n)
     case ITEM_PIC_SAT:      snprintf(v, n, "%d%%", s->pic_saturation); return s->pic_saturation / 200.0f;
     case ITEM_BOX:    snprintf(v, n, "%s", s->unlock_box ? "All open" : "Normal"); break;
     case ITEM_LOGOS:  snprintf(v, n, "%s", s->skip_logos ? "On" : "Off"); break;
-    case ITEM_STICKS: snprintf(v, n, "%s", s->modern_sticks ? "Modern" : "Original"); break;
     case ITEM_LAUNCHER: snprintf(v, n, "%s", s->skip_launcher ? "On" : "Off"); break;
     case ITEM_VSYNC:  snprintf(v, n, "%s", s->vsync == GVR_VSYNC_OFF ? "Off" : s->vsync == GVR_VSYNC_FAST ? "Fast" : "On"); break;
     case ITEM_SHADOWS: snprintf(v, n, "%s", s->shadow_original ? "Low" : "High"); break;
@@ -1036,7 +1040,6 @@ static const char *label_of(int item)
     case ITEM_PIC_RESET:    return "Reset picture";
     case ITEM_BOX:    return "Pandora's Box";
     case ITEM_LOGOS:  return "Skip logos";
-    case ITEM_STICKS: return "Sticks";
     case ITEM_LAUNCHER: return "Skip launcher";
     case ITEM_VSYNC:  return "VSync";
     case ITEM_SHADOWS: return "Shadows";
@@ -1102,7 +1105,6 @@ static const char *help_of(int item)
     case ITEM_PIC_RESET:    return "Back to the game's own picture.";
     case ITEM_BOX:    return "All open: every extra unlocked.";
     case ITEM_LOGOS:  return "A press skips the boot logos.";
-    case ITEM_STICKS: return "Modern: left strafes, right turns.";
     case ITEM_LAUNCHER: return "Start at once. Shift: launcher.";
     case ITEM_VSYNC:  return "Fast/Off: more fps. Off tears.";
     case ITEM_SHADOWS: return "Low: lighter on the GPU.";
