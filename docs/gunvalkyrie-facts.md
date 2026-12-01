@@ -285,8 +285,11 @@ default.xbe's (the only one recognised).
   whole number in 65536ths of a turn that is not wrapped, at +0x44 of the
   player's motion object (also +0x54, +0x84, +0x94), and the matrix at
   +0x10 is turned by it (0x0014BCD0). Full over: 0x2AA a frame, about
-  3.75 degrees (225 a second). The motion object's pointer is at
-  0x00237A44.
+  3.75 degrees (225 a second). The player's character is at 0x002393D8
+  (its motion object at +8, and at 0x00263358); 0x00237A44 is the motion
+  object last worked on, the player's except while a shot is fired.
+- L trigger jumps (about 14 units up and down in 50 frames), R trigger
+  fires.
 - The right x only twists the upper body, about 40 degrees each way at
   full, springing back on release; the heading does not change.
 - The motion object: +0x00 the position, +0x10 the velocity (a vector a
