@@ -58,19 +58,22 @@ static const int game_main[] = { ITEM_GO_DISPLAY, ITEM_GO_SOUND, ITEM_GO_GAMEPLA
 static const int launcher_main[] = { ITEM_START, ITEM_PICK, ITEM_GO_DISPLAY, ITEM_GO_SOUND,
                                      ITEM_GO_GAMEPLAY, ITEM_GO_ADVANCED, ITEM_CONTROLS, ITEM_EXIT };
 #endif
-/* Picture is a page under Display (page_back returns there). */
+/* Picture is a page under Display (page_back returns there). No Movies
+ * (GunValkyrie has no movies) and no Shadows (it draws no shadow maps:
+ * its only render targets are the water's and the Rocket Dash's, both
+ * colour): the two lines would change nothing. */
 #ifdef __ANDROID__
 /* Always fullscreen there: no Fullscreen line; and always in step with the
  * screen (apply_vsync, renderer.c): no VSync line. */
-static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_RATE, ITEM_SHADOWS,
+static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SOFT, ITEM_RATE,
                                     ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
-static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT,
-                                        ITEM_RATE, ITEM_SHADOWS, ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
+static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SOFT,
+                                        ITEM_RATE, ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
 #else
-static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS,
+static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE,
                                     ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
-static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_FULLSCREEN, ITEM_SOFT,
-                                        ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS, ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
+static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_FULLSCREEN, ITEM_SOFT,
+                                        ITEM_VSYNC, ITEM_RATE, ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
 #endif
 static const int picture_items[] = { ITEM_PIC_LOOK, ITEM_PIC_BRIGHT, ITEM_PIC_CONTRAST, ITEM_PIC_GAMMA, ITEM_PIC_SAT,
                                      ITEM_PIC_RESET, ITEM_BACK };
