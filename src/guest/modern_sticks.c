@@ -1,0 +1,113 @@
+/*
+ * Sticks: Modern (F1 > Controls, experimental, off by default).
+ * GunValkyrie has tank controls: the left stick's y walks forward or
+ * back along the player's heading, its x turns, and the right stick's x only twists the upper
+ * body about 40 degrees each way, springing back. With Modern the left
+ * stick moves the player the way it points, strafing, and the right
+ * stick's x turns, without a limit, as in newer games; the right stick's
+ * y still aims up and down.
+ *
+ * The game reads the pad as six floats in -1..1 (left x, left y with up
+ * negative, right x, right y and two more), made from the pad's whole
+ * numbers by 0x00013AA0. There the left stick becomes straight forward
+ * (or straight back, for the rear half) as far as it is pushed, and the
+ * right x becomes the left x, the turn. The movement states then set the
+ * player's velocity (+0x10 of its motion object, a vector a frame) along
+ * the heading at the game's own speed, acceleration and momentum. The
+ * physics step (0x000212F0: the move, walls and floors) gets that velocity
+ * turned by the stick's angle from forward (or back), and turned back once
+ * it has moved, so the game's own movement keeps its velocity along the
+ * heading as it expects; a wall's slide comes back turned with it. When
+ * the stick is let go, the last angle stays, so the player's momentum
+ * keeps its direction.
+ *
+ * Only while the player's physics runs (in play, not in the menus or the
+ * pause screen) are the sticks changed; the menus read them as they are.
+ */
+
+#include "recomp_types.h"
+#include "config.h"
+
+#include <math.h>
+
+#define PAD_FLOATS   0x00233F10u    /* port 1's six floats (0x00233EC0+0x50) */
+#define AXIS_LX      0u
+#define AXIS_LY      4u
+#define AXIS_RX      8u
+#define PLAYER       0x002393D8u    /* the player's character (+8: its motion object) */
+#define MO_VELOCITY  0x10u          /* x, y, z a frame */
+#define MO_FORWARD   0x20u          /* the heading: (sin, 0, cos) */
+#define STICK_DEAD   0.25f          /* below this the left stick is let go */
+#define PI_F         3.14159265f
+
+static int   in_play;               /* pad reads left while the player's physics still counts */
+static float move_angle;            /* radians from forward (or back), + to the right */
+
+/* The pad's sticks and triggers as floats (ecx: the six floats; eax: the
+ * whole numbers; no arguments on the stack) */
+extern void sub_00013AA0_gen(void);
+void sub_00013AA0(void)
+{
+    uint32_t out = g_ecx;
+
+    sub_00013AA0_gen();
+    if (out != PAD_FLOATS || !gvr_settings_get()->modern_sticks)
+        return;
+    if (in_play <= 0)
+        return;
+    in_play--;
+
+    float lx = MEMF(out + AXIS_LX), fwd = -MEMF(out + AXIS_LY), rx = MEMF(out + AXIS_RX);
+    float mag = sqrtf(lx * lx + fwd * fwd);
+    float ly = 0.0f;
+
+    if (mag >= STICK_DEAD) {
+        float a = atan2f(lx, fwd);
+        if (mag > 1.0f)
+            mag = 1.0f;
+        if (fwd < -0.1f) {          /* the rear half: the game's backward walk, turned */
+            ly = mag;
+            a = a > 0 ? a - PI_F : a + PI_F;
+        } else
+            ly = -mag;
+        move_angle = a;
+    }
+    MEMF(out + AXIS_LX) = rx;
+    MEMF(out + AXIS_LY) = ly;
+    MEMF(out + AXIS_RX) = 0.0f;
+}
+
+/* Turn a velocity's horizontal part by a (radians, + to the right) about
+ * the heading */
+static void turn_velocity(uint32_t mo, float a)
+{
+    float fx = MEMF(mo + MO_FORWARD), fz = MEMF(mo + MO_FORWARD + 8);
+    float rx = fz, rz = -fx;                    /* the player's right */
+    float vx = MEMF(mo + MO_VELOCITY), vz = MEMF(mo + MO_VELOCITY + 8);
+    float vf = vx * fx + vz * fz, vr = vx * rx + vz * rz;
+    float c = cosf(a), s = sinf(a);
+    float nf = vf * c - vr * s, nr = vf * s + vr * c;
+
+    MEMF(mo + MO_VELOCITY) = fx * nf + rx * nr;
+    MEMF(mo + MO_VELOCITY + 8) = fz * nf + rz * nr;
+}
+
+/* A character's physics step (thiscall, ecx the character, +8 its motion
+ * object) */
+extern void sub_000212F0_gen(void);
+void sub_000212F0(void)
+{
+    uint32_t ch = g_ecx, mo = MEM32(ch + 8);
+    float a = move_angle;
+
+    /* The player only: 0x00237A44, the motion object last worked on,
+     * is a shot's while one is fired. */
+    if (!gvr_settings_get()->modern_sticks || mo == 0 || ch != MEM32(PLAYER)) {
+        sub_000212F0_gen();
+        return;
+    }
+    in_play = 3;
+    turn_velocity(mo, a);
+    sub_000212F0_gen();
+    turn_velocity(mo, -a);
+}

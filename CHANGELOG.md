@@ -1,0 +1,37 @@
+# Changelog
+
+## v0.1.0 (alpha)
+
+The first release. The game plays on Windows from the start through the
+first stages; it hasn't been played all the way through yet, so expect
+bugs. Please report them (see the README).
+
+### Added
+
+- **Higher resolutions:** 1x to 8x the original 640x480.
+- **Widescreen:** 16:9 and 21:9 with a wider view, as well as the original
+  4:3. The HUD goes out to the screen's edges (Display > HUD > Edges) or
+  stays in the middle; menus, the map and the tutorial text stay where
+  they belong. Bars, stretch or zoom to fit any window.
+- **Anti-aliasing:** MSAA up to 8x or FXAA, and anisotropic filtering up
+  to 16x.
+- **Smooth motion:** frame interpolation above 60 fps for high refresh
+  rate screens, or Lossless Scaling's frame generation with your own copy
+  (experimental). A steady 30 fps option for weak PCs.
+- **Picture:** brightness, contrast, gamma and saturation, a CRT look, TV
+  softening and bloom.
+- **Sound:** 3D sound through HRTF on speakers, headphones or 5.1
+  surround, and a master volume.
+- **Keyboard and mouse:** the mouse aims, left click shoots, right click
+  jumps. Every button can be changed for keyboard, mouse or controller
+  (F1 > Controls).
+- **Vibration strength** for controllers (F1 > Gameplay).
+- **Modern controls (experimental):** F1 > Controls > Sticks > Modern. The
+  left stick moves and strafes, the right stick turns all the way round,
+  as in newer games.
+- **Skip logos:** a press skips the boot logos (on by default).
+- **Shader cache:** shaders are built the first time a scene is played
+  and saved for next time.
+- **Launcher:** pick your disc image or game folder, checked against the
+  USA release. Portable by default, every setting on the command line, an
+  FPS counter, fullscreen (Alt+Enter), crash and freeze reports in the log.

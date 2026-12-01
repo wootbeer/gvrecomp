@@ -1,0 +1,81 @@
+# Current state
+
+v0.1.0, the first public release (alpha). The game recompiles (12,258
+functions, 0 failed) and plays on Windows from the start through the
+first stages, with sound, widescreen, frame interpolation and the F1
+menu; nobody has played it through yet. Linux builds and runs (every
+cloud test, and the release tarball); not tried on a Steam Deck. Android:
+the project is set up, never built. Facts about the game:
+`docs/gunvalkyrie-facts.md`.
+
+## How it fits together
+
+- `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
+  xboxrecomp and patches 0001-0050 (0001-0048 as Mad Dash Recomp's; 0049
+  NtAllocateVirtualMemory hands out whole pages, 0050 NtWriteFile answers
+  STATUS_PENDING on an asynchronous handle). `.data`, `EFFDATA` and
+  `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
+- `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump
+  hash and the section layout (keep the two in step).
+- `src/hle/`: the XDK and CRI in place of the Xbox's, at GunValkyrie's
+  addresses (XDK 4134, JSRF's build, so Concept of Love's hooks hold;
+  `tools/xbe_match.py` against JSRF's XBE gave the addresses, each
+  `ret N` checked): `d3d_hle.c` (the draw path, vertex programs, render
+  targets, widescreen 2D and HUD Edges), `dsound_hle.c` (29 entry points
+  on our mixer; I3DL2 reverb through SetI3DL2Listener), `input_hle.c`
+  (controllers, keyboard, the mouse as the right stick, rumble, the test
+  script), `cri_hle.c` (LOCK/UNLOCK keep only the count: their kernel
+  calls let a stream handle be destroyed under a vblank pass, a divide by
+  zero at a new game; CRI's idle thread yields the guest CPU),
+  `d3d_calltrace.c` (`GVR_D3D_TRACE`, made by `tools/gen_d3d_calltrace.py`).
+- `src/guest/`: bring-up (`guest.c`), the dispatch (`program.c`, one
+  program), diagnostics (`guest_manual.c`, `crash_report.c`), vertex
+  programs on the CPU (`vsh.c`), the in-place reboot / exit to dashboard
+  (`relaunch.c`), the window calls (`video_hooks.c`), and GunValkyrie's
+  own hooks: `widescreen.c` (CMGameGL's projection, frustum and
+  GetTransform), `intro_skip.c` (Skip logos), `modern_sticks.c` (Sticks:
+  Modern, experimental).
+- HUD Edges (`d3d_hle.c`, `hud_squeeze`): each screen-space draw is
+  narrowed back to 4:3 and goes to the side its middle is on; batches of
+  quads piece by piece; a menu's backdrop, a full-height panel or a
+  centred box keeps what follows it in the middle; a fade or a
+  translucent dimming is no backdrop; a full-screen draw of a render
+  target is the frame. `GVR_HUD_LOG=frame` logs each draw's side.
+- Renderer, overlay, mixer: shared with Orta Recomp and Mad Dash Recomp
+  (see CLAUDE.md). Here: bump mapping reads (du, dv) from blue and green
+  as signed bytes (the water); interpolation blends only frames where the
+  game set its 3D view up, and no flipbook texture-matrix step (the
+  waterfalls).
+
+## Next
+
+1. Bugs from playing further: later stages, bosses, the other character,
+   the ending.
+2. Sticks: Modern: turning while running is the game's slower rate
+   (75 degrees a second); strafing plays the forward run.
+3. Compare the picture with the console (xemu or hardware).
+4. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
+   on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).
+5. Android: build and try the project.
+6. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
+   big levels, terrain seams) is not brought over: pairing is never slow
+   on the owner's PC. Take it if a level shows seams or slow pairing.
+
+## Testing
+
+- Cloud: lavapipe (`apt-get install mesa-vulkan-drivers`),
+  `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`; `GVR_NO_DRAW=1`,
+  `GVR_SCREENSHOT=dir` (`GVR_SCREENSHOT_FROM`/`_EVERY`), `GVR_CAPTURE=frame`,
+  `GVR_INPUT_SCRIPT` (`frame:button:frames`, buttons a b x y black white
+  lt rt start back up down left right lthumb rthumb, sticks lsl lsr lsu
+  lsd rsl rsr rsu rsd). A new game reaches play near frame 3500 with
+  `1500:start:8` plus `:a:8` every 150 frames from 1650 to 3450; walking
+  forward (`3600:lsu:240`) brings up the first tutorial text. gdb (`thread
+  apply all bt`) on a stuck run names the game functions; hardware
+  watchpoints do not work in the cloud VM.
+- Before pushing C changes, check that they build for Windows:
+  `x86_64-w64-mingw32-gcc -fsyntax-only` on the changed files (package
+  gcc-mingw-w64-x86-64, the include paths from `build/dev/build.ninja`).
+  `windows.h` defines `far`, `near` and other words as macros.
+- Windows: build from a Developer PowerShell; `--log run.log`, not
+  PowerShell redirection. F12 captures a frame, F11 dumps threads.

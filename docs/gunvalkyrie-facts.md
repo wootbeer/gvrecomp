@@ -1,0 +1,306 @@
+# GunValkyrie: facts
+
+What is known about the game, for the port. Addresses are the USA
+default.xbe's (the only one recognised).
+
+## The executable
+
+- Title: GUNVALKYRIE, title ID 5345000B (SE-011, Sega), North America,
+  disc 0, version 1. Retail; entry 0x0013BF0A, kernel thunk 0x001B4BA0.
+- Built with **XDK 4134, the same build as JSRF** (Concept of Love).
+  Libraries: XAPILIB, D3DX8, DSOUND, XBOXKRNL, LIBCMT, LIBCPMT, XGRAPHC
+  4134 QFE 1; D3D8 4134 QFE 2.
+- Sections (`tools/xbe_info.py`):
+
+  | Section | Address | Notes |
+  |---|---|---|
+  | .text | 0x00011000 | game code, 1.57 MB, to 0x0018FA10 |
+  | D3DX | 0x0018FA20 | D3DX8 |
+  | DSOUND | 0x00190080 | DirectSound |
+  | MMATRIX | 0x00199D00 | XDK matrix code |
+  | D3D | 0x0019AEC0 | Direct3D 8 |
+  | XGRPH | 0x001AC720 | XGraphics |
+  | XPP | 0x001AD420 | XAPI peripherals (input) |
+  | .rdata | 0x001B4BA0 | |
+  | .data | 0x00200420 | marked writable+executable, is data |
+  | EFFDATA | 0x0028C540 | DSP effects image data, marked executable |
+  | DOLBY | 0x0028D980 | the APU's Dolby DSP code, not x86 |
+  | $$XTIMAGE | 0x00294720 | title image |
+
+  `.data`, `EFFDATA` and `DOLBY` are left out of the code sweep.
+
+## Middleware
+
+- **CRI ADX** for music and voices, the same library builds as JSRF's
+  (Jan 18 2002): ADXT 7.58, ADXF 6.21 (AFS archives), ADXXB 1.16, ADXXTL
+  4134, SJ 6.02, CVFS 2.23, SVM 1.06, WXCI 1.17, MFCI 1.02, RNA 3.18
+  (RNADS 3.05: ADX output through DirectSound). No Sofdec (no MWSFD): no
+  CRI movies.
+- Music `bgm01.adx`-`bgm21.adx`, voices `VOICE_*.adx`, sound effects in
+  `Media\SOUNDADX.BIN`, DSP image `dsstdfx.bin`.
+- Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
+  `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
+  `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
+  `st1_clip.bin`-`st10_clip.bin`, `SaveImage.xbx`; `Z:\data\xbox\` on the
+  cache partition, where it copies `xbox.bin`. Strings also name
+  `%sMedia\` and `Media\SOUNDADX.BIN` (CRI's sound effects).
+- Smilebit's task names in .rdata (`Title.dll`, `Briefing.dll`,
+  `Results.dll`, `Challenge.dll`, `SceneScript.dll`, `MGTexList.dll`,
+  `DispSetup.dll`): names only; the XBE imports no loader for them.
+
+## Recompiling
+
+- `tools/recomp.py` (xboxrecomp + patches 0001-0048, no seeds yet):
+  12,259 functions, 0 failed, about 1.14M lines in 50 files, 21
+  unresolved call targets stubbed. The missed-target pass seeded 492,
+  then 22 more (2 rejected).
+- The sweep misses functions reached only through tables: 2 in XPP
+  (0x001ADEB2, 0x001AD5EC, input device setup), seen as `[ICALL] Failed`
+  at boot, now in `tools/gvr_seeds.json` (12,258 functions, 20
+  unresolved targets stubbed).
+
+## First boot (no XDK hooks, default.xbe only)
+
+- Starts a system thread (0x0013DD5A), makes `TDATA\5345000b` and
+  `UDATA\5345000b` (TitleMeta.xbx, TitleImage.xbx), reads partition 0's
+  header, formats the cache partition (Partition5).
+- Connects interrupts: vector 1 -> 0x001B34CD (XPP/USB), vector 3 ->
+  0x001A3B30 (D3D's GPU interrupt).
+- Then the real XDK Direct3D runs (`out dx, al` at 0x001A4AE9, `wbinvd`
+  at 0x001A2A4A) and waits on the GPU: the end of the road until the D3D
+  hooks are re-addressed. Opens no game file before that.
+- The process ignores SIGINT while the guest spins: stop cloud runs with
+  `timeout -s KILL`.
+
+## Shared with JSRF (`tools/xbe_match.py`)
+
+- Against JSRF's XBE: 2,472 of 11,686 GunValkyrie functions matched (2,411
+  exact): D3D 263/270, DSOUND 335/346, XPP 219/220, MMATRIX 35/43, XGRPH
+  10/10, and 1,610 in .text (CRT, CRI ADX, shared Smilebit code). 154 of
+  Concept of Love's 206 hooks have a GunValkyrie address; the DirectSound
+  ones without one are methods GunValkyrie does not link.
+- Data the hooks read, paired through identical functions: `D3D__pDevice`
+  0x001AC6F0 (JSRF 0x0019DCE0), `D3D__RenderState` 0x001A97E0,
+  `D3D__TextureState` 0x001A95E0, the library's synchronous-mode flag
+  0x001A95D0, XAPI's gamepad device type 0x001AD440. The render-state
+  encode table (byte-identical to JSRF's 0x001C4248) is at 0x001B52C8;
+  SetShaderConstantMode's fixed constants at 0x001A86B8.
+- XbSymbolDatabase on the XBE (315 names, `build/xdk_symbols.txt`) agrees
+  with every hook address and data address taken from the match, and with
+  the 4134 render-state indices (FogEnable 82, PSTextureModes 117,
+  StencilEnable 125, CullMode 128). It also names DSOUND's entry points
+  for the DirectSound port.
+- 4134's device: vblank callback +0x242C, back buffers +0x207C (by
+  GetBackBuffer's index), GPU DMA registers through +0x2264 (PUT masked to
+  26 bits), enabled lights +0x398.
+
+## Boot with the D3D and input hooks (default.xbe, empty `data`)
+
+- CreateDevice: back buffer 640x480, format 0x11 (LIN_R5G6B5), multisample
+  0x11, flags 0x2E, presentation interval 1. Back buffers 0x001ABC9C (data
+  0x00084000) and 0x001ABCB4 (0x0011A000). Three frames are presented.
+- Opens controller port 1. Before the data reads, the game makes vertex
+  buffers (0xC000 and 0xBFA0 bytes), an index buffer and 128 x 128
+  textures (`GVR_D3D_TRACE`).
+- Then reads `D:\data\xbox\xbox.bin`, copies it to the cache partition,
+  and asks for `spr_common.spr` over and over (about 2.5M times in a
+  minute without the data), then returns to the dashboard.
+
+## Boot with the front end's data (`data\xbox\` top level, Media's small files)
+
+- Copies its files to the cache partition as it goes (`Z:\data\xbox\`),
+  then: the Sega, Smilebit and ADX logos, the intro, the title screen,
+  the "Valley 1" loading screen and the attract demo, in a loop; 60 fps
+  on lavapipe outside the first loads, no dropped draws, no ICALL
+  failures (without DirectSound and CRI hooks: no sound yet).
+- Fog and pre-transformed vertices: for XYZRHW the XDK runs a pass-through
+  program of its own (SetVertexShader -> 0x001A0150, execution mode 6, the
+  privileged program range), picked by the fog table mode: NONE ->
+  0x001A8858 (oFog = specular alpha), a table mode -> 0x001A86E8 (oFog =
+  1/rhw) or, with the device's flag 2 (+8), 0x001A87A8 (oFog = z). The
+  fog setup (0x001A54F0) gives NONE: spec-alpha generation, linear with
+  bias 1 and scale 1 (the factor itself). The logos are drawn with linear
+  table fog 10-2000 on and specular alpha 0: taken as vertex fog they were
+  black, and the demo's full-screen draws flat fog red.
+
+## DirectSound and CRI
+
+- The game calls 29 DirectSound entry points directly, all named by
+  XbSymbolDatabase; no DirectSoundStream (CRI's RNADS output uses
+  buffers). In JSRF's DSOUND the small IDirectSoundBuffer_* wrappers look
+  alike: by fingerprint alone JSRF's SetMaxDistance paired with
+  GunValkyrie's SetRolloffFactor (0x00191262) and SetPosition with
+  SetVelocity (0x0019122D); the names decide.
+- CRI's data, laid out as JSRF's: lock count 0x00270694, idle count
+  0x0027069C, server passes 0x002706A0, decoder passes 0x002706A4, idle
+  stop flag 0x002706B4; the vblank servers' callbacks 0x00270D78/0x00270D80.
+  CRI's threads: the idle spin 0x00140200, the vblank server 0x00140240
+  (BlockUntilVerticalBlank, then a pass).
+- Once DirectSound worked, CRI started and its idle spin (no kernel call)
+  held the guest CPU: the game stopped at frame 3. Without DirectSound,
+  CRI never got that far and the game ran silently.
+- CRI's LOCK (0x00140120) makes three kernel calls (thread priority get
+  and set, resume the idle thread) before raising its count; UNLOCK
+  (0x00140160) suspends the idle thread and restores the priority. Under
+  the guest CPU lock each call let another thread run: a vblank pass over
+  the 16 stream outputs (0x002808A0, 0xA4 each, byte 0 = in use;
+  0x00144A90 -> 0x00144910 -> 0x00144040) stopped at its LOCK, the game
+  thread destroyed the handle (0x00144CB0 zeroes it) and the pass divided
+  by its buffer size, +0x28 (0x00144113). The outputs sit on CRI's
+  DirectSound layer (interface 0x0022A828, buffer object vtable
+  0x0022A840; buffer size read through IDirectSoundBuffer_Lock).
+- Its sound banks are `Media\SOUNDADX.BIN` (ADX) and `Media\SOUNDWAV.BIN`;
+  without them it creates no buffers and runs silently.
+
+## Memory protection
+
+- The game toggles its own resource memory read-only (0x2) and back
+  (0x4) through XAPI's VirtualProtect (0x0017AD6C, from 0x0015C460-
+  0x0015FF40): about 20,000 NtProtectVirtualMemory calls in a few minutes,
+  the first on 192 KB at 0x01091000.
+- With NtAllocateVirtualMemory blocks not rounded to whole pages, the
+  heap's next block shared the last page of such a region; on Windows the
+  heap then faulted zeroing a DirectSound buffer it handed out there
+  (guest 0x0164D300, page offset 0x300). Patch 0049 rounds to pages.
+
+## Widescreen (Smilebit's CMGameGL, as JSRF's)
+
+- The projection setter 0x00154740 (JSRF 0x00153EC0) builds every
+  perspective from a matrix at 0x0022ACD0 (x scale m00 constant 1.0) and
+  copies it to 0x00271298 for the vertex programs. The frustum setup
+  0x00154310 (JSRF 0x00153A90) keeps the horizontal side planes at
+  0x00271220..2C from tan(fov/2) at this+0x54. CMGameGL's viewport is at
+  0x00271270 (JSRF's data + 0xC3A0).
+- Most 3D is fixed function (SetTransform), some vertex programs. 2D is
+  pre-transformed (XYZRHW); the boot logos are full-screen quads (-192 to
+  832) with the logo in the middle of a 1024x1024 texture.
+
+## The HUD (seen at 16:9 in Valley 1, frame capture)
+
+- The gauges are a handful of pre-transformed 2D draws at the end of the
+  frame, each a batch of one gauge's quads from the HUD atlas (A8R8G8B8
+  512x512): the left gauge with its blue tube and counter, the bottom
+  right one, the red and blue bars as untextured quads, the small pipe at
+  the bottom left. HUD Edges places each by its middle (d3d_hle.c).
+- The CAUTION sign and the lock-on brackets are 3D, near the camera
+  (CMGameGL 0x00156482, world identity, blended, no z write).
+- The two dark pillars at the 4:3 edges are a camera-attached 3D frame
+  (CMGameGL 0x001568AF: 647 vertices opaque, 441 blended, 15), drawn with
+  the same camera setup as the scene, so the wider view leaves them at
+  their 4:3 places. Not moved yet.
+- One camera object (0x00F85330) is set up about three times a frame from
+  0x0015491B and 0x00154960, the same field of view (tan 0.766 in play),
+  only the near plane differing. GVR_VIEW_LOG=frame logs 60 setups from
+  that frame.
+- In the cloud a new game needs Media\SOUNDADX.BIN and SOUNDWAV.BIN: without
+  them the sound manager (0x0010CA70) waits for good at the stage load.
+
+## Boot logos and stage start
+
+- Three logo scenes (base vtable 0x001C5098, update 0x00045720): Sega
+  (vtable 0x001C50AC, update 0x00045930), Smilebit (0x001C50B8,
+  0x00045960), CRI ADX (0x001C50C4, 0x000459D0, then the title once the
+  loader is idle). Each counts its frames at this+0x14 and ends past 0xF0
+  (fade in to 60, out from 180); none takes a press. Their pictures are
+  texture-name indices 0x94, 0x95 and 0x96-0x98 (`adx640nb/pb/vb`) of
+  the name table at 0x00223A28, loaded by 0x00045440.
+- The HUD's 2D draws in play (XYZRHW, texture-name atlas 004e0000) are
+  indexed triangle strips of quads joined by repeated indices. One batch
+  of 12 quads holds the right gauge (x 500-640 of 640), the lock-on
+  reticle (brackets at 148-164 and 476-492, centre and bars 251-380) and
+  the CAUTION sign (260-380, y 36-68); the left gauge, its tube and its
+  red bar are draws of their own.
+- The map (White in play) dims the screen with an untextured black quad
+  at alpha 0xC0 drawn after the HUD, then draws itself on top. Back does
+  nothing in play; Start pauses (no dimming, a centred menu: a box x
+  202..438, y 134..346, its text, and the cursor, two draws at 268..372
+  around the chosen line; over the dialogue panel when one is up).
+- Tutorial and dialogue text: the left gauge turns over into a panel with
+  a face and a text box while the screen dims behind it; the panel is HUD.
+  It swings in as one batch (texture-name atlas 005e0000) from x 0..278
+  to 0..638, then settles at x -112..599, y 260..480; its text is a draw
+  of its own (x 182..466), then a 4-vertex arrow at 560..580. Walking
+  forward from the start of Valley 1 brings the first one up (frame ~3700
+  of the scripted new game, with `3600:lsu:240`).
+- A stage starts behind an untextured black full-screen quad: opaque for
+  about 20 frames, then its alpha falls by 12 a frame to 0, with the HUD
+  drawn under it (frames ~3470-3510 of a scripted new game).
+
+## Water
+
+- Valley 1's pool (frames ~4050-4250 of the scripted new game, the
+  intro's waterfall shot): the cliffs are drawn into a 64x64 linear
+  render target (draws from 0x001568AF into a 64x64 viewport), then the
+  water is one quad (a vertex program, 14 instructions) with texture
+  modes PROJECT2D, BUMPENVMAP: stage 0 an R5G6B5 128x128 ripple map, stage
+  1 the target in texel coordinates (-45..109). The ripple map holds du in
+  blue and dv in green as two's complement bytes around 0, red a
+  constant 0x84; the bump matrix is a rotation of magnitude 8 that turns
+  each frame.
+- Waterfalls are flipbooks: a 512x512 DXT1 texture of 16 frames side by
+  side (32 px each, each frame the one before 8 px further down), the
+  stage's texture matrix scaling u by 1/16 and stepping its offset (third
+  row) 1/16 every two frames, wrapping.
+
+## Hard disk cache
+
+- The game copies disc files to `\Device\Harddisk0\Partition5\data\xbox\`
+  (the host's `saves/Cache/data/xbox/`) on first use: it creates an empty
+  `<name>.tmp` marker (write, unshared, synchronous), opens `<name>` for
+  writing (unshared, asynchronous, FILE_NO_INTERMEDIATE_BUFFERING:
+  options 0x48), later writes it in one NtWriteFile with an event, deletes
+  the marker (NtDeleteFile) and closes the file only where a pending write
+  completes (a write answered STATUS_SUCCESS left it open for good). A
+  load opens `<name>` shared for reading (options 0x60) and copies again
+  while a marker is left. At boot the cache reads as empty again (the
+  partition's first sectors are rewritten, @0..114688), so files are cached
+  once per session.
+
+## Rocket Dash
+
+- The dash's heat haze: the scene goes into a 512x384 linear render target
+  (viewport 512x288), then one full-screen quad (XYZRHW, pixel shader with
+  texture modes PROJECT2D, BUMPENVMAP) draws it back: stage 0 an R5G6B5
+  128x128 ripple map, stage 1 the target in texel coordinates (0..512,
+  0..288), bump matrix 2, 0, 0, 2. The HUD is drawn after it.
+- The dash sizes its picture's area of the render target from the
+  projection it reads back through CMGameGL's GetTransform (virtual,
+  0x00154B20: object, state, out, transposed; state 1 returns the setter's
+  copy at 0x00271298): 512 wide by 512 * m00 / m11 high, 384 at 4:3.
+- The dash's view comes from the camera's setter too (x scale 0.75 at
+  16:9, y 1.78 = 512/288), with the projection's w column scaled to 0.77
+  (a zoom: x and y effectively / 0.77). CMGameGL's transform call is
+  0x00154CA0 (stdcall object, state, matrix; state 1 projection, matrix -1
+  the object's stack top at +0x64).
+
+## Sticks and turning
+
+- 0x00013AA0 makes the pad's six axes into floats in -1..1 (eax: the
+  whole numbers, ecx: the floats; plain `ret`): left x, left y, right x,
+  right y and two more. Port 1's are at 0x00233F10 (in the input object
+  at 0x00233EC0, whose pointer is at 0x00233CA0); copies at +0x60 and,
+  for the right x, at 0x002341E4 and 0x002343D4.
+- The left x turns the player: in the movement states (0x0005B630 and its
+  neighbours, `this`+0x64 the left x) the turn is added to the heading, a
+  whole number in 65536ths of a turn that is not wrapped, at +0x44 of the
+  player's motion object (also +0x54, +0x84, +0x94), and the matrix at
+  +0x10 is turned by it (0x0014BCD0). Full over: 0x2AA a frame, about
+  3.75 degrees (225 a second). The player's character is at 0x002393D8
+  (its motion object at +8, and at 0x00263358); 0x00237A44 is the motion
+  object last worked on, the player's except while a shot is fired.
+- L trigger jumps (about 14 units up and down in 50 frames), R trigger
+  fires.
+- The right x only twists the upper body, about 40 degrees each way at
+  full, springing back on release; the heading does not change.
+- The motion object: +0x00 the position, +0x10 the velocity (a vector a
+  frame, kept along the heading by the movement states and turned with
+  it), +0x20 the heading as (sin, 0, cos). 0x000212F0 is a character's
+  physics step (ecx the character, +8 its motion object; plain `ret`):
+  position plus velocity, walls and floors. Walking forward at full is
+  about 1.15 a frame; turning while walking is 1.25 degrees a frame, a
+  third of turning standing still.
+- Sticks: Modern (`src/guest/modern_sticks.c`): the left stick becomes
+  straight forward or back as far as it is pushed, the right x becomes the
+  left x (the turn), and the physics step gets the velocity turned by the
+  stick's angle and turned back after. Seen in the cloud: strafes at the
+  walking speed, momentum keeps its direction.
