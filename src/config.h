@@ -42,7 +42,7 @@ typedef struct gvr_settings {
     int  bloom;             /* 0 off, 1 low, 2 high: on the scene, before the HUD (renderer.c) */
     int  win_x, win_y, win_w, win_h;    /* the window when not fullscreen (w 0: not set yet) */
     bool win_maximized;
-    bool mouse_aim;         /* the mouse steers the left stick (input_hle.c) */
+    bool mouse_aim;         /* the mouse is the right stick, the aim (input_hle.c) */
     int  mouse_speed;       /* 10-400 % */
     bool unlock_box;        /* every Pandora's Box item open, the save untouched (src/guest/unlocks.c) */
     bool skip_logos;        /* a press during the boot logos goes to the title (src/guest/intro_skip.c) */

@@ -20,7 +20,8 @@
  *   WASD left stick     IJKL right stick     arrows d-pad
  *   Space A   Left Shift B   F X   R Y   Z White   C Black
  *   Q left trigger   E right trigger   Enter Start   Tab Back
- *   left mouse button A (so a click skips a logo)
+ *   left mouse button A (so a click skips a logo); mouse motion the right
+ *   stick, the aim (Mouse aim)
  * Gamepad: Xbox layout by position; LB is White, RB is Black.
  */
 
@@ -288,16 +289,36 @@ static void read_port(int port, pad_state *s)
         ry = axis_from_keys(k, SDL_SCANCODE_K, SDL_SCANCODE_I);
         if (lx) s->thumb[0] = lx;
         if (ly) s->thumb[1] = ly;
-        {   /* Mouse aim: the mouse's motion this frame tilts the left stick,
-             * full over at about 15 pixels a frame at speed 100 %, so the
-             * game's own aiming (its speed, limits, camera follow) moves the
-             * reticle. A still mouse leaves the stick to the controller. */
-            float dx, dy, k = (float)gvr_settings_get()->mouse_speed / 100.0f * (32767.0f / 15.0f);
+        {   /* Mouse aim: the mouse is the right stick, GunValkyrie's aim (its
+             * x twists the upper body, about 40 degrees each way, its y aims
+             * up and down; both spring back when the stick is let go). The
+             * mouse places the stick where it is moved and leaves it there,
+             * full over after about 400 pixels at speed 100 %, so the aim
+             * holds as a mouse's does. With Sticks: Modern the right x turns
+             * (src/guest/modern_sticks.c): the mouse's x is then a speed,
+             * the stick full over at about 15 pixels a frame. A controller's
+             * right stick, when tilted, takes over and recentres the mouse's. */
+            static float aim_x, aim_y;
+            const gvr_settings *st = gvr_settings_get();
+            float dx, dy, speed = (float)st->mouse_speed / 100.0f;
+            bool pad_aim = s->thumb[2] > 8000 || s->thumb[2] < -8000 || s->thumb[3] > 8000 || s->thumb[3] < -8000;
             gvr_mouse_take(&dx, &dy);
-            if (dx != 0.0f)
-                s->thumb[0] = clamp16((int)(dx * k));
-            if (dy != 0.0f)
-                s->thumb[1] = clamp16((int)(-dy * k));
+            if (pad_aim) {
+                aim_x = aim_y = 0.0f;
+            } else {
+                aim_y = SDL_clamp(aim_y - dy * speed * (32767.0f / 400.0f), -32767.0f, 32767.0f);
+                if (st->modern_sticks) {
+                    aim_x = 0.0f;
+                    if (dx != 0.0f)
+                        s->thumb[2] = clamp16((int)(dx * speed * (32767.0f / 15.0f)));
+                } else {
+                    aim_x = SDL_clamp(aim_x + dx * speed * (32767.0f / 400.0f), -32767.0f, 32767.0f);
+                    if (aim_x != 0.0f)
+                        s->thumb[2] = clamp16((int)aim_x);
+                }
+                if (aim_y != 0.0f)
+                    s->thumb[3] = clamp16((int)aim_y);
+            }
         }
         if (rx) s->thumb[2] = rx;
         if (ry) s->thumb[3] = ry;
