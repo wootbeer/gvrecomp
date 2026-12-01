@@ -1,46 +1,37 @@
 # Changelog
 
-## v0.0.1 (early, not released yet)
+## v0.1.0 (alpha)
 
-The first version. The game plays on Windows from the start through the
-first stages.
+The first release. The game plays on Windows from the start through the
+first stages; it hasn't been played all the way through yet, so expect
+bugs. Please report them (see the README).
 
 ### Added
 
-- **The launcher and F1 menu** from Orta Recomp and Mad Dash Recomp: pick
-  your disc image or game folder, resolution up to 8x, MSAA or FXAA,
-  anisotropic filtering, color correction, CRT look, bloom, frame
-  interpolation, Lossless Scaling frame generation, 3D sound, master
-  volume, an FPS counter, fullscreen, every setting on the command line.
-- **Widescreen:** 16:9 and 21:9 with a wider view. The HUD goes out to the
-  screen's edges (Display > HUD > Edges) or stays in the middle. Menus,
-  the pause screen, the map and the tutorial text stay where they belong.
-- **Sound:** music, voices and sound effects, in 3D.
-- **Controls:** controllers with vibration (F1 > Gameplay > Vibration sets
-  how strong), keyboard and mouse. The mouse aims; left click shoots,
-  right click jumps. Every button can be changed in F1 > Controls.
+- **Higher resolutions:** 1x to 8x the original 640x480.
+- **Widescreen:** 16:9 and 21:9 with a wider view, as well as the original
+  4:3. The HUD goes out to the screen's edges (Display > HUD > Edges) or
+  stays in the middle; menus, the map and the tutorial text stay where
+  they belong. Bars, stretch or zoom to fit any window.
+- **Anti-aliasing:** MSAA up to 8x or FXAA, and anisotropic filtering up
+  to 16x.
+- **Smooth motion:** frame interpolation above 60 fps for high refresh
+  rate screens, or Lossless Scaling's frame generation with your own copy
+  (experimental). A steady 30 fps option for weak PCs.
+- **Picture:** brightness, contrast, gamma and saturation, a CRT look, TV
+  softening and bloom.
+- **Sound:** 3D sound through HRTF on speakers, headphones or 5.1
+  surround, and a master volume.
+- **Keyboard and mouse:** the mouse aims, left click shoots, right click
+  jumps. Every button can be changed for keyboard, mouse or controller
+  (F1 > Controls).
+- **Vibration strength** for controllers (F1 > Gameplay).
 - **Modern controls (experimental):** F1 > Controls > Sticks > Modern. The
-  left stick moves and strafes, the right stick turns all the way round.
-- **Skip logos:** a press of A, Start or a left click skips the boot logos
-  (F1 > Gameplay, on by default).
-- Advanced > Shader note: turn off the "Building shaders" note in the
-  corner.
-
-### Fixed (compared to the first tries)
-
-- A crash when starting a new game.
-- The HUD sliding into place as a stage fades in.
-- The water: it now looks like the original, without a big swirling
-  reflection.
-- Waterfalls falling sideways with frame interpolation on.
-- The Rocket Dash: the picture no longer goes back to 4:3 or changes shape
-  during a dash.
-- The options screen from the title coming apart in widescreen.
-- The YES/NO highlight and the pause menu's highlight not lining up with
-  their text.
-- The hard disk cache on Windows: the game's cache files were left open,
-  and the game kept reading from the disc. Now they're written and used
-  as on the console.
-- A disc copy with `DEFAULT.XBE` in capitals was turned away on Linux.
-- A rare crash when a stage starts with frame interpolation on (found in
-  Orta Recomp).
+  left stick moves and strafes, the right stick turns all the way round,
+  as in newer games.
+- **Skip logos:** a press skips the boot logos (on by default).
+- **Shader cache:** shaders are built the first time a scene is played
+  and saved for next time.
+- **Launcher:** pick your disc image or game folder, checked against the
+  USA release. Portable by default, every setting on the command line, an
+  FPS counter, fullscreen (Alt+Enter), crash and freeze reports in the log.

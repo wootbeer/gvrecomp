@@ -9,8 +9,8 @@ import android.util.Log;
 import java.io.File;
 
 /**
- * Starts the game again in a new process, on the program the one before asked for (Pandora's
- * Box's PANZER DRAGOON, and back to Orta from its title). The game runs once per process
+ * Starts the game again in a new process, when the game reboots itself in a way that cannot be
+ * done in place (src/guest/relaunch.c). The game runs once per process
  * (src/guest/relaunch.c), as the PC builds restart theirs, so the game's process ends and this
  * activity, in a process of its own (":relaunch"), waits for it to be gone and then starts
  * GunValkyrieActivity with the arguments it was handed (GunValkyrieActivity.getArguments).

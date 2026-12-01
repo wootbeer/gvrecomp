@@ -58,7 +58,7 @@ stdcall, arguments at `g_esp+4+4n`. Name hooks by address; XDK API names in
 comments are fine (public API, factual mapping). Put the API name in the
 comment just above the function.
 
-## Porting the XDK hooks
+## The XDK hooks
 
 GunValkyrie is **XDK 4134 (D3D8 4134 QFE 2, DSOUND/XAPI 4134), the same
 build as JSRF**: Concept of Love's render-state numbering, texture-state
@@ -66,25 +66,14 @@ layout and XDK facts hold as they are; only addresses move. Smilebit's CRI
 middleware is here too, the same library versions as JSRF's (ADXT 7.58,
 ADXF 6.21, SJ 6.02, CVFS 2.23, built Jan 18 2002), with no Sofdec.
 
-`src/reference/` is not built and not scanned for overrides
-(`tools/recomp.py` skips it):
-- `src/reference/maddash/`: Mad Dash Recomp's `d3d_hle.c`,
-  `dsound_hle.c`, `input_hle.c`, `d3d_calltrace.c` and game hooks, the
-  newest form of the code, **at Mad Dash's addresses (XDK 3936)**.
-- `src/reference/orta/`: Orta Recomp's originals (XDK 4928), and its
-  `cri_hle.c`.
-- Concept of Love's `src/guest/*_hle.c` (JSRF, XDK 4134) are the closest in
-  numbering; read them from a clone of that repository.
-
-Each file moves to `src/hle/` once every `sub_XXXXXXXX`, `_gen`, `_enter`
-and data address in it (`D3D__RenderState`, `D3D__pDevice`, back-buffer
-surfaces, texture slots, `RS_ENCODE`) is GunValkyrie's. Before replacing a
-function, check its `ret N` and argument use in GunValkyrie's own code.
-Sources of names, all read locally: Cxbx-Reloaded's XbSymbolDatabase CLI
-run on the player's own XBE (`build/xdk_symbols.txt`, the owner's output;
-never committed), `tools/xbe_match.py` against JSRF's XBE (same XDK and
-CRI build: library functions should match byte for byte), disassembly.
-`docs/hle-port.md` has the steps.
+Every hook in `src/hle/` is at GunValkyrie's addresses. To add one: find
+the function's name and address with `tools/xbe_match.py` against JSRF's
+XBE (same XDK and CRI build: library functions match byte for byte) or
+Cxbx-Reloaded's XbSymbolDatabase CLI run on your own XBE (output under
+`build/`, never committed), and check its `ret N` and argument use in
+GunValkyrie's own code before replacing it. Mad Dash's and Orta's
+originals are at their own addresses: read them from clones of those
+repositories, never build them here.
 
 ## Layout
 
@@ -93,13 +82,12 @@ CRI build: library functions should match byte for byte), disassembly.
 - `tools/recomp.py`: XBE/ISO -> `gen/` (xboxrecomp pipeline)
 - `src/`: launcher, game-file picker, XISO reader, XBE identification
 - `src/hle/`: Direct3D, input, DirectSound and CRI in place of the Xbox's
-- `src/reference/`: hooks from Mad Dash and Orta, not built (above)
 - `src/guest/`: bring-up of the recompiled title and GunValkyrie's own hooks;
-  `program.c` routes the dispatch; `relaunch.c` is Mad Dash's in-place
-  reboot (XLaunchNewImage), kept in case GunValkyrie relaunches too
+  `program.c` routes the dispatch; `relaunch.c` handles a launch (the
+  dashboard: exit; the game itself: Mad Dash's in-place reboot)
 - `src/gfx/`, `src/audio/`: renderer, launcher/menu overlay, mixer
 - `tools/package.py`: release zip; `tools/make_icon.py`: the app icon
 - `tools/check_menu_text.py`: run after changing menu labels, values or help
 - `external/xboxrecomp`, `external/SDL`: pinned submodules
 
-The owner tests on Windows (`C:\dev\gvrecomp`, PowerShell).
+The owner tests on Windows (PowerShell, MSVC).

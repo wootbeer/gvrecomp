@@ -11,8 +11,8 @@ Built from the code of [Mad Dash Recomp](https://github.com/wootbeer/maddashreco
 Unofficial, and not affiliated with the rights holders. **No game data is
 included.** You need your own copy of the game to play this.
 
-**Early.** The game plays on Windows from the start through the first
-stages, but it hasn't been played all the way through yet. Expect issues.
+**Alpha.** The game plays on Windows from the start through the first
+stages, but it hasn't been played all the way through yet. Expect bugs.
 If something looks wrong, try turning Frame interp. off in F1 > Advanced to
 see if it goes away, then report it.
 
@@ -135,7 +135,7 @@ See [BUILDING.md](BUILDING.md).
 ## Issues and Limitations
 
 Known:
-- Early: played on Windows through the first stages only. Linux builds but
+- Alpha: played on Windows through the first stages only. Linux builds but
   hasn't been tried on a Steam Deck, and Android isn't built yet.
 - The first time you play a scene it can be slow for a few seconds while
   shaders build ("Building shaders" shows in the corner). After that

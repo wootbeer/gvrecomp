@@ -44,6 +44,8 @@ opened_files.txt
 # ── Settings written by the app ──────────────────────────────────────────
 gvrecomp.ini
 portable.txt
+pipelines.bin
+*.vkcache
 
 # ── Build output ─────────────────────────────────────────────────────────
 build*/
