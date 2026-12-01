@@ -138,6 +138,11 @@ target_compile_definitions(GunValkyrieRecomp PRIVATE GVR_VERSION="${PROJECT_VERS
 if(WIN32)
     enable_language(RC)
     target_sources(GunValkyrieRecomp PRIVATE icons/app.rc)
+    # The resource compiler's output depends on the icon it embeds, which
+    # the build does not see by itself: a build folder made before the icon
+    # changed kept the old one (Orta Recomp's) in the executable.
+    set_source_files_properties(icons/app.rc PROPERTIES
+        OBJECT_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/icons/app.ico")
     # A console during development, so logs and --check output show;
     # releases have none (--log still writes the log).
     if(GVR_RELEASE)
