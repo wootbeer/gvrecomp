@@ -113,8 +113,9 @@ water, Skip Logos. Facts: `docs/gunvalkyrie-facts.md`.
      cloud test). For a release: build on Ubuntu 22.04 (glibc 2.35, runs
      on SteamOS), `tools/package.py` (tarball, libstdc++ linked in); SDL
      loads X11/Wayland, the sound server and Vulkan at run time, so no
-     runtime beyond a Vulkan driver. Not yet tried: the packaged build, a
-     Deck, Steam Input's gamepad.
+     runtime beyond a Vulkan driver. The packaged tarball runs from an
+     unpacked folder (cloud); package.py warns past glibc 2.35. Not yet
+     tried: a Deck, Steam Input's gamepad.
    - Android: the project (`android/`) is renamed and has its icons, not
      built or tried yet; later.
 5. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
