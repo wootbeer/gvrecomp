@@ -96,10 +96,9 @@ bool gvr_guest_init(const void *xbe_data, size_t xbe_size,
     }
 
     /* One guest thread at a time, as on the console's single CPU, switching
-     * at kernel calls. Without it Orta's threads run truly in parallel: the
-     * sound request processor (0x000692C0) walked a list another thread was
-     * reallocating and called through a stale entry. Set RECOMP_GUEST_LOCK=0
-     * to compare. */
+     * at kernel calls: Xbox games are written for that, and race otherwise
+     * (in Orta Recomp a thread called through a list another one was
+     * changing). Set RECOMP_GUEST_LOCK=0 to compare. */
     if (!getenv("RECOMP_GUEST_LOCK")) {
 #ifdef _WIN32
         _putenv_s("RECOMP_GUEST_LOCK", "1");
@@ -109,11 +108,10 @@ bool gvr_guest_init(const void *xbe_data, size_t xbe_size,
     }
 
     /* Asynchronous file handles answer STATUS_PENDING, as on the console;
-     * the data is still read at once. Mad Dash copies a race's AI lines
-     * (.dem) from the disc to the cache partition with overlapped reads,
-     * and with every read finishing synchronously its copy came out in the
-     * wrong order: the race then parsed garbage and printed warnings for
-     * good. (xboxrecomp only asks whether the variable is set.) */
+     * the data is still read or written at once. GunValkyrie's hard disk
+     * cache copies files with overlapped I/O and waits for each pending
+     * request (patch 0050 for the writes). xboxrecomp only asks whether the
+     * variable is set. */
     if (!getenv("RECOMP_ASYNC_IO")) {
 #ifdef _WIN32
         _putenv_s("RECOMP_ASYNC_IO", "1");

@@ -55,7 +55,6 @@ recomp_func_t recomp_lookup_manual(uint32_t xbox_va) { return gunvalkyrie_recomp
 int recomp_dispatch_init(void) { return gunvalkyrie_recomp_dispatch_init(); }
 size_t recomp_dispatch_flat_bytes(void) { return gunvalkyrie_recomp_dispatch_flat_bytes(); }
 
-/* F11 and hangs: the guest threads' waits. Orta's src/hle/wait_trace.c
- * (now src/hle/orta/) hooked XAPI's waits at Orta's addresses; until it is
- * re-addressed for GunValkyrie there is nothing to list. */
+/* F11 and hangs: the guest threads' waits. Orta Recomp traces them with
+ * hooks on XAPI's waits; GunValkyrie has none, so there is nothing to list. */
 void gvr_dump_guest_waits(void) {}

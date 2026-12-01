@@ -332,21 +332,12 @@ static void peek_guest(void)
     }
 }
 
-/* 21:9, HUD Edges (hud_squeeze): whether the frame is a menu's or a
- * cutscene's, not gameplay's; Edges then leaves the sprites in the middle:
- * a menu's cursor in a corner is not the radar, and a line of subtitles is
- * several draws that Edges would pull apart.
- *
- * A cutscene: its bars were drawn this frame or the one before
- * (cutscene_bars; the frame before as some sprites come before them).
- * A menu: a backdrop -- a sprite of the HUD routine over the whole screen,
- * textured or dark (the pause menu's dimming, the results screen's map) --
- * in each of the last 20 frames. A flash in play is one too, briefly:
- * episode 1's lightning covers the screen for 11 to 14 frames every few
- * seconds, at times nearly black, with the HUD on it. So a menu's cursor
- * is at the side for a third of a second as the menu opens. Swap counts
+/* HUD Edges (hud_squeeze): whether the frame is a menu's, not gameplay's;
+ * Edges then leaves the sprites in the middle. A menu: a backdrop (a
+ * full-screen 2D draw, textured or dark and opaque) in each of the last 20
+ * frames, so a brief full-screen flash in play does not count. Swap counts
  * the frames. */
-static bool hud_bars_frame, hud_bars_before, hud_backdrop_frame;
+static bool hud_backdrop_frame;
 
 /* Panels (draws over 40 % of the screen wide, or centred ones over 25 %)
  * placed this frame, so what is drawn inside one afterwards goes with it,
@@ -362,11 +353,11 @@ static int hud_panel_count;
 static bool hud_menu_panels;        /* a full-height panel drawn this frame: a menu screen */
 static int hud_dark_frame = -1, hud_dark_before = -1;  /* a dark full-screen sprite's alpha, -1: none */
 static int hud_backdrop_run;        /* frames in a row with a backdrop, to the last Swap */
-static char hud_menu_why[96];       /* the last backdrop or the bars, for the log */
+static char hud_menu_why[96];       /* the last backdrop, for the log */
 
 static bool hud_menu(void)
 {
-    return hud_bars_frame || hud_bars_before || hud_backdrop_run >= 20;
+    return hud_backdrop_run >= 20;
 }
 
 /* Whether Edges moves this draw. In a menu, the draws before its backdrop
@@ -375,8 +366,6 @@ static bool hud_menu(void)
  * HUD, is no backdrop now; see hud_squeeze.) */
 static bool hud_edges_here(void)
 {
-    if (hud_bars_frame || hud_bars_before)
-        return false;
     return hud_backdrop_run < 20 || !hud_backdrop_frame;
 }
 
@@ -405,8 +394,6 @@ void sub_0019F030(void)
     uint64_t n;
 
     gvr_widescreen_frame();     /* the aspect setting changed between 16:9 and 21:9 */
-    hud_bars_before = hud_bars_frame;
-    hud_bars_frame = false;
     hud_backdrop_run = hud_backdrop_frame ? hud_backdrop_run + 1 : 0;
     hud_backdrop_frame = false;
     hud_panel_count = 0;
@@ -1263,125 +1250,6 @@ static void unpack_d3dcolor(uint32_t c, float out[4])
     out[1] = (float)((c >> 8) & 0xFF) / 255.0f;
     out[2] = (float)(c & 0xFF) / 255.0f;
     out[3] = (float)(c >> 24) / 255.0f;
-}
-
-/* Movies: the game draws each picture as one screen-space quad from its
- * movie player (the draw returning to 0x000688E3) with the decoded frames
- * as its texture, the picture at the texture's top left (the opening:
- * 640 x 480 placed 56 lines down, the picture its top 360 lines, so the
- * frame has black bars). The picture's size is the .sfd's own: its MPEG
- * sequence header, read when the movie setup opens it (gvr_movie_opened);
- * a height padded to 16 lines for the encoder (640 x 368 for 640 x 360)
- * taken back to its 16:9 or 4:3 height. The picture's rectangle on screen
- * goes through the quad's texture coordinates. */
-static int movie_w, movie_h;    /* the movie's picture, pixels; 0: not known */
-
-/* The picture size in an .sfd's MPEG sequence header (in its first 64 KB);
- * false if the file is not there or has none. */
-static bool sfd_picture(const char *path, int *pw, int *ph)
-{
-    static uint8_t buf[65536];
-    SDL_IOStream *io = SDL_IOFromFile(path, "rb");
-    size_t got;
-
-    if (!io)
-        return false;
-    got = SDL_ReadIO(io, buf, sizeof buf);
-    SDL_CloseIO(io);
-    for (size_t p = 0; p + 7 < got; p++)
-        if (buf[p] == 0 && buf[p + 1] == 0 && buf[p + 2] == 1 && buf[p + 3] == 0xB3) {
-            int w = buf[p + 4] << 4 | buf[p + 5] >> 4, h = (buf[p + 5] & 15) << 8 | buf[p + 6];
-            int h169 = w * 9 / 16, h43 = w * 3 / 4;
-            if (h % 16 == 0 && h169 < h && h - h169 < 16)
-                h = h169;
-            else if (h % 16 == 0 && h43 < h && h - h43 < 16)
-                h = h43;
-            *pw = w;
-            *ph = h;
-            return w > 0 && h > 0;
-        }
-    return false;
-}
-
-void gvr_movie_opened(uint32_t name_va)
-{
-    char name[128], path[GVR_PATH_MAX];
-    const char *base = name, *rel = name, *dir = gvr_guest_game_dir();
-    static const char *movie_dirs[] = { "Movie", "movie", "MOVIE" };
-    size_t n = 0;
-    bool ok;
-
-    movie_w = movie_h = 0;
-    while (n + 1 < sizeof name && MEM8(name_va + n))
-        name[n] = (char)MEM8(name_va + n), n++;
-    name[n] = 0;
-    for (const char *c = name; *c; c++)
-        if (*c == '\\' || *c == '/' || *c == ':')
-            base = c + 1;
-    /* The name as the game gives it, if it has a folder; */
-    if (SDL_strncasecmp(rel, "\\Device\\CdRom0\\", 15) == 0)
-        rel += 15;
-    else if (rel[0] && rel[1] == ':')
-        rel += rel[2] == '\\' || rel[2] == '/' ? 3 : 2;
-    snprintf(path, sizeof path, "%s/%s", dir, rel);
-    for (char *c = path + strlen(dir); *c; c++)
-        if (*c == '\\')
-            *c = '/';
-    ok = sfd_picture(path, &movie_w, &movie_h);
-    /* else Movie/ (the game's own films); */
-    for (size_t k = 0; !ok && k < SDL_arraysize(movie_dirs); k++) {
-        snprintf(path, sizeof path, "%s/%s/%s", dir, movie_dirs[k], base);
-        ok = sfd_picture(path, &movie_w, &movie_h);
-    }
-    /* else any folder one down (P1Media: the original game's films). */
-    if (!ok) {
-        char pattern[160];
-        int count = 0;
-        char **hits;
-        snprintf(pattern, sizeof pattern, "*/%s", base);
-        hits = SDL_GlobDirectory(dir, pattern, SDL_GLOB_CASEINSENSITIVE, &count);
-        if (hits && count > 0) {
-            snprintf(path, sizeof path, "%s/%s", dir, hits[0]);
-            ok = sfd_picture(path, &movie_w, &movie_h);
-        }
-        SDL_free(hits);
-    }
-    if (!ok)
-        movie_w = movie_h = 0;
-    SDL_Log("d3d: movie %s: picture %dx%d", name, movie_w, movie_h);
-}
-
-static void mark_movie(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t first, uint32_t count)
-{
-    /* XYZRHW, then diffuse and specular if present, then texture 0's u, v */
-    uint32_t uv = 16 + (fvf & 0x040 ? 4u : 0u) + (fvf & 0x080 ? 4u : 0u);
-    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f, u0 = 1e9f, v0 = 1e9f, u1 = -1e9f, v1 = -1e9f;
-
-    for (uint32_t i = 0; i < count; i++) {
-        uint32_t at = base + (first + i) * stride, w[4];
-        float f[4];
-        w[0] = MEM32(at);
-        w[1] = MEM32(at + 4);
-        w[2] = MEM32(at + uv);
-        w[3] = MEM32(at + uv + 4);
-        memcpy(f, w, sizeof f);
-        x0 = SDL_min(x0, f[0]); x1 = SDL_max(x1, f[0]);
-        y0 = SDL_min(y0, f[1]); y1 = SDL_max(y1, f[1]);
-        u0 = SDL_min(u0, f[2]); u1 = SDL_max(u1, f[2]);
-        v0 = SDL_min(v0, f[3]); v1 = SDL_max(v1, f[3]);
-    }
-    x0 += 0.5f;     /* the quad's half-pixel offset */
-    x1 += 0.5f;
-    y0 += 0.5f;
-    y1 += 0.5f;
-    if (movie_w > 0 && (fvf >> 8 & 15) >= 1 && u1 - u0 > 1.0f && v1 - v0 > 1.0f) {
-        /* texel coordinates (a linear texture): the picture is texels
-         * 0..w, 0..h */
-        float sx = (x1 - x0) / (u1 - u0), sy = (y1 - y0) / (v1 - v0);
-        float px0 = x0 + (0.0f - u0) * sx, py0 = y0 + (0.0f - v0) * sy;
-        gvr_gfx_mark_movie(px0, py0, px0 + (float)movie_w * sx, py0 + (float)movie_h * sy);
-    } else    /* not known: the opening's shape, 16:9 from the quad's top */
-        gvr_gfx_mark_movie(x0, y0, x1, y0 + (x1 - x0) * 9.0f / 16.0f);
 }
 
 /* Pre-transformed (XYZRHW) vertices go through a pass-through program of
@@ -2335,10 +2203,6 @@ static bool timed_fvf(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t fir
  * of its vertices, in the game's pixels. (Orta Recomp asked this only of
  * its one HUD routine, and only wider than 16:9, where its own 16:9 layout
  * ran out; GunValkyrie lays everything out for 4:3.) */
-#define GVR_ORTA_CUTSCENE_BARS 0
-/* Orta's movie quad came from 0x000688E3; GunValkyrie has no CRI movies
- * (MOVIE_CALLER, never a return address). */
-#define MOVIE_CALLER 0xFFFFFFFFu
 static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, float box[4])
 {
     if (!count || !gvr_widescreen_active() || cur_rt.data)
@@ -2570,72 +2434,6 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
     }
 }
 
-/* What became of a draw that looked like the cutscene bars, for the log:
- * each outcome when it differs from the last, at most 8 lines a run. */
-static void bars_log(const char *what, uint32_t color, float a, float b)
-{
-    static const char *last;
-    static int n;
-
-    if ((last && strcmp(what, last) == 0) || n >= 8)
-        return;
-    last = what;
-    n++;
-    SDL_Log("widescreen: cutscene bars %s (color %08x, %.1f %.1f)", what, color, a, b);
-}
-
-/* Real-time cutscenes (an episode's opening, say): the game letterboxes
- * them with two black bars, 66 lines at the top and 74 at the bottom of
- * its 480 (episode 1's opening), one draw of two quads by the HUD routine,
- * untextured, over the whole width. The scene is drawn under them over the
- * whole frame (to its own texture, then stretched over 640x480), and the
- * band between them is about 2.45:1, so on a 21:9 screen the bars only
- * shrink a picture of the screen's own shape: there they are not drawn
- * (true: drop the draw). The thin strips at the very top and bottom (16
- * lines, 0x0006A0A8) are in every frame and stay. */
-static bool cutscene_bars(uint32_t base, uint32_t stride, uint32_t first, uint32_t count)
-{
-    float q[2][4], b[4];    /* each quad's x0, y0, x1, y1 */
-    int rtw, rth;
-
-    /* Orta's bars, by their size and draw; GunValkyrie's letterbox (if it
-     * has one) is not known, and with every 2D draw a candidate now its own
-     * black bars could be taken for them. */
-    if (!GVR_ORTA_CUTSCENE_BARS)
-        return false;
-    if (count != 8 || !hud_sprite(base, stride, first, count, b))
-        return false;
-    target_size(&rtw, &rth);
-    for (int k = 0; k < 2; k++) {
-        for (uint32_t i = 0; i < 4; i++) {
-            uint32_t v = base + (first + 4 * k + i) * stride;
-            if ((st.vshader & 0x040) && (MEM32(v + 16) & 0x00FFFFFFu)) {
-                bars_log("not black", MEM32(v + 16), 0, 0);
-                return false;
-            }
-        }
-        hud_sprite(base, stride, first + 4 * k, 4, q[k]);
-        if (q[k][0] > 0.5f || q[k][2] < (float)rtw - 1.5f) {
-            bars_log("not the whole width", 0, q[k][0], q[k][2]);
-            return false;
-        }
-    }
-    if (q[0][1] > q[1][1]) {            /* the top one first */
-        memcpy(b, q[0], sizeof b);
-        memcpy(q[0], q[1], sizeof b);
-        memcpy(q[1], b, sizeof b);
-    }
-    if (q[0][1] <= 0.5f && q[0][3] < (float)rth / 3.0f && q[1][3] >= (float)rth - 0.5f &&
-        q[1][1] > 2.0f * (float)rth / 3.0f) {
-        bars_log("dropped", 0, q[0][3], q[1][1]);
-        hud_bars_frame = true;          /* a cutscene: subtitles, no HUD for Edges to move */
-        SDL_strlcpy(hud_menu_why, "the cutscene bars", sizeof hud_menu_why);
-        return true;
-    }
-    bars_log("not two bars", 0, q[0][3], q[1][1]);
-    return false;
-}
-
 /* The shared part of every draw: vertices [first, first+count) of stream
  * data at 'base', primitive order given by 'order' (n entries, relative to
  * first). */
@@ -2732,8 +2530,6 @@ static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t 
     float hud_k, hud_at;                    /* a HUD sprite's squeeze, on a wider screen, and about where */
 
     state_init();
-    if (cutscene_bars(base, stride, first, count))
-        return;
     hud_squeeze(quads_apart(type, order, n, count), base, stride, first, count, &hud_k, &hud_at);
     if (count > vcap) {
         vcap = count * 2;
@@ -2820,8 +2616,6 @@ static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t 
     }
     fill_draw_state(&d, pre);
     d.no_blend = d.ps.blend_enable && (base != vb_data() || locked_lately(st.vb));
-    if (d.caller[0] == MOVIE_CALLER && pre && count >= 2 && stride >= 8)
-        mark_movie(st.vshader, base, stride, first, count);
     {   /* GVR_CAPTURE=frame: the render-state table around fog, once. */
         static long long cap = -2;
         if (cap == -2)

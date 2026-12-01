@@ -112,6 +112,8 @@ static void print_guest_state(void)
     fprintf(stderr, shown ? "\n" : " (none)\n");
 }
 
+void gvr_cri_report(void);          /* src/hle/cri_hle.c: the CRI lock's state */
+
 #ifdef _WIN32
 
 static void print_host_address(const char *what, DWORD64 addr)
@@ -230,6 +232,7 @@ static int unwind(CONTEXT *ctx, DWORD64 *pcs)
 
 void gvr_dump_threads(void)
 {
+    gvr_cri_report();
 #ifdef _M_X64
     static DWORD64 pcs[MAX_THREADS][MAX_FRAMES];
     static DWORD ids[MAX_THREADS];
@@ -368,6 +371,7 @@ void gvr_crash_report_install(void)
 
 void gvr_dump_threads(void)
 {
+    gvr_cri_report();
     fprintf(stderr, "thread dump: Windows only; on Linux use gdb (thread apply all bt)\n");
 }
 
