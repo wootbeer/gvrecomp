@@ -87,7 +87,8 @@ folder instead.
   `--import-iso FILE` imports a disc image without the launcher. `--help`
   lists them all.
 - Needs a 64-bit PC with a Vulkan graphics driver: Windows 10/11, or Linux.
-  No Visual C++ runtime needed on Windows.
+  No Visual C++ runtime needed on Windows. Linux needs glibc 2.35 or newer
+  (Steam Deck, Ubuntu 22.04 and newer are fine).
 
 ## Frame Generation
 

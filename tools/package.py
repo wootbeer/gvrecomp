@@ -31,6 +31,28 @@ def run(*cmd):
         sys.exit(f"error: {cmd[0]} failed")
 
 
+# The newest glibc a Linux release may ask for: Ubuntu 22.04's, which every
+# current Steam Deck and desktop distribution has (BUILDING.md). A build on
+# a newer system takes newer symbols (2.38's __isoc23_strtol, strlcpy, ...)
+# and then does not start on older ones.
+GLIBC_MAX = (2, 35)
+
+
+def check_glibc(path):
+    try:
+        out = subprocess.run(["objdump", "-T", path], capture_output=True, text=True).stdout
+    except OSError:
+        print("note: no objdump, the glibc the build needs was not checked")
+        return
+    need = max((tuple(int(x) for x in v.split(".")) for v in re.findall(r"GLIBC_([0-9]+\.[0-9]+)", out)),
+               default=(0, 0))
+    print(f"needs glibc {need[0]}.{need[1]}")
+    if need > GLIBC_MAX:
+        print(f"WARNING: this build needs glibc {need[0]}.{need[1]}, newer than "
+              f"{GLIBC_MAX[0]}.{GLIBC_MAX[1]}: it will not start on older systems. "
+              "Build releases on Ubuntu 22.04 (BUILDING.md).")
+
+
 def main():
     if not os.path.exists(os.path.join(ROOT, "gen", "recomp_dispatch.c")):
         sys.exit("error: no generated code; run tools/recomp.py on your default.xbe first")
@@ -51,6 +73,7 @@ def main():
         shutil.copyfile(files[0][0], stripped)
         run("strip", "--strip-debug", stripped)
         os.chmod(stripped, 0o755)
+        check_glibc(stripped)
         files = [(stripped, exe)]
     files += [(os.path.join(ROOT, n), n) for n in ("README.md", "CHANGELOG.md", "COPYING")]
     files += [(os.path.join(ROOT, "licenses", n), f"licenses/{n}")
