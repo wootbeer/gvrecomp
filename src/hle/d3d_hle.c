@@ -348,11 +348,13 @@ static void peek_guest(void)
  * the frames. */
 static bool hud_bars_frame, hud_bars_before, hud_backdrop_frame;
 
-/* Panels (draws over 40 % of the screen wide) placed this frame, so what
- * is drawn inside one afterwards goes with it: the dialogue panel's text
- * and arrow to the edge (the text alone is centred in the box), and a
- * centred box's own pieces stay (the cursor bracket on NO in "Return to the
- * title screen?" went out to the right by its own middle). Cleared at
+/* Panels (draws over 40 % of the screen wide, or centred ones over 25 %)
+ * placed this frame, so what is drawn inside one afterwards goes with it,
+ * the latest panel first: the dialogue panel's text and arrow to the edge
+ * (the text alone is centred in the box), and a centred box's own pieces
+ * stay (the cursor bracket on NO in "Return to the title screen?" went out
+ * to the right by its own middle; the pause menu's box, 37 % wide, opened
+ * over the dialogue panel, lost its cursor to the panel). Cleared at
  * Swap. */
 #define HUD_PANELS 8
 static struct { float box[4], side; } hud_panels[HUD_PANELS];
@@ -2534,7 +2536,8 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
             hud_split_quads(base, stride, first, count, rtw);
         if (!hud_split && hud_in_panel(b, &inside))
             *anchor = inside;
-        else if (!hud_split && b[2] - b[0] > (float)rtw * 0.4f && hud_panel_count < HUD_PANELS) {
+        else if (!hud_split && hud_panel_count < HUD_PANELS &&
+                 (b[2] - b[0] > (float)rtw * 0.4f || (*anchor == 0.0f && b[2] - b[0] > (float)rtw * 0.25f))) {
             memcpy(hud_panels[hud_panel_count].box, b, sizeof hud_panels[0].box);
             hud_panels[hud_panel_count++].side = *anchor;
         }

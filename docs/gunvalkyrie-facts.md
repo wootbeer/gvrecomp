@@ -212,7 +212,9 @@ default.xbe's (the only one recognised).
   red bar are draws of their own.
 - The map (White in play) dims the screen with an untextured black quad
   at alpha 0xC0 drawn after the HUD, then draws itself on top. Back does
-  nothing in play; Start pauses (no dimming, a centred menu).
+  nothing in play; Start pauses (no dimming, a centred menu: a box x
+  202..438, y 134..346, its text, and the cursor, two draws at 268..372
+  around the chosen line; over the dialogue panel when one is up).
 - Tutorial and dialogue text: the left gauge turns over into a panel with
   a face and a text box while the screen dims behind it; the panel is HUD.
   It swings in as one batch (texture-name atlas 005e0000) from x 0..278
