@@ -101,11 +101,10 @@ water, Skip Logos. Facts: `docs/gunvalkyrie-facts.md`.
    Pre-transformed fog (d3d_hle.c pre_fog_from_z, fvf.vert) is shared
    renderer code: the same fix belongs in Orta Recomp, Mad Dash Recomp and
    Concept of Love.
-2. Hard disk cache on Windows: after patch 0050 about 100 sharing
-   violations a session remain, files read back while their copy is still
-   being written (the console would do the same); the cache reads as empty
-   at each boot. The options screen from the title (full-height panels)
-   is fixed in the cloud, not yet confirmed on the PC.
+2. The options screen from the title (full-height panels) is fixed in
+   the cloud, not yet confirmed on the PC. (The hard disk cache is done:
+   no sharing violations in a 21-minute session on Windows after patch
+   0050, and the cache is found again at the next boot.)
 3. Keep collecting `[ICALL] Failed` lines into `tools/gvr_seeds.json`
    (`"observed": true`).
 4. Platforms (the owner wants all three; Windows first):
