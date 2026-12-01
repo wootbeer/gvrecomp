@@ -20,8 +20,9 @@
  *   WASD left stick     IJKL right stick     arrows d-pad
  *   Space A   Left Shift B   F X   R Y   Z White   C Black
  *   Q left trigger   E right trigger   Enter Start   Tab Back
- *   left mouse button A (so a click skips a logo); mouse motion the right
- *   stick, the aim (Mouse aim)
+ *   left mouse button R trigger (fire), right L trigger (jump); mouse
+ *   motion the right stick, the aim (Mouse aim); a left click also skips
+ *   a logo
  * Gamepad: Xbox layout by position; LB is White, RB is Black.
  */
 
@@ -339,8 +340,8 @@ static void read_port(int port, pad_state *s)
     }
 }
 
-/* A new press of A or Start on any port (keyboard and mouse on the first):
- * the logo skip (src/guest/intro_skip.c). Called once a frame while the
+/* A new press of A or Start on any port, or a left click: the logo
+ * skip (src/guest/intro_skip.c). Called once a frame while the
  * logos show; true only on the frame the press begins. */
 bool gvr_input_skip_press(void)
 {
@@ -356,6 +357,8 @@ bool gvr_input_skip_press(void)
         if ((s.buttons & XB_START) || s.analog[AB_A] > 0x40)
             now = true;
     }
+    if (gvr_mouse_buttons() & SDL_BUTTON_LMASK)
+        now = true;
     if (now && !held) {
         held = true;
         return true;

@@ -34,7 +34,7 @@
 #define AXIS_LX      0u
 #define AXIS_LY      4u
 #define AXIS_RX      8u
-#define PLAYER_MOTION 0x00237A44u   /* the player's motion object */
+#define PLAYER       0x002393D8u    /* the player's character (+8: its motion object) */
 #define MO_VELOCITY  0x10u          /* x, y, z a frame */
 #define MO_FORWARD   0x20u          /* the heading: (sin, 0, cos) */
 #define STICK_DEAD   0.25f          /* below this the left stick is let go */
@@ -97,10 +97,12 @@ static void turn_velocity(uint32_t mo, float a)
 extern void sub_000212F0_gen(void);
 void sub_000212F0(void)
 {
-    uint32_t mo = MEM32(g_ecx + 8);
+    uint32_t ch = g_ecx, mo = MEM32(ch + 8);
     float a = move_angle;
 
-    if (!gvr_settings_get()->modern_sticks || mo == 0 || mo != MEM32(PLAYER_MOTION)) {
+    /* The player only: 0x00237A44, the motion object last worked on,
+     * is a shot's while one is fired. */
+    if (!gvr_settings_get()->modern_sticks || mo == 0 || ch != MEM32(PLAYER)) {
         sub_000212F0_gen();
         return;
     }

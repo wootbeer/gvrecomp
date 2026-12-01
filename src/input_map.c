@@ -1,6 +1,7 @@
 /*
  * Key and controller bindings for the Xbox buttons (input_map.h). The
- * defaults are the mapping the port started with.
+ * defaults are the mapping the port started with; the mouse's are
+ * GunValkyrie's: left button fires (R trigger), right jumps (L trigger).
  */
 
 #include "input_map.h"
@@ -12,14 +13,14 @@ static const struct {
     const char  *name, *ini;    /* shown; in the settings file */
     gvr_binding  def;
 } buttons[GVR_IN_COUNT] = {
-    [GVR_IN_A]      = { "A",       "a",      { SDL_SCANCODE_SPACE,  SDL_GAMEPAD_BUTTON_SOUTH, SDL_BUTTON_LEFT } },
+    [GVR_IN_A]      = { "A",       "a",      { SDL_SCANCODE_SPACE,  SDL_GAMEPAD_BUTTON_SOUTH } },
     [GVR_IN_B]      = { "B",       "b",      { SDL_SCANCODE_LSHIFT, SDL_GAMEPAD_BUTTON_EAST } },
     [GVR_IN_X]      = { "X",       "x",      { SDL_SCANCODE_F,      SDL_GAMEPAD_BUTTON_WEST } },
     [GVR_IN_Y]      = { "Y",       "y",      { SDL_SCANCODE_R,      SDL_GAMEPAD_BUTTON_NORTH } },
     [GVR_IN_BLACK]  = { "Black",   "black",  { SDL_SCANCODE_C,      SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER } },
     [GVR_IN_WHITE]  = { "White",   "white",  { SDL_SCANCODE_Z,      SDL_GAMEPAD_BUTTON_LEFT_SHOULDER } },
-    [GVR_IN_LTRIG]  = { "L trig",  "lt",     { SDL_SCANCODE_Q,      GVR_PAD_AXIS + SDL_GAMEPAD_AXIS_LEFT_TRIGGER } },
-    [GVR_IN_RTRIG]  = { "R trig",  "rt",     { SDL_SCANCODE_E,      GVR_PAD_AXIS + SDL_GAMEPAD_AXIS_RIGHT_TRIGGER } },
+    [GVR_IN_LTRIG]  = { "L trig",  "lt",     { SDL_SCANCODE_Q,      GVR_PAD_AXIS + SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_BUTTON_RIGHT } },
+    [GVR_IN_RTRIG]  = { "R trig",  "rt",     { SDL_SCANCODE_E,      GVR_PAD_AXIS + SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_BUTTON_LEFT } },
     [GVR_IN_START]  = { "Start",   "start",  { SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_START } },
     [GVR_IN_BACK]   = { "Back",    "back",   { SDL_SCANCODE_TAB,    SDL_GAMEPAD_BUTTON_BACK } },
     [GVR_IN_UP]     = { "D-pad up","up",     { SDL_SCANCODE_UP,     SDL_GAMEPAD_BUTTON_DPAD_UP } },
