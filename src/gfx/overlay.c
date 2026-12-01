@@ -75,10 +75,11 @@ static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_
 static const int picture_items[] = { ITEM_PIC_LOOK, ITEM_PIC_BRIGHT, ITEM_PIC_CONTRAST, ITEM_PIC_GAMMA, ITEM_PIC_SAT,
                                      ITEM_PIC_RESET, ITEM_BACK };
 static const int sound_items[] = { ITEM_VOLUME, ITEM_3D, ITEM_HRTF, ITEM_BACK };
-/* ITEM_LOGOS: src/guest/intro_skip.c. Orta's ITEM_BOX (Pandora's Box
- * unlocks) is out of the list, and ITEM_RUMBLE until GunValkyrie's rumble
- * is checked. */
-static const int gameplay_items[] = { ITEM_LOGOS, ITEM_LAUNCHER, ITEM_BACK };
+/* ITEM_LOGOS: src/guest/intro_skip.c. ITEM_RUMBLE scales what the game
+ * asks for (XInputSetState, input_hle.c; the game's own Vibration switch
+ * still turns it off). Orta's ITEM_BOX (Pandora's Box unlocks) is out of
+ * the list. */
+static const int gameplay_items[] = { ITEM_RUMBLE, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_BACK };
 /* Android's on-screen controls (src/android/touch_controls.c). */
 static const int touch_items[] = { ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_BACK };
 #ifdef __ANDROID__

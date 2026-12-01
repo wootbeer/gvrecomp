@@ -22,6 +22,18 @@ static void join(char *out, size_t len, const char *dir, const char *name)
     snprintf(out, len, "%s%s%s", dir, sep ? "" : "/", name);
 }
 
+/* A file in dir by its name, ignoring case, as start_guest (main.c) finds
+ * it: Xbox names are, and a copy of the disc may say DEFAULT.XBE, which
+ * Linux (the Steam Deck) and Android tell apart from default.xbe. */
+static void join_any_case(char *out, size_t len, const char *dir, const char *name)
+{
+    int n = 0;
+    char **found = SDL_GlobDirectory(dir, name, SDL_GLOB_CASEINSENSITIVE, &n);
+
+    join(out, len, dir, found && n > 0 ? found[0] : name);
+    SDL_free(found);
+}
+
 /* GunValkyrie reads its data from D:\data\xbox (xbox.bin, spr_common.spr,
  * ...; seen at boot): a game folder must hold the data folder beside
  * default.xbe. */
@@ -46,7 +58,7 @@ bool gvr_assets_check_dir(const char *dir, gvr_game_check *check, char *err, siz
     memset(check, 0, sizeof *check);
     check->verdict = GVR_XBE_INVALID;
 
-    join(path, sizeof path, dir, "default.xbe");
+    join_any_case(path, sizeof path, dir, "default.xbe");
     data = SDL_LoadFile(path, &size);
     if (!data) {
         snprintf(err, err_len, "No default.xbe in %s", dir);
