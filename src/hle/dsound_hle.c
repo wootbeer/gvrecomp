@@ -92,14 +92,14 @@ static int trace_on(void)
 
 static void note_once(const char *what)
 {
-    /* Each unimplemented feature is reported the first time it is used. */
+    /* Each Xbox-only feature is reported the first time it is used. */
     static const char *seen[64];
     for (int i = 0; i < 64; i++) {
         if (seen[i] == what)
             return;
         if (!seen[i]) {
             seen[i] = what;
-            SDL_Log("dsound: %s used by the game (accepted, not implemented yet)", what);
+            SDL_Log("dsound: %s", what);
             return;
         }
     }
@@ -237,7 +237,8 @@ void sub_00191B9D(void)
  * no tables. Takes no arguments. */
 void sub_001901F6(void)
 {
-    note_once("HRTF");
+    note_once("the game loads the Xbox's HRTF tables (not needed: the mixer's own 3D sound, "
+              "Sound > HRTF)");
     g_esp += 4;
 }
 
@@ -264,7 +265,8 @@ void sub_00190A99(void)
 {
     uint32_t pp = ARG(4);
 
-    note_once("DSP effects image (reverb)");
+    note_once("the game loads a DSP effects image (not run: its room reverb comes through "
+              "SetI3DL2Listener, played by our reverb)");
     TRACE("DownloadEffectsImage %u bytes at 0x%08x, image loc 0x%08x", ARG(2), ARG(1), ARG(3));
     if (!fx_desc) {
         fx_desc = guest_alloc(8 + FX_COUNT * 32);
