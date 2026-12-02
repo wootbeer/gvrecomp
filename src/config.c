@@ -244,6 +244,8 @@ static bool load_setting(gvr_config *cfg, const char *line, const char *value)
             settings.mouse_aim = SDL_atoi(value) != 0;
         else if (strcmp(line, "mouse_speed") == 0)
             settings.mouse_speed = clamp_int(SDL_atoi(value), 10, 400);
+        else if (strcmp(line, "god_mode") == 0)
+            settings.god_mode = SDL_atoi(value) != 0;
         else if (strcmp(line, "start_mission") == 0)
             settings.start_mission = clamp_int(SDL_atoi(value), 0, 25);
         else if (strcmp(line, "skip_logos") == 0)
@@ -327,6 +329,7 @@ static int config_text(const gvr_config *cfg, char *text, size_t cap)
                  "mouse_speed=%d\n"
                  "skip_logos=%d\n"
                  "start_mission=%d\n"
+                 "god_mode=%d\n"
                  "modern_sticks=%d\n"
                  "invert_aim=%d\n"
                  "look_spring=%d\n"
@@ -359,7 +362,7 @@ static int config_text(const gvr_config *cfg, char *text, size_t cap)
                  settings.fps30 ? 30 : 60,
                  settings.shadow_original ? "low" : "high",
                  settings.win_x, settings.win_y, settings.win_w, settings.win_h, settings.win_maximized,
-                 settings.mouse_aim, settings.mouse_speed, settings.skip_logos, settings.start_mission, settings.modern_sticks, settings.invert_aim, settings.look_spring, settings.skip_launcher, settings.rumble,
+                 settings.mouse_aim, settings.mouse_speed, settings.skip_logos, settings.start_mission, settings.god_mode, settings.modern_sticks, settings.invert_aim, settings.look_spring, settings.skip_launcher, settings.rumble,
                  settings.touch_buttons == GVR_TOUCH_ALWAYS ? "always" : settings.touch_buttons == GVR_TOUCH_OFF ? "off" : "auto",
                  settings.touch_size, settings.touch_opacity, settings.gpu_driver, settings.depth_reversed,
                  settings.picture_crt, settings.pic_brightness, settings.pic_contrast, settings.pic_gamma,
