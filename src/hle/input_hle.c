@@ -33,6 +33,7 @@
 #include "guest/guest.h"
 #include "xbox_memory_layout.h"
 #include "gfx/overlay.h"
+#include "gfx/renderer.h"
 #ifdef __ANDROID__
 #include "android/touch_controls.h"
 #endif
@@ -234,11 +235,20 @@ static int16_t clamp16(int v)
     return (int16_t)(v < -32768 ? -32768 : v > 32767 ? 32767 : v);
 }
 
+bool gvr_in_play(void);             /* src/guest/modern_sticks.c */
+
 static void read_port(int port, pad_state *s)
 {
     SDL_Gamepad *g = pads[port];
 
     memset(s, 0, sizeof *s);
+    /* Without the focus SDL stops updating the controllers, and a stick
+     * left tilted kept a menu scrolling: the game sees nothing pressed. */
+    if (!gvr_gfx_window_focused()) {
+        if (port == 0)
+            apply_script(s);
+        return;
+    }
     {   /* The Xbox buttons, from their bindings (input_map.c): the
          * controller on every port, the keyboard on the first. */
         static const struct { uint16_t bit; int ab; } xb[GVR_IN_COUNT] = {
@@ -298,13 +308,15 @@ static void read_port(int port, pad_state *s)
              * holds as a mouse's does. With Sticks: Modern the right x turns
              * (src/guest/modern_sticks.c): the mouse's x is then a speed,
              * the stick full over at about 15 pixels a frame. A controller's
-             * right stick, when tilted, takes over and recentres the mouse's. */
+             * right stick, when tilted, takes over and recentres the mouse's.
+             * In play only: in a menu a held stick scrolls, so the aim
+             * recentres and the mouse's motion is let go. */
             static float aim_x, aim_y;
             const gvr_settings *st = gvr_settings_get();
             float dx, dy, speed = (float)st->mouse_speed / 100.0f;
             bool pad_aim = s->thumb[2] > 8000 || s->thumb[2] < -8000 || s->thumb[3] > 8000 || s->thumb[3] < -8000;
             gvr_mouse_take(&dx, &dy);
-            if (pad_aim) {
+            if (pad_aim || !gvr_in_play()) {
                 aim_x = aim_y = 0.0f;
             } else {
                 aim_y = SDL_clamp(aim_y - dy * speed * (32767.0f / 400.0f), -32767.0f, 32767.0f);

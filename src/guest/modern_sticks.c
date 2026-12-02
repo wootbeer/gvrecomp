@@ -25,7 +25,7 @@
  * pause screen) are the sticks changed; the menus read them as they are.
  *
  * Invert Y (F1 > Controls, either sticks setting) swaps the right stick's
- * up and down, where the game reads it, below.
+ * up and down, where the game reads it, below; in play only, as the rest.
  */
 
 #include "recomp_types.h"
@@ -45,6 +45,13 @@
 #define PI_F         3.14159265f
 
 static int   in_play;               /* pad reads left while the player's physics still counts */
+
+/* In play: the player moves (not a menu, the pause screen or a cutscene).
+ * input_hle.c holds the mouse's aim only then. */
+bool gvr_in_play(void)
+{
+    return in_play > 0;
+}
 static float move_angle;            /* radians from forward (or back), + to the right */
 
 /* The pad's sticks and triggers as floats (ecx: the six floats; eax: the
@@ -55,17 +62,15 @@ void sub_00013AA0(void)
     uint32_t out = g_ecx;
 
     sub_00013AA0_gen();
-    if (out != PAD_FLOATS)
-        return;
+    if (out != PAD_FLOATS || in_play <= 0)
+        return;                     /* menus and pauses: the sticks as they are */
+    in_play--;
     /* Invert Y (F1 > Controls): GunValkyrie has no such option. The mouse
      * moves the right stick (input_hle.c), so it is inverted with it. */
     if (gvr_settings_get()->invert_aim)
         MEMF(out + AXIS_RY) = -MEMF(out + AXIS_RY);
     if (!gvr_settings_get()->modern_sticks)
         return;
-    if (in_play <= 0)
-        return;
-    in_play--;
 
     float lx = MEMF(out + AXIS_LX), fwd = -MEMF(out + AXIS_LY), rx = MEMF(out + AXIS_RX);
     float mag = sqrtf(lx * lx + fwd * fwd);
@@ -112,11 +117,15 @@ void sub_000212F0(void)
 
     /* The player only: 0x00237A44, the motion object last worked on,
      * is a shot's while one is fired. */
-    if (!gvr_settings_get()->modern_sticks || mo == 0 || ch != MEM32(PLAYER)) {
+    if (mo == 0 || ch != MEM32(PLAYER)) {
         sub_000212F0_gen();
         return;
     }
     in_play = 3;
+    if (!gvr_settings_get()->modern_sticks) {
+        sub_000212F0_gen();
+        return;
+    }
     turn_velocity(mo, a);
     sub_000212F0_gen();
     turn_velocity(mo, -a);

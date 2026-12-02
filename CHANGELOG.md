@@ -5,10 +5,13 @@
 ### Added
 
 - **Invert Y:** F1 > Controls > Invert Y swaps up and down for aiming,
-  on the right stick and the mouse. The original game has no such option.
+  on the right stick and the mouse, in play (menus are left as they are).
+  The original game has no such option.
 
 ### Fixed
 
+- Menus kept scrolling by themselves after the window lost focus (a
+  controller's stick or the mouse's held aim).
 - **Widescreen:** the view went back to 4:3, stretched, while the male
   character's cannon shot was in the air (stage 2), and a piece of the
   ring round the portrait sat apart from it when an item's picture showed

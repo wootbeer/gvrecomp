@@ -813,6 +813,15 @@ bool gvr_gfx_draw_fvf(const gvr_draw *d, const gvr_gpu_fvf *g, uint32_t nv,
     return true;
 }
 
+/* Whether the window has the keyboard and controller focus (events, main
+ * thread); read by the game's input (input_hle.c). */
+static SDL_AtomicInt window_focused = { 1 };
+
+bool gvr_gfx_window_focused(void)
+{
+    return SDL_GetAtomicInt(&window_focused) != 0;
+}
+
 bool gvr_gfx_capturing(void)
 {
     return frames + 1 == capture_frame;
@@ -5204,6 +5213,8 @@ bool gvr_gfx_pump_events(void)
             mouse_released = true;      /* Escape gives the mouse back */
         if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_WINDOW_FOCUS_LOST)
             mouse_released = false;     /* a click (or coming back) takes it again */
+        if (ev.type == SDL_EVENT_WINDOW_FOCUS_GAINED || ev.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+            SDL_SetAtomicInt(&window_focused, ev.type == SDL_EVENT_WINDOW_FOCUS_GAINED);
         /* Remember the window (saved when the game closes, see note_quit):
          * its place and size when neither fullscreen nor maximized. */
         if ((ev.type == SDL_EVENT_WINDOW_MOVED || ev.type == SDL_EVENT_WINDOW_RESIZED ||
