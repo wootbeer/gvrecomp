@@ -16,6 +16,8 @@
   character's cannon shot was in the air (stage 2), and a piece of the
   ring round the portrait sat apart from it when an item's picture showed
   (issue 2).
+- **Widescreen:** the gray reticle's side brackets sometimes jumped out
+  to the screen's edges.
 
 ## v0.1.0 (alpha)
 

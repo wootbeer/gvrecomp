@@ -2269,14 +2269,15 @@ static bool hud_in_panel(const float b[4], float *side)
  * reticle (its brackets at x 148 and 476 of 640, mirrored about the
  * middle, its centre and top and bottom bars) and the CAUTION sign, and by
  * the batch's middle the reticle went out to the right with the gauge.
- * Quads that touch or overlap make one piece. A piece stays in the middle
- * if it is the reticle's: centred (its middle in the middle 20 % of the
- * screen: the reticle's centre and bars, CAUTION) or one of a mirrored
- * pair within the middle 60 % (the reticle's side brackets, 148..164 and
- * 476..492). Any other goes to the side its own middle is on: a lone
- * piece reaching in from a side (the top of the ring round the portrait,
- * as an item's picture shows) stays with its side. Per vertex, in
- * hud_vertex_anchor, when the pieces differ. */
+ * Quads that touch or overlap make one piece. A batch with a centred piece
+ * (its middle in the middle 10 % of the screen: the reticle's centre) is
+ * the reticle's: its pieces within the middle 60 % stay in the middle
+ * (the side brackets at 148..164 and 476..492, the bars, markers that
+ * come and go, CAUTION) and the rest go to their side (the gauge). In any
+ * other batch every piece goes to the side its own middle is on: a lone
+ * piece of the ring round the portrait (its top, as an item's picture
+ * shows) reached into the middle 60 % and stayed there, apart from the
+ * ring. Per vertex, in hud_vertex_anchor, when the pieces differ. */
 static void hud_split_quads(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, int rtw)
 {
     enum { Q = HUD_SPLIT_MAX / 4 };
@@ -2308,18 +2309,16 @@ static void hud_split_quads(uint32_t base, uint32_t stride, uint32_t first, uint
             gb[group[i]][c] = SDL_min(gb[group[i]][c], qb[i][c]);
             gb[group[i]][c + 2] = SDL_max(gb[group[i]][c + 2], qb[i][c + 2]);
         }
+    bool reticle = false;
+    float w = (float)rtw;
     for (int g = 0; g < nq; g++) {
-        float w = (float)rtw, mid = (gb[g][0] + gb[g][2]) * 0.5f;
-        bool centred = mid >= w * 0.4f && mid <= w * 0.6f, mirrored = false;
-
-        if (gb[g][2] < gb[g][0])
-            continue;
-        if (!centred && gb[g][0] >= w * 0.2f && gb[g][2] <= w * 0.8f)
-            for (int h = 0; h < nq && !mirrored; h++)
-                mirrored = h != g && gb[h][2] >= gb[h][0] && SDL_fabsf(w - gb[h][2] - gb[g][0]) < 4.0f &&
-                           SDL_fabsf(w - gb[h][0] - gb[g][2]) < 4.0f;
-        side[g] = centred || mirrored ? 0.0f : hud_side(gb[g][0], gb[g][2], rtw);
+        float mid = (gb[g][0] + gb[g][2]) * 0.5f;
+        reticle |= gb[g][2] >= gb[g][0] && mid >= w * 0.45f && mid <= w * 0.55f;
     }
+    for (int g = 0; g < nq; g++)
+        if (gb[g][2] >= gb[g][0])
+            side[g] = reticle && gb[g][0] >= w * 0.2f && gb[g][2] <= w * 0.8f ? 0.0f
+                                                                           : hud_side(gb[g][0], gb[g][2], rtw);
     for (int i = 1; i < nq; i++)
         differ |= side[group[i]] != side[group[0]];
     if (!differ)
