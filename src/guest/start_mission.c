@@ -1,5 +1,5 @@
 /*
- * Start mission (F1 > Gameplay, Off by default): New Game starts at the
+ * Start mission (F1 > Gameplay > Cheats, Off by default): New Game starts at the
  * mission chosen, for testing a later one without playing up to it.
  *
  * The game's state (0x00200B28, its pointer at 0x00233D90) holds the

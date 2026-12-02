@@ -1,5 +1,5 @@
 /*
- * Cheats (F1 > Gameplay), for testing; off by default.
+ * Cheats (F1 > Gameplay > Cheats), for testing; off by default.
  *
  * God mode: the player's health is the whole number at +0xA44 of the
  * player's character (the pointer at 0x002393D8), 500 at a mission's start

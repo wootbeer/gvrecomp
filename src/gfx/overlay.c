@@ -37,14 +37,15 @@ enum { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_
        /* Picture (present.frag) */
        ITEM_PIC_LOOK, ITEM_PIC_BLOOM, ITEM_PIC_BRIGHT, ITEM_PIC_CONTRAST, ITEM_PIC_GAMMA, ITEM_PIC_SAT, ITEM_PIC_RESET,
        /* links to the pages, and back */
-       ITEM_GO_DISPLAY, ITEM_GO_PICTURE, ITEM_GO_SOUND, ITEM_GO_GAMEPLAY, ITEM_GO_ADVANCED, ITEM_GO_TOUCH, ITEM_BACK,
+       ITEM_GO_DISPLAY, ITEM_GO_PICTURE, ITEM_GO_SOUND, ITEM_GO_GAMEPLAY, ITEM_GO_ADVANCED, ITEM_GO_TOUCH, ITEM_GO_CHEATS, ITEM_BACK,
        ITEM_COUNT };
 
 /* The menu is pages: a short main list (the game's, or the launcher's
  * before the game starts) of links, and a page per subject. */
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_PICTURE, PAGE_SOUND, PAGE_GAMEPLAY, PAGE_ADVANCED, PAGE_TOUCH, PAGE_COUNT };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_PICTURE, PAGE_SOUND, PAGE_GAMEPLAY, PAGE_ADVANCED, PAGE_TOUCH, PAGE_CHEATS,
+       PAGE_COUNT };
 static const char *page_names[PAGE_COUNT] = { "OPTIONS", "DISPLAY", "PICTURE", "SOUND", "GAMEPLAY", "ADVANCED",
-                                              "TOUCH" };
+                                              "TOUCH", "CHEATS" };
 
 #ifdef __ANDROID__
 /* Touch controls, a page of their own under Controls. */
@@ -81,7 +82,10 @@ static const int sound_items[] = { ITEM_VOLUME, ITEM_3D, ITEM_HRTF, ITEM_BACK };
 /* ITEM_LOGOS: src/guest/intro_skip.c. ITEM_RUMBLE scales what the game
  * asks for (XInputSetState, input_hle.c; the game's own Vibration switch
  * still turns it off). */
-static const int gameplay_items[] = { ITEM_RUMBLE, ITEM_LOGOS, ITEM_MISSION, ITEM_GOD, ITEM_LAUNCHER, ITEM_BACK };
+static const int gameplay_items[] = { ITEM_RUMBLE, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_GO_CHEATS, ITEM_BACK };
+/* Cheats, for testing (src/guest/start_mission.c, cheats.c): a page under
+ * Gameplay. */
+static const int cheats_items[] = { ITEM_MISSION, ITEM_GOD, ITEM_BACK };
 /* Android's on-screen controls (src/android/touch_controls.c). */
 static const int touch_items[] = { ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_BACK };
 #ifdef __ANDROID__
@@ -111,6 +115,7 @@ static const int *page_items(int *n)
     case PAGE_GAMEPLAY: return PAGE_OF(gameplay_items);
     case PAGE_ADVANCED: return launcher ? PAGE_OF(advanced_launcher) : PAGE_OF(advanced_game);
     case PAGE_TOUCH:    return PAGE_OF(touch_items);
+    case PAGE_CHEATS:   return PAGE_OF(cheats_items);
     default:            return launcher ? PAGE_OF(launcher_main) : PAGE_OF(game_main);
     }
 #undef PAGE_OF
@@ -334,9 +339,9 @@ static void go_page(int p)
 static void page_back(void)
 {
     static const int link[PAGE_COUNT] = { 0, ITEM_GO_DISPLAY, ITEM_GO_PICTURE, ITEM_GO_SOUND, ITEM_GO_GAMEPLAY,
-                                          ITEM_GO_ADVANCED, ITEM_GO_TOUCH };
+                                          ITEM_GO_ADVANCED, ITEM_GO_TOUCH, ITEM_GO_CHEATS };
     int from = page;
-    page = from == PAGE_PICTURE ? PAGE_DISPLAY : PAGE_MAIN;
+    page = from == PAGE_PICTURE ? PAGE_DISPLAY : from == PAGE_CHEATS ? PAGE_GAMEPLAY : PAGE_MAIN;
     selected = index_of(link[from]);
     dirty = true;
 }
@@ -454,6 +459,7 @@ static void change(int dir)
     case ITEM_GO_PICTURE:  if (dir > 0) go_page(PAGE_PICTURE); break;
     case ITEM_GO_SOUND:    if (dir > 0) go_page(PAGE_SOUND); break;
     case ITEM_GO_GAMEPLAY: if (dir > 0) go_page(PAGE_GAMEPLAY); break;
+    case ITEM_GO_CHEATS:   if (dir > 0) go_page(PAGE_CHEATS); break;
     case ITEM_GO_ADVANCED: if (dir > 0) go_page(PAGE_ADVANCED); break;
     case ITEM_GO_TOUCH:    if (dir > 0) go_page(PAGE_TOUCH); break;
     case ITEM_BACK:        if (dir > 0) page_back(); break;
@@ -590,7 +596,7 @@ static bool is_link(int item)
     return item == ITEM_START || item == ITEM_EXIT || item == ITEM_CLOSE || item == ITEM_QUIT || item == ITEM_BACK ||
            item == ITEM_LSDLL || item == ITEM_GPUDRV || item == ITEM_ABOUT ||
            item == ITEM_PIC_RESET || item == ITEM_PICK || item == ITEM_GPU || item == ITEM_CONTROLS ||
-           (item >= ITEM_GO_DISPLAY && item <= ITEM_GO_TOUCH);
+           (item >= ITEM_GO_DISPLAY && item <= ITEM_GO_CHEATS);
 }
 static float cols = 40;     /* the layer's width in characters: more in 16:9 (drawn narrower) */
 static bool building;       /* shaders are being made: a note in a corner while playing */
@@ -1049,7 +1055,7 @@ static float value_of(int item, char *v, size_t n)
         break;
     }
     case ITEM_GO_DISPLAY: case ITEM_GO_PICTURE: case ITEM_GO_SOUND: case ITEM_GO_GAMEPLAY:
-    case ITEM_GO_ADVANCED: case ITEM_GO_TOUCH: case ITEM_CONTROLS:
+    case ITEM_GO_ADVANCED: case ITEM_GO_TOUCH: case ITEM_GO_CHEATS: case ITEM_CONTROLS:
         snprintf(v, n, ">"); break;
     }
     return -1.0f;
@@ -1109,6 +1115,7 @@ static const char *label_of(int item)
     case ITEM_GO_PICTURE:  return "Picture";
     case ITEM_GO_SOUND:    return "Sound";
     case ITEM_GO_GAMEPLAY: return "Gameplay";
+    case ITEM_GO_CHEATS:   return "Cheats";
     case ITEM_GO_ADVANCED: return "Advanced";
     case ITEM_GO_TOUCH:    return "Touch controls";
     }
@@ -1209,7 +1216,8 @@ static const char *help_of(int item)
     case ITEM_GO_DISPLAY:  return "Resolution, aspect, window.";
     case ITEM_GO_PICTURE:  return "CRT look, brightness, color.";
     case ITEM_GO_SOUND:    return "Volume, stereo or 5.1.";
-    case ITEM_GO_GAMEPLAY: return "Launcher, rumble.";
+    case ITEM_GO_GAMEPLAY: return "Rumble, logos, launcher, cheats.";
+    case ITEM_GO_CHEATS:   return "For testing: start mission, god mode.";
     case ITEM_GO_ADVANCED: return "Frame generation and more.";
     case ITEM_GO_TOUCH:    return "On-screen buttons: when, size.";
     }
