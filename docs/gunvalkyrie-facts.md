@@ -266,7 +266,11 @@ default.xbe's (the only one recognised).
 - The dash sizes its picture's area of the render target from the
   projection it reads back through CMGameGL's GetTransform (virtual,
   0x00154B20: object, state, out, transposed; state 1 returns the setter's
-  copy at 0x00271298): 512 wide by 512 * m00 / m11 high, 384 at 4:3.
+  copy at 0x00271298): 512 wide by 512 * m00 / m11 high, 384 at 4:3
+  (0x000636D0, the call returning to 0x000636E7). The vertex programs'
+  projection constants are read back the same way (0x0014E930, returning
+  to 0x0014E971 and its neighbours), so only the dash's read may be
+  given the unwidened projection.
 - The dash's view comes from the camera's setter too (x scale 0.75 at
   16:9, y 1.78 = 512/288), with the projection's w column scaled to 0.77
   (a zoom: x and y effectively / 0.77). CMGameGL's transform call is

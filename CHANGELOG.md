@@ -23,9 +23,9 @@
   and the log says why the driver refused.
 - Menus kept scrolling by themselves after the window lost focus (a
   controller's stick or the mouse's held aim).
-- **Widescreen:** the view went back to 4:3, stretched, while the male
-  character's cannon shot was in the air (stage 2), and a piece of the
-  ring round the portrait sat apart from it when an item's picture showed
+- **Widescreen:** some objects (the pillars' bases in stage 3) stood away
+  from the rest of the scene, jumping as you shot; and a piece of the ring
+  round the portrait sat apart from it when an item's picture showed
   (issue 2).
 - **Widescreen:** the gray reticle's side brackets sometimes jumped out
   to the screen's edges.

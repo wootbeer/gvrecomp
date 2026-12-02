@@ -144,23 +144,26 @@ void sub_00154310(void)
 }
 
 /* CMGameGL's GetTransform (virtual, stdcall: object, state, out matrix,
- * transposed;
- * state 1 is the projection, read from the setter's copy at 0x00271298).
- * The game reads the projection back to fit things to the screen's shape:
- * the Rocket Dash sizes its picture's area of a render target as 512 wide
- * by 512 * x scale / y scale high (384 at 4:3), and given the squeezed x
- * scale it drew into 512x288 and stretched that over the screen, the view
- * changing shape for the dash in widescreen only. It gets the game's own
- * projection, without the squeeze (as a 2D point projected with it is then
- * narrowed by the HUD's squeeze like the rest of the 2D). */
+ * transposed; state 1 is the projection, read from the setter's copy at
+ * 0x00271298). The Rocket Dash (0x000636D0, returning to 0x000636E7)
+ * sizes its picture's area of a render target as 512 wide by 512 * x
+ * scale / y scale high (384 at 4:3); given the squeezed x scale it drew
+ * into 512x288 and stretched that over the screen, the view changing
+ * shape for the dash in widescreen only. That caller alone gets the game's
+ * own projection, without the squeeze. Everyone else keeps the squeezed
+ * one: the vertex programs' constants are loaded from it (0x0014E930), and
+ * given it unsqueezed, objects drawn by vertex programs (the pillars'
+ * bases in stage 3) stood at their 4:3 places, off the rest. */
+#define DASH_SIZING_RETURN 0x000636E7u
 extern void sub_00154B20_gen(void);
 void sub_00154B20(void)
 {
     uint32_t state = MEM32(g_esp + 8), out = MEM32(g_esp + 12), transposed = MEM32(g_esp + 16);
+    bool dash = MEM32(g_esp) == DASH_SIZING_RETURN;
     float k = applied_squeeze;
 
     sub_00154B20_gen();     /* a fourth argument set: transposed (0x00154AD0) */
-    if (state == 1 && out && k != 1.0f && k != 0.0f)
+    if (dash && state == 1 && out && k != 1.0f && k != 0.0f)
         for (int i = 0; i < 4; i++)
             MEMF(out + (transposed ? 4 * i : 16 * i)) /= k;     /* the x column */
 }
