@@ -291,6 +291,8 @@ static void read_port(int port, pad_state *s)
 
     if (port == 0) {
         const bool *k = SDL_GetKeyboardState(NULL);
+
+        apply_script(s);            /* GVR_INPUT_SCRIPT: as a controller would */
         int16_t lx, ly, rx, ry;
 
         /* Keys win over a resting stick, not over a held one. */
@@ -300,37 +302,49 @@ static void read_port(int port, pad_state *s)
         ry = axis_from_keys(k, SDL_SCANCODE_K, SDL_SCANCODE_I);
         if (lx) s->thumb[0] = lx;
         if (ly) s->thumb[1] = ly;
-        {   /* Mouse aim: the mouse is the right stick, GunValkyrie's aim (its
-             * x twists the upper body, about 40 degrees each way, its y aims
-             * up and down; both spring back when the stick is let go). The
-             * mouse places the stick where it is moved and leaves it there,
-             * full over after about 400 pixels at speed 100 %, so the aim
-             * holds as a mouse's does. With Sticks: Modern the right x turns
-             * (src/guest/modern_sticks.c): the mouse's x is then a speed,
-             * the stick full over at about 15 pixels a frame. A controller's
-             * right stick, when tilted, takes over and recentres the mouse's.
+        {   /* The aim (the right stick: its x twists the upper body, about
+             * 40 degrees each way, its y aims up and down; both spring back
+             * when the stick is let go), held where it is put:
+             * - The mouse places it and leaves it there, full over after
+             *   about 400 pixels at speed 100 %, as a mouse's aim holds.
+             * - Look spring Off (F1 > Controls): a controller's right stick
+             *   moves it at a speed (full over in 0.6 s) instead of being
+             *   it, so the look stays where it was left. With the spring on,
+             *   a tilted stick takes over and recentres the mouse's.
+             * With Sticks: Modern the right x turns (modern_sticks.c), a
+             * speed already: the mouse's x is one too (full over at about
+             * 15 pixels a frame), and the stick's x passes as it is.
              * In play only: in a menu a held stick scrolls, so the aim
              * recentres and the mouse's motion is let go. */
             static float aim_x, aim_y;
+            static Uint64 last_ns;
             const gvr_settings *st = gvr_settings_get();
             float dx, dy, speed = (float)st->mouse_speed / 100.0f;
-            bool pad_aim = s->thumb[2] > 8000 || s->thumb[2] < -8000 || s->thumb[3] > 8000 || s->thumb[3] < -8000;
+            int16_t px = s->thumb[2], py = s->thumb[3];
+            bool pad_x = px > 8000 || px < -8000, pad_y = py > 8000 || py < -8000;
+            Uint64 now = SDL_GetTicksNS();
+            float dt = last_ns ? (float)(now - last_ns) / 1e9f : 0.0f;
+
+            last_ns = now;
+            if (dt > 0.1f)
+                dt = 0.1f;
             gvr_mouse_take(&dx, &dy);
-            if (pad_aim || !gvr_in_play()) {
+            if (!gvr_in_play() || (st->look_spring && (pad_x || pad_y))) {
                 aim_x = aim_y = 0.0f;
             } else {
-                aim_y = SDL_clamp(aim_y - dy * speed * (32767.0f / 400.0f), -32767.0f, 32767.0f);
+                float pad_rate = 32767.0f / 0.6f * dt;      /* full over in 0.6 s */
+                aim_y = SDL_clamp(aim_y - dy * speed * (32767.0f / 400.0f) +
+                                  (pad_y ? (float)py / 32767.0f * pad_rate : 0.0f), -32767.0f, 32767.0f);
+                s->thumb[3] = clamp16((int)aim_y);
                 if (st->modern_sticks) {
                     aim_x = 0.0f;
                     if (dx != 0.0f)
                         s->thumb[2] = clamp16((int)(dx * speed * (32767.0f / 15.0f)));
                 } else {
-                    aim_x = SDL_clamp(aim_x + dx * speed * (32767.0f / 400.0f), -32767.0f, 32767.0f);
-                    if (aim_x != 0.0f)
-                        s->thumb[2] = clamp16((int)aim_x);
+                    aim_x = SDL_clamp(aim_x + dx * speed * (32767.0f / 400.0f) +
+                                      (pad_x ? (float)px / 32767.0f * pad_rate : 0.0f), -32767.0f, 32767.0f);
+                    s->thumb[2] = clamp16((int)aim_x);
                 }
-                if (aim_y != 0.0f)
-                    s->thumb[3] = clamp16((int)aim_y);
             }
         }
         if (rx) s->thumb[2] = rx;
@@ -339,7 +353,6 @@ static void read_port(int port, pad_state *s)
         /* The on-screen controls, as the first controller too (src/android/). */
         gvr_touch_add(&s->buttons, s->analog, s->thumb);
 #endif
-        apply_script(s);
     }
     {   /* The options overlay keeps the game's input while it is open. */
         bool any = s->buttons != 0;

@@ -38,7 +38,8 @@ yet. Android comes later.
   headphones or 5.1 surround, and a master volume.
 - **Controls:** controllers with vibration, keyboard and mouse (the mouse
   aims; left click shoots, right click jumps), every button rebindable,
-  inverted aiming (Invert Y).
+  inverted aiming (Invert Y), and the aim can stay where you leave it
+  instead of springing back (Look spring).
   Optional modern controls (experimental): the left stick moves and strafes
   and the right stick turns all the way round.
 - **Shader cache:** shaders are built while you play the first time and

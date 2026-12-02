@@ -127,15 +127,15 @@ static int nitems(void)
 
 /* The Controls page: a line per Xbox button, then these two. While a line
  * waits for its new key or controller button, capture is set. */
-enum { CTL_STICKS = GVR_IN_COUNT, CTL_INVERT, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
+enum { CTL_STICKS = GVR_IN_COUNT, CTL_INVERT, CTL_SPRING, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
 
 /* The Controls panel, and where its line i is (drawn and clicked alike). */
 #define CTL_W  38.0f
-#define CTL_Y0 0.5f
-#define CTL_H  29.25f
+#define CTL_Y0 0.25f
+#define CTL_H  29.5f
 static float ctl_row_y(int i)
 {
-    return CTL_Y0 + 4.75f + (float)i + (i >= GVR_IN_COUNT ? 0.25f : 0.0f);
+    return CTL_Y0 + 4.5f + (float)i;
 }
 static bool controls, capture;
 
@@ -497,6 +497,8 @@ static void control_act(int a, int dir)
         st->modern_sticks = !st->modern_sticks;
     } else if (selected == CTL_INVERT) {
         st->invert_aim = !st->invert_aim;
+    } else if (selected == CTL_SPRING) {
+        st->look_spring = !st->look_spring;
     } else if (selected == CTL_MOUSE) {
         st->mouse_aim = !st->mouse_aim;
     } else if (selected == CTL_MSPEED) {
@@ -903,6 +905,9 @@ static void draw_controls(void)
         } else if (i == CTL_INVERT) {
             /* src/guest/modern_sticks.c: the right stick's y, the mouse's too */
             snprintf(line, sizeof line, "%-9s %s", "Invert Y", gvr_settings_get()->invert_aim ? "On" : "Off");
+        } else if (i == CTL_SPRING) {
+            /* input_hle.c: Off holds the aim where the right stick left it */
+            snprintf(line, sizeof line, "%-9s %s", "Look spring", gvr_settings_get()->look_spring ? "On" : "Off");
         } else if (i == CTL_MOUSE) {
             snprintf(line, sizeof line, "%-9s %s", "Mouse aim", gvr_settings_get()->mouse_aim ? "On" : "Off");
         } else if (i == CTL_MSPEED) {

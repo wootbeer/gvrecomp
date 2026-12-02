@@ -377,7 +377,7 @@ static void hud_menu_log(void)
     static int n;
     bool now = hud_menu();
 
-    if (now == was || !gvr_settings_get()->hud_edges || gvr_widescreen_ratio() <= 16.0f / 9.0f + 0.01f)
+    if (now == was || !gvr_settings_get()->hud_edges || !gvr_widescreen_active())
         return;
     was = now;
     if (n++ < 40)
@@ -2367,14 +2367,19 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
          * panel (the left gauge turns into it) dims the screen and is HUD,
          * and taken for a menu after 20 frames it jumped in view from the
          * left edge back to the 4:3 layout. The map (White) dims at alpha
-         * 0xC0 and is centred, so it stays where it is without. */
+         * 0xC0 and is centred, so it stays where it is without. A
+         * textured one added on (destination blend ONE) or translucent is
+         * a glow over the play screen, not a menu's picture: looking up at
+         * the sky took the HUD back to 4:3. */
         bool fade = false, opaque = (c >> 24) >= 0xF0;
+        bool glow = st.tex[0] && RS(RS_ALPHABLENDENABLE) && (RS(RS_DESTBLEND) == 1 || !opaque);
         if (!st.tex[0] && dark && b[1] <= 0.5f && b[3] >= (float)rth - 1.5f) {
             int alpha = (int)(c >> 24);
             fade = hud_dark_before >= 0 && alpha < hud_dark_before;
             hud_dark_frame = alpha;
         }
-        if (b[1] <= 0.5f && b[3] >= (float)rth - 1.5f && !hud_backdrop_frame && !fade && (st.tex[0] || (dark && opaque))) {
+        if (b[1] <= 0.5f && b[3] >= (float)rth - 1.5f && !hud_backdrop_frame && !fade && !glow &&
+            (st.tex[0] || (dark && opaque))) {
             hud_backdrop_frame = true;
             snprintf(hud_menu_why, sizeof hud_menu_why, "a full-screen sprite, %u vertices, texture %08x, color %08x",
                      count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u, c);

@@ -7,6 +7,8 @@
 - **Invert Y:** F1 > Controls > Invert Y swaps up and down for aiming,
   on the right stick and the mouse, in play (menus are left as they are).
   The original game has no such option.
+- **Look spring:** F1 > Controls > Look spring Off keeps the aim where you
+  leave it with the right stick, instead of springing back to the middle.
 
 ### Fixed
 
@@ -21,6 +23,8 @@
   (issue 2).
 - **Widescreen:** the gray reticle's side brackets sometimes jumped out
   to the screen's edges.
+- **Widescreen:** looking up at the sky sometimes put the HUD back in the
+  4:3 layout.
 
 ## v0.1.0 (alpha)
 
