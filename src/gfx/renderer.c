@@ -86,10 +86,20 @@ static int sc(int v)
  * with everything else. Read by choose_quality. */
 static bool shadow_native;
 
+/* Shadow maps' (depth-only targets') scale: at most 4x the game's size,
+ * whatever the render scale, and 1 with Shadows: Low. From Jedi
+ * Starfighter Recomp: its 2048x1024 map at 6x was 12288x6144 (about 300
+ * MB) and an AMD driver timed out. The viewport and scissor follow each
+ * target's own scale (pw / w), so nothing else changes. */
+static float shadow_scale(void)
+{
+    return shadow_native ? 1.0f : SDL_min(rscale, 4.0f);
+}
+
 /* A target's size in our pixels. */
 static uint32_t target_px(uint32_t v, bool depth_only)
 {
-    return depth_only && shadow_native ? v : (uint32_t)sc((int)v);
+    return depth_only ? (uint32_t)lroundf((float)v * shadow_scale()) : (uint32_t)sc((int)v);
 }
 static SDL_GPUSampleCount sample_count = SDL_GPU_SAMPLECOUNT_1;
 static SDL_GPUTexture *frame_ms;
