@@ -8,10 +8,10 @@
  * y still aims up and down.
  *
  * The game reads the pad as six floats in -1..1 (left x, left y with up
- * negative, right x, right y and two more), made from the pad's whole
- * numbers by 0x00013AA0. There the left stick becomes straight forward
- * (or straight back, for the rear half) as far as it is pushed, and the
- * right x becomes the left x, the turn. The movement states then set the
+ * negative, right x, two more, right y with up negative), made from the
+ * pad's whole numbers by 0x00013AA0. There the left stick becomes
+ * straight forward (or straight back, for the rear half) as far as it is
+ * pushed, and the right x becomes the left x, the turn. The movement states then set the
  * player's velocity (+0x10 of its motion object, a vector a frame) along
  * the heading at the game's own speed, acceleration and momentum. The
  * physics step (0x000212F0: the move, walls and floors) gets that velocity
@@ -23,6 +23,9 @@
  *
  * Only while the player's physics runs (in play, not in the menus or the
  * pause screen) are the sticks changed; the menus read them as they are.
+ *
+ * Invert Y (F1 > Controls, either sticks setting) swaps the right stick's
+ * up and down, where the game reads it, below.
  */
 
 #include "recomp_types.h"
@@ -34,6 +37,7 @@
 #define AXIS_LX      0u
 #define AXIS_LY      4u
 #define AXIS_RX      8u
+#define AXIS_RY      20u
 #define PLAYER       0x002393D8u    /* the player's character (+8: its motion object) */
 #define MO_VELOCITY  0x10u          /* x, y, z a frame */
 #define MO_FORWARD   0x20u          /* the heading: (sin, 0, cos) */
@@ -51,7 +55,13 @@ void sub_00013AA0(void)
     uint32_t out = g_ecx;
 
     sub_00013AA0_gen();
-    if (out != PAD_FLOATS || !gvr_settings_get()->modern_sticks)
+    if (out != PAD_FLOATS)
+        return;
+    /* Invert Y (F1 > Controls): GunValkyrie has no such option. The mouse
+     * moves the right stick (input_hle.c), so it is inverted with it. */
+    if (gvr_settings_get()->invert_aim)
+        MEMF(out + AXIS_RY) = -MEMF(out + AXIS_RY);
+    if (!gvr_settings_get()->modern_sticks)
         return;
     if (in_play <= 0)
         return;

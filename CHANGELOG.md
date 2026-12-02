@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- **Invert Y:** F1 > Controls > Invert Y swaps up and down for aiming,
+  on the right stick and the mouse. The original game has no such option.
+
 ## v0.1.0 (alpha)
 
 The first release. The game plays on Windows from the start through the

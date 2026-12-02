@@ -127,7 +127,16 @@ static int nitems(void)
 
 /* The Controls page: a line per Xbox button, then these two. While a line
  * waits for its new key or controller button, capture is set. */
-enum { CTL_STICKS = GVR_IN_COUNT, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
+enum { CTL_STICKS = GVR_IN_COUNT, CTL_INVERT, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
+
+/* The Controls panel, and where its line i is (drawn and clicked alike). */
+#define CTL_W  38.0f
+#define CTL_Y0 0.5f
+#define CTL_H  29.25f
+static float ctl_row_y(int i)
+{
+    return CTL_Y0 + 4.75f + (float)i + (i >= GVR_IN_COUNT ? 0.25f : 0.0f);
+}
 static bool controls, capture;
 
 static bool open_, dirty = true, swallow;
@@ -486,6 +495,8 @@ static void control_act(int a, int dir)
 
     if (selected == CTL_STICKS) {
         st->modern_sticks = !st->modern_sticks;
+    } else if (selected == CTL_INVERT) {
+        st->invert_aim = !st->invert_aim;
     } else if (selected == CTL_MOUSE) {
         st->mouse_aim = !st->mouse_aim;
     } else if (selected == CTL_MSPEED) {
@@ -644,9 +655,9 @@ static void click(SDL_WindowID id, float x, float y, bool touch)
     col = x / cell_w;
     row = y / cell_h;
     if (controls) {
-        const float w = 38, x0 = (cols - w) / 2, y0 = 0.75f;
+        const float w = CTL_W, x0 = (cols - w) / 2;
         for (i = 0; i < CTL_COUNT; i++) {
-            float ry = y0 + 5 + i * 1.0f + (i >= GVR_IN_COUNT ? 0.75f : 0);
+            float ry = ctl_row_y(i);
             if (col >= x0 && col < x0 + w && row >= ry - 0.0625f && row < ry + 1.0625f)
                 break;
         }
@@ -871,13 +882,13 @@ static void help(float col, float row, int cols, const char *s)
 static void draw_controls(void)
 {
     const gvr_binding *b = gvr_input_bindings();
-    const float w = 38, x0 = (cols - w) / 2, y0 = 0.5f, h = 29.25f;
+    const float w = CTL_W, x0 = (cols - w) / 2, y0 = CTL_Y0, h = CTL_H;
 
     frame(x0, y0, w, h, "CONTROLS");
     COLOR(COL_DIM);
     text(x0 + 3, y0 + 3.5f, "button    key       pad       mouse");
     for (int i = 0; i < CTL_COUNT; i++) {
-        float y = y0 + 5 + i * 1.0f + (i >= GVR_IN_COUNT ? 0.75f : 0);
+        float y = ctl_row_y(i);
         char line[64];
         if (i < GVR_IN_COUNT) {
             const char *k = b[i].key != SDL_SCANCODE_UNKNOWN ? SDL_GetScancodeName(b[i].key) : "-";
@@ -889,6 +900,9 @@ static void draw_controls(void)
             /* src/guest/modern_sticks.c */
             snprintf(line, sizeof line, "%-9s %s", "Sticks",
                      gvr_settings_get()->modern_sticks ? "Modern (experimental)" : "Original");
+        } else if (i == CTL_INVERT) {
+            /* src/guest/modern_sticks.c: the right stick's y, the mouse's too */
+            snprintf(line, sizeof line, "%-9s %s", "Invert Y", gvr_settings_get()->invert_aim ? "On" : "Off");
         } else if (i == CTL_MOUSE) {
             snprintf(line, sizeof line, "%-9s %s", "Mouse aim", gvr_settings_get()->mouse_aim ? "On" : "Off");
         } else if (i == CTL_MSPEED) {

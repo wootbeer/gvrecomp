@@ -37,7 +37,8 @@ yet. Android comes later.
 - **Sound:** 3D positional audio through HRTF filters on stereo speakers,
   headphones or 5.1 surround, and a master volume.
 - **Controls:** controllers with vibration, keyboard and mouse (the mouse
-  aims; left click shoots, right click jumps), every button rebindable.
+  aims; left click shoots, right click jumps), every button rebindable,
+  inverted aiming (Invert Y).
   Optional modern controls (experimental): the left stick moves and strafes
   and the right stick turns all the way round.
 - **Shader cache:** shaders are built while you play the first time and

@@ -276,8 +276,9 @@ default.xbe's (the only one recognised).
 ## Sticks and turning
 
 - 0x00013AA0 makes the pad's six axes into floats in -1..1 (eax: the
-  whole numbers, ecx: the floats; plain `ret`): left x, left y, right x,
-  right y and two more. Port 1's are at 0x00233F10 (in the input object
+  whole numbers, ecx: the floats; plain `ret`): left x, left y (up -1),
+  right x, two more, right y (up -1); seen with the test script's sticks.
+  Port 1's are at 0x00233F10 (in the input object
   at 0x00233EC0, whose pointer is at 0x00233CA0); copies at +0x60 and,
   for the right x, at 0x002341E4 and 0x002343D4.
 - The left x turns the player: in the movement states (0x0005B630 and its
