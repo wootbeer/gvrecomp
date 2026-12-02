@@ -37,14 +37,16 @@ yet. Android comes later.
 - **Sound:** 3D positional audio through HRTF filters on stereo speakers,
   headphones or 5.1 surround, and a master volume.
 - **Controls:** controllers with vibration, keyboard and mouse (the mouse
-  aims; left click shoots, right click jumps), every button rebindable.
+  aims; left click shoots, right click jumps), every button rebindable,
+  inverted aiming (Invert Y), and the aim can stay where you leave it
+  instead of springing back (Look spring).
   Optional modern controls (experimental): the left stick moves and strafes
   and the right stick turns all the way round.
 - **Shader cache:** shaders are built while you play the first time and
   saved for next time.
 - **Extras:** skip the boot logos or the launcher, an FPS counter,
   fullscreen (Alt+Enter), portable by default, every setting on the command
-  line.
+  line, and cheats for testing (start at any mission, god mode).
 - **Easy setup:** point the launcher at your disc image or game folder.
   No runtimes to install.
 - **Crash and freeze reports** written to a log, to attach to bug reports.

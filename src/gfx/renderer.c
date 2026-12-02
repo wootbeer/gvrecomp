@@ -86,10 +86,20 @@ static int sc(int v)
  * with everything else. Read by choose_quality. */
 static bool shadow_native;
 
+/* Shadow maps' (depth-only targets') scale: at most 4x the game's size,
+ * whatever the render scale, and 1 with Shadows: Low. From Jedi
+ * Starfighter Recomp: its 2048x1024 map at 6x was 12288x6144 (about 300
+ * MB) and an AMD driver timed out. The viewport and scissor follow each
+ * target's own scale (pw / w), so nothing else changes. */
+static float shadow_scale(void)
+{
+    return shadow_native ? 1.0f : SDL_min(rscale, 4.0f);
+}
+
 /* A target's size in our pixels. */
 static uint32_t target_px(uint32_t v, bool depth_only)
 {
-    return depth_only && shadow_native ? v : (uint32_t)sc((int)v);
+    return depth_only ? (uint32_t)lroundf((float)v * shadow_scale()) : (uint32_t)sc((int)v);
 }
 static SDL_GPUSampleCount sample_count = SDL_GPU_SAMPLECOUNT_1;
 static SDL_GPUTexture *frame_ms;
@@ -811,6 +821,15 @@ bool gvr_gfx_draw_fvf(const gvr_draw *d, const gvr_gpu_fvf *g, uint32_t nv,
     c->vsh_index_count = ni;
     F->nindices += ni;
     return true;
+}
+
+/* Whether the window has the keyboard and controller focus (events, main
+ * thread); read by the game's input (input_hle.c). */
+static SDL_AtomicInt window_focused = { 1 };
+
+bool gvr_gfx_window_focused(void)
+{
+    return SDL_GetAtomicInt(&window_focused) != 0;
 }
 
 bool gvr_gfx_capturing(void)
@@ -2355,12 +2374,19 @@ static tex_slot texture_for(const gvr_tex_ref *t)
     }
     if (g && g->last_used == frames)
         { slot.tex = g->tex; return slot; }      /* already checked this frame */
+    gtex *retry = NULL;
+    if (g && !g->tex) {                         /* not made last time: try again in its place */
+        retry = g;
+        g = NULL;
+    }
     /* The CPU view of a resource is Data | 0x80000000, as D3D computes it. */
     src = (const uint8_t *)((uintptr_t)(t->data | 0x80000000u) + g_xbox_mem_offset);
     levels = info.known && !tex_level0 ? gvr_xtex_level_count(&info) : 1;
     if (!g) {
         SDL_GPUTextureCreateInfo ti;
-        if (ntextures == MAX_TEXTURES) {
+        if (retry) {
+            g = retry;
+        } else if (ntextures == MAX_TEXTURES) {
             /* Full (a long session, each level's textures at addresses the
              * last level's had): the one unused longest takes this one's
              * place, if no frame still on its way to the screen uses it. */
@@ -2394,6 +2420,15 @@ static tex_slot texture_for(const gvr_tex_ref *t)
         ti.layer_count_or_depth = 1;
         ti.num_levels = levels;
         g->tex = SDL_CreateGPUTexture(dev, &ti);
+        if (!g->tex) {
+            /* The driver said no (out of memory, say): drawn without it,
+             * its uploads skipped (check_textures), tried again when next
+             * used. An upload into it crashed in SDL. */
+            static uint32_t n_failed;
+            if (n_failed++ < 8)
+                SDL_Log("gfx: texture %08x %ux%u (%u levels) could not be made: %s", t->data, info.width,
+                        info.height, levels, SDL_GetError());
+        }
         if (g->bc) {
             static uint32_t n_bc;
             if (n_bc++ < 4)
@@ -2502,7 +2537,7 @@ static void check_textures(uint8_t **staging, uint32_t *staging_len, uint32_t *s
         uint32_t levels = checks[i].levels;
         uint64_t h = checks[i].hash;
 
-        if ((g->uploaded && g->hash == h && !tex_always) || *nups + (int)levels > MAX_UPLOADS)
+        if ((g->uploaded && g->hash == h && !tex_always) || *nups + (int)levels > MAX_UPLOADS || !g->tex)
             continue;
         /* Every mip level: sampled with only level 0, distant textures
          * shimmered and looked grainy. */
@@ -4056,6 +4091,8 @@ static void upload_frame(SDL_GPUCommandBuffer *cmd)
         for (int i = 0; i < nups; i++) {
             SDL_GPUTextureTransferInfo src;
             SDL_GPUTextureRegion dst;
+            if (!ups[i].t->tex)
+                continue;
             SDL_zero(src);
             src.transfer_buffer = tb;
             src.offset = tex_off + ups[i].offset;
@@ -5204,6 +5241,8 @@ bool gvr_gfx_pump_events(void)
             mouse_released = true;      /* Escape gives the mouse back */
         if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_WINDOW_FOCUS_LOST)
             mouse_released = false;     /* a click (or coming back) takes it again */
+        if (ev.type == SDL_EVENT_WINDOW_FOCUS_GAINED || ev.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+            SDL_SetAtomicInt(&window_focused, ev.type == SDL_EVENT_WINDOW_FOCUS_GAINED);
         /* Remember the window (saved when the game closes, see note_quit):
          * its place and size when neither fullscreen nor maximized. */
         if ((ev.type == SDL_EVENT_WINDOW_MOVED || ev.type == SDL_EVENT_WINDOW_RESIZED ||

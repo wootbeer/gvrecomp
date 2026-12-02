@@ -1,5 +1,36 @@
 # Changelog
 
+## v0.1.1 (alpha)
+
+### Added
+
+- **Invert Y:** F1 > Controls > Invert Y swaps up and down for aiming,
+  on the right stick and the mouse, in play (menus are left as they are).
+  The original game has no such option.
+- **Cheats (for testing):** F1 > Gameplay > Cheats. Start mission makes
+  New Game start at the mission you pick (1 to 25); God mode makes hits
+  take no health.
+- **Look spring:** F1 > Controls > Look spring Off keeps the aim where you
+  leave it with the right stick, instead of springing back to the middle.
+
+### Fixed
+
+- A rare crash while the game started on Linux and Steam Deck (two
+  threads searching a folder at once).
+- A crash when the graphics driver could not make a texture (seen during
+  the boot logos on an AMD card): the texture is left out and tried again,
+  and the log says why the driver refused.
+- Menus kept scrolling by themselves after the window lost focus (a
+  controller's stick or the mouse's held aim).
+- **Widescreen:** some objects (the pillars' bases in stage 3) stood away
+  from the rest of the scene, jumping as you shot; and a piece of the ring
+  round the portrait sat apart from it when an item's picture showed
+  (issue 2).
+- **Widescreen:** the gray reticle's side brackets sometimes jumped out
+  to the screen's edges.
+- **Widescreen:** looking up at the sky sometimes put the HUD back in the
+  4:3 layout.
+
 ## v0.1.0 (alpha)
 
 The first release. The game plays on Windows from the start through the

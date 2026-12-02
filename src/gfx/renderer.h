@@ -287,6 +287,8 @@ bool gvr_gfx_draw_fvf(const gvr_draw *d, const gvr_gpu_fvf *g, uint32_t nv,
 
 /* The frame being recorded will be captured (F12 or GVR_CAPTURE). */
 bool gvr_gfx_capturing(void);
+/* The window has the input focus (the game then sees no input without it). */
+bool gvr_gfx_window_focused(void);
 
 /* Nanoseconds spent finding, hashing and decoding textures since the last
  * call (the game thread's timing log, d3d_hle.c). */

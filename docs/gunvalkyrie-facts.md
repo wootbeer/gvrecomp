@@ -266,7 +266,11 @@ default.xbe's (the only one recognised).
 - The dash sizes its picture's area of the render target from the
   projection it reads back through CMGameGL's GetTransform (virtual,
   0x00154B20: object, state, out, transposed; state 1 returns the setter's
-  copy at 0x00271298): 512 wide by 512 * m00 / m11 high, 384 at 4:3.
+  copy at 0x00271298): 512 wide by 512 * m00 / m11 high, 384 at 4:3
+  (0x000636D0, the call returning to 0x000636E7). The vertex programs'
+  projection constants are read back the same way (0x0014E930, returning
+  to 0x0014E971 and its neighbours), so only the dash's read may be
+  given the unwidened projection.
 - The dash's view comes from the camera's setter too (x scale 0.75 at
   16:9, y 1.78 = 512/288), with the projection's w column scaled to 0.77
   (a zoom: x and y effectively / 0.77). CMGameGL's transform call is
@@ -276,8 +280,9 @@ default.xbe's (the only one recognised).
 ## Sticks and turning
 
 - 0x00013AA0 makes the pad's six axes into floats in -1..1 (eax: the
-  whole numbers, ecx: the floats; plain `ret`): left x, left y, right x,
-  right y and two more. Port 1's are at 0x00233F10 (in the input object
+  whole numbers, ecx: the floats; plain `ret`): left x, left y (up -1),
+  right x, two more, right y (up -1); seen with the test script's sticks.
+  Port 1's are at 0x00233F10 (in the input object
   at 0x00233EC0, whose pointer is at 0x00233CA0); copies at +0x60 and,
   for the right x, at 0x002341E4 and 0x002343D4.
 - The left x turns the player: in the movement states (0x0005B630 and its
@@ -304,3 +309,22 @@ default.xbe's (the only one recognised).
   left x (the turn), and the physics step gets the velocity turned by the
   stick's angle and turned back after. Seen in the cloud: strafes at the
   walking speed, momentum keeps its direction.
+
+## Game state and missions
+
+- The game's state is at 0x00200B28 (its pointer at 0x00233D90): +0 the
+  mission (1..25, stage files `st%02d_*` from 0x0004C390; 16 loads
+  `st01`), +8 a copy, +0x18 the title's choice.
+- The title's menu (0x00138CAD) walks a table at 0x001EDA98 of eight
+  developer entries (New Game, Load Game, Option, Challenge, Briefing,
+  Stage Select, Map Edit, Demo); the retail menu offers the first two or
+  three. 0x00064280 maps the choice to the next scene: New Game sets the
+  mission to 16 and goes to its briefing (scene 14); Stage Select's scene
+  (0x0C) loops forever drawing an empty list in the retail game.
+- Health: the player's character (0x002393D8) +0xA44, a whole number,
+  500 at mission 2's start, down 10 or 60 a hit; +0xA48 and +0xA4C hold
+  400. The HUD keeps a copy (health, shown health, the most: 500). Hits
+  also count up the game state's +0x98; shots fired its +0x84.
+- GVP (the money for parts, "Your GVP will be used to buy parts") is not
+  found yet: not in the game state's first 0x400 bytes at a mission's
+  start.

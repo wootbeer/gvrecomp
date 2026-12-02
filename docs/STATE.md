@@ -1,6 +1,6 @@
 # Current state
 
-v0.1.0, the first public release (alpha). The game recompiles (12,258
+v0.1.1 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
 functions, 0 failed) and plays on Windows from the start through the
 first stages, with sound, widescreen, frame interpolation and the F1
 menu; nobody has played it through yet. Linux builds and runs (every
@@ -11,9 +11,10 @@ the project is set up, never built. Facts about the game:
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0050 (0001-0048 as Mad Dash Recomp's; 0049
+  xboxrecomp and patches 0001-0051 (0001-0048 as Mad Dash Recomp's; 0049
   NtAllocateVirtualMemory hands out whole pages, 0050 NtWriteFile answers
-  STATUS_PENDING on an asynchronous handle). `.data`, `EFFDATA` and
+  STATUS_PENDING on an asynchronous handle, 0051 the directory search's
+  lock set up once). `.data`, `EFFDATA` and
   `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump
   hash and the section layout (keep the two in step).

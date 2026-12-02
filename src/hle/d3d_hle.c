@@ -377,7 +377,7 @@ static void hud_menu_log(void)
     static int n;
     bool now = hud_menu();
 
-    if (now == was || !gvr_settings_get()->hud_edges || gvr_widescreen_ratio() <= 16.0f / 9.0f + 0.01f)
+    if (now == was || !gvr_settings_get()->hud_edges || !gvr_widescreen_active())
         return;
     was = now;
     if (n++ < 40)
@@ -2269,10 +2269,15 @@ static bool hud_in_panel(const float b[4], float *side)
  * reticle (its brackets at x 148 and 476 of 640, mirrored about the
  * middle, its centre and top and bottom bars) and the CAUTION sign, and by
  * the batch's middle the reticle went out to the right with the gauge.
- * Quads that touch or overlap make one piece; a piece wholly within the
- * middle 60 % of the screen is the reticle's and stays in the middle, any
- * other goes to the side its own middle is on. Per vertex, in
- * hud_vertex_anchor, when the pieces differ. */
+ * Quads that touch or overlap make one piece. A batch with a centred piece
+ * (its middle in the middle 10 % of the screen: the reticle's centre) is
+ * the reticle's: its pieces within the middle 60 % stay in the middle
+ * (the side brackets at 148..164 and 476..492, the bars, markers that
+ * come and go, CAUTION) and the rest go to their side (the gauge). In any
+ * other batch every piece goes to the side its own middle is on: a lone
+ * piece of the ring round the portrait (its top, as an item's picture
+ * shows) reached into the middle 60 % and stayed there, apart from the
+ * ring. Per vertex, in hud_vertex_anchor, when the pieces differ. */
 static void hud_split_quads(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, int rtw)
 {
     enum { Q = HUD_SPLIT_MAX / 4 };
@@ -2304,10 +2309,16 @@ static void hud_split_quads(uint32_t base, uint32_t stride, uint32_t first, uint
             gb[group[i]][c] = SDL_min(gb[group[i]][c], qb[i][c]);
             gb[group[i]][c + 2] = SDL_max(gb[group[i]][c + 2], qb[i][c + 2]);
         }
+    bool reticle = false;
+    float w = (float)rtw;
+    for (int g = 0; g < nq; g++) {
+        float mid = (gb[g][0] + gb[g][2]) * 0.5f;
+        reticle |= gb[g][2] >= gb[g][0] && mid >= w * 0.45f && mid <= w * 0.55f;
+    }
     for (int g = 0; g < nq; g++)
         if (gb[g][2] >= gb[g][0])
-            side[g] = gb[g][0] >= (float)rtw * 0.2f && gb[g][2] <= (float)rtw * 0.8f ? 0.0f
-                                                                                    : hud_side(gb[g][0], gb[g][2], rtw);
+            side[g] = reticle && gb[g][0] >= w * 0.2f && gb[g][2] <= w * 0.8f ? 0.0f
+                                                                           : hud_side(gb[g][0], gb[g][2], rtw);
     for (int i = 1; i < nq; i++)
         differ |= side[group[i]] != side[group[0]];
     if (!differ)
@@ -2356,14 +2367,19 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
          * panel (the left gauge turns into it) dims the screen and is HUD,
          * and taken for a menu after 20 frames it jumped in view from the
          * left edge back to the 4:3 layout. The map (White) dims at alpha
-         * 0xC0 and is centred, so it stays where it is without. */
+         * 0xC0 and is centred, so it stays where it is without. A
+         * textured one added on (destination blend ONE) or translucent is
+         * a glow over the play screen, not a menu's picture: looking up at
+         * the sky took the HUD back to 4:3. */
         bool fade = false, opaque = (c >> 24) >= 0xF0;
+        bool glow = st.tex[0] && RS(RS_ALPHABLENDENABLE) && (RS(RS_DESTBLEND) == 1 || !opaque);
         if (!st.tex[0] && dark && b[1] <= 0.5f && b[3] >= (float)rth - 1.5f) {
             int alpha = (int)(c >> 24);
             fade = hud_dark_before >= 0 && alpha < hud_dark_before;
             hud_dark_frame = alpha;
         }
-        if (b[1] <= 0.5f && b[3] >= (float)rth - 1.5f && !hud_backdrop_frame && !fade && (st.tex[0] || (dark && opaque))) {
+        if (b[1] <= 0.5f && b[3] >= (float)rth - 1.5f && !hud_backdrop_frame && !fade && !glow &&
+            (st.tex[0] || (dark && opaque))) {
             hud_backdrop_frame = true;
             snprintf(hud_menu_why, sizeof hud_menu_why, "a full-screen sprite, %u vertices, texture %08x, color %08x",
                      count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u, c);
@@ -2420,16 +2436,21 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
             hud_panels[hud_panel_count++].side = *anchor;
         }
     }
-    {   /* GVR_HUD_LOG=frame: each HUD draw's bounds and side, 4000 lines from that frame */
+    {   /* GVR_HUD_LOG=frame, or an F12 capture: each HUD draw's bounds and side */
         static int n;
         const char *at = SDL_getenv("GVR_HUD_LOG");
-        if (at && n < 4000 && gvr_gfx_frame_count() >= (uint64_t)SDL_strtoull(at, NULL, 10)) {
+        if ((at && n < 4000 && gvr_gfx_frame_count() >= (uint64_t)SDL_strtoull(at, NULL, 10)) ||
+            gvr_gfx_capturing()) {
             n++;
             SDL_Log("hud: frame %llu, %u vertices, texture %08x, x %.0f..%.0f, y %.0f..%.0f, side %.0f",
                     (unsigned long long)gvr_gfx_frame_count(), count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u,
                     b[0], b[2], b[1], b[3], *anchor);
-            for (uint32_t q = 0; hud_split && q < count; q += 4)
-                SDL_Log("hud:   quad %u side %.0f", q / 4, hud_vertex_anchor[q]);
+            for (uint32_t q = 0; hud_split && q < count; q += 4) {
+                float qb[4];
+                hud_sprite(base, stride, first + q, 4, qb);
+                SDL_Log("hud:   quad %u x %.0f..%.0f y %.0f..%.0f side %.0f", q / 4, qb[0], qb[2], qb[1], qb[3],
+                        hud_vertex_anchor[q]);
+            }
         }
     }
 }

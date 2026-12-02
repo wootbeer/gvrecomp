@@ -45,8 +45,12 @@ typedef struct gvr_settings {
     bool win_maximized;
     bool mouse_aim;         /* the mouse is the right stick, the aim (input_hle.c) */
     int  mouse_speed;       /* 10-400 % */
+    bool god_mode;          /* the player's health kept full (src/guest/cheats.c) */
+    int  start_mission;     /* 0 off, else New Game starts at that mission (src/guest/start_mission.c) */
     bool skip_logos;        /* a press during the boot logos goes to the title (src/guest/intro_skip.c) */
     bool modern_sticks;     /* the left stick strafes, the right turns (src/guest/modern_sticks.c) */
+    bool invert_aim;        /* the right stick's (and the mouse's) up and down swapped (the same file) */
+    bool look_spring;       /* the aim springs back when the right stick is let go (off: held, input_hle.c) */
     bool skip_launcher;     /* start the game without the launcher (src/main.c; Shift held shows it) */
     int  rumble;            /* controller vibration strength, 0-100 % (src/hle/input_hle.c) */
     int  touch_buttons;     /* Android: GVR_TOUCH_*, when the on-screen controls show (src/android/) */

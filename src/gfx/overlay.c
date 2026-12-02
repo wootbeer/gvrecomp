@@ -30,21 +30,22 @@
 #endif
 
 enum { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS, ITEM_VOLUME,
-       ITEM_FPS, ITEM_BUILDING, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
+       ITEM_FPS, ITEM_BUILDING, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_LOGOS, ITEM_MISSION, ITEM_GOD, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
        ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_ABOUT, ITEM_CONTROLS, ITEM_CLOSE, ITEM_QUIT,
        /* the launcher's own */
        ITEM_START, ITEM_PICK, ITEM_GPU, ITEM_GPUDRV, ITEM_FULLSCREEN, ITEM_EXIT,
        /* Picture (present.frag) */
        ITEM_PIC_LOOK, ITEM_PIC_BLOOM, ITEM_PIC_BRIGHT, ITEM_PIC_CONTRAST, ITEM_PIC_GAMMA, ITEM_PIC_SAT, ITEM_PIC_RESET,
        /* links to the pages, and back */
-       ITEM_GO_DISPLAY, ITEM_GO_PICTURE, ITEM_GO_SOUND, ITEM_GO_GAMEPLAY, ITEM_GO_ADVANCED, ITEM_GO_TOUCH, ITEM_BACK,
+       ITEM_GO_DISPLAY, ITEM_GO_PICTURE, ITEM_GO_SOUND, ITEM_GO_GAMEPLAY, ITEM_GO_ADVANCED, ITEM_GO_TOUCH, ITEM_GO_CHEATS, ITEM_BACK,
        ITEM_COUNT };
 
 /* The menu is pages: a short main list (the game's, or the launcher's
  * before the game starts) of links, and a page per subject. */
-enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_PICTURE, PAGE_SOUND, PAGE_GAMEPLAY, PAGE_ADVANCED, PAGE_TOUCH, PAGE_COUNT };
+enum { PAGE_MAIN, PAGE_DISPLAY, PAGE_PICTURE, PAGE_SOUND, PAGE_GAMEPLAY, PAGE_ADVANCED, PAGE_TOUCH, PAGE_CHEATS,
+       PAGE_COUNT };
 static const char *page_names[PAGE_COUNT] = { "OPTIONS", "DISPLAY", "PICTURE", "SOUND", "GAMEPLAY", "ADVANCED",
-                                              "TOUCH" };
+                                              "TOUCH", "CHEATS" };
 
 #ifdef __ANDROID__
 /* Touch controls, a page of their own under Controls. */
@@ -81,7 +82,10 @@ static const int sound_items[] = { ITEM_VOLUME, ITEM_3D, ITEM_HRTF, ITEM_BACK };
 /* ITEM_LOGOS: src/guest/intro_skip.c. ITEM_RUMBLE scales what the game
  * asks for (XInputSetState, input_hle.c; the game's own Vibration switch
  * still turns it off). */
-static const int gameplay_items[] = { ITEM_RUMBLE, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_BACK };
+static const int gameplay_items[] = { ITEM_RUMBLE, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_GO_CHEATS, ITEM_BACK };
+/* Cheats, for testing (src/guest/start_mission.c, cheats.c): a page under
+ * Gameplay. */
+static const int cheats_items[] = { ITEM_MISSION, ITEM_GOD, ITEM_BACK };
 /* Android's on-screen controls (src/android/touch_controls.c). */
 static const int touch_items[] = { ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_BACK };
 #ifdef __ANDROID__
@@ -111,6 +115,7 @@ static const int *page_items(int *n)
     case PAGE_GAMEPLAY: return PAGE_OF(gameplay_items);
     case PAGE_ADVANCED: return launcher ? PAGE_OF(advanced_launcher) : PAGE_OF(advanced_game);
     case PAGE_TOUCH:    return PAGE_OF(touch_items);
+    case PAGE_CHEATS:   return PAGE_OF(cheats_items);
     default:            return launcher ? PAGE_OF(launcher_main) : PAGE_OF(game_main);
     }
 #undef PAGE_OF
@@ -127,7 +132,16 @@ static int nitems(void)
 
 /* The Controls page: a line per Xbox button, then these two. While a line
  * waits for its new key or controller button, capture is set. */
-enum { CTL_STICKS = GVR_IN_COUNT, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
+enum { CTL_STICKS = GVR_IN_COUNT, CTL_INVERT, CTL_SPRING, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
+
+/* The Controls panel, and where its line i is (drawn and clicked alike). */
+#define CTL_W  38.0f
+#define CTL_Y0 0.25f
+#define CTL_H  29.5f
+static float ctl_row_y(int i)
+{
+    return CTL_Y0 + 4.5f + (float)i;
+}
 static bool controls, capture;
 
 static bool open_, dirty = true, swallow;
@@ -325,9 +339,9 @@ static void go_page(int p)
 static void page_back(void)
 {
     static const int link[PAGE_COUNT] = { 0, ITEM_GO_DISPLAY, ITEM_GO_PICTURE, ITEM_GO_SOUND, ITEM_GO_GAMEPLAY,
-                                          ITEM_GO_ADVANCED, ITEM_GO_TOUCH };
+                                          ITEM_GO_ADVANCED, ITEM_GO_TOUCH, ITEM_GO_CHEATS };
     int from = page;
-    page = from == PAGE_PICTURE ? PAGE_DISPLAY : PAGE_MAIN;
+    page = from == PAGE_PICTURE ? PAGE_DISPLAY : from == PAGE_CHEATS ? PAGE_GAMEPLAY : PAGE_MAIN;
     selected = index_of(link[from]);
     dirty = true;
 }
@@ -386,6 +400,15 @@ static void change(int dir)
     case ITEM_SOFT:   s->soft_filter = !s->soft_filter; break;
     case ITEM_VOLUME: s->master_volume = SDL_clamp(s->master_volume + 5 * dir, 0, 100); break;
     case ITEM_LOGOS:  s->skip_logos = !s->skip_logos; break;
+    case ITEM_GOD:    s->god_mode = !s->god_mode; break;
+    case ITEM_MISSION: {    /* Off, 1..25; 16 is the game's own first mission */
+        int m = s->start_mission;
+        do
+            m = (m + 26 + dir) % 26;
+        while (m == 16);
+        s->start_mission = m;
+        break;
+    }
     case ITEM_LAUNCHER: s->skip_launcher = !s->skip_launcher; break;
     case ITEM_VSYNC:  s->vsync = (s->vsync + (dir < 0 ? 2 : 1)) % 3; break;
     case ITEM_SHADOWS: s->shadow_original = !s->shadow_original; break;
@@ -436,6 +459,7 @@ static void change(int dir)
     case ITEM_GO_PICTURE:  if (dir > 0) go_page(PAGE_PICTURE); break;
     case ITEM_GO_SOUND:    if (dir > 0) go_page(PAGE_SOUND); break;
     case ITEM_GO_GAMEPLAY: if (dir > 0) go_page(PAGE_GAMEPLAY); break;
+    case ITEM_GO_CHEATS:   if (dir > 0) go_page(PAGE_CHEATS); break;
     case ITEM_GO_ADVANCED: if (dir > 0) go_page(PAGE_ADVANCED); break;
     case ITEM_GO_TOUCH:    if (dir > 0) go_page(PAGE_TOUCH); break;
     case ITEM_BACK:        if (dir > 0) page_back(); break;
@@ -486,6 +510,10 @@ static void control_act(int a, int dir)
 
     if (selected == CTL_STICKS) {
         st->modern_sticks = !st->modern_sticks;
+    } else if (selected == CTL_INVERT) {
+        st->invert_aim = !st->invert_aim;
+    } else if (selected == CTL_SPRING) {
+        st->look_spring = !st->look_spring;
     } else if (selected == CTL_MOUSE) {
         st->mouse_aim = !st->mouse_aim;
     } else if (selected == CTL_MSPEED) {
@@ -568,7 +596,7 @@ static bool is_link(int item)
     return item == ITEM_START || item == ITEM_EXIT || item == ITEM_CLOSE || item == ITEM_QUIT || item == ITEM_BACK ||
            item == ITEM_LSDLL || item == ITEM_GPUDRV || item == ITEM_ABOUT ||
            item == ITEM_PIC_RESET || item == ITEM_PICK || item == ITEM_GPU || item == ITEM_CONTROLS ||
-           (item >= ITEM_GO_DISPLAY && item <= ITEM_GO_TOUCH);
+           (item >= ITEM_GO_DISPLAY && item <= ITEM_GO_CHEATS);
 }
 static float cols = 40;     /* the layer's width in characters: more in 16:9 (drawn narrower) */
 static bool building;       /* shaders are being made: a note in a corner while playing */
@@ -644,9 +672,9 @@ static void click(SDL_WindowID id, float x, float y, bool touch)
     col = x / cell_w;
     row = y / cell_h;
     if (controls) {
-        const float w = 38, x0 = (cols - w) / 2, y0 = 0.75f;
+        const float w = CTL_W, x0 = (cols - w) / 2;
         for (i = 0; i < CTL_COUNT; i++) {
-            float ry = y0 + 5 + i * 1.0f + (i >= GVR_IN_COUNT ? 0.75f : 0);
+            float ry = ctl_row_y(i);
             if (col >= x0 && col < x0 + w && row >= ry - 0.0625f && row < ry + 1.0625f)
                 break;
         }
@@ -871,13 +899,13 @@ static void help(float col, float row, int cols, const char *s)
 static void draw_controls(void)
 {
     const gvr_binding *b = gvr_input_bindings();
-    const float w = 38, x0 = (cols - w) / 2, y0 = 0.5f, h = 29.25f;
+    const float w = CTL_W, x0 = (cols - w) / 2, y0 = CTL_Y0, h = CTL_H;
 
     frame(x0, y0, w, h, "CONTROLS");
     COLOR(COL_DIM);
     text(x0 + 3, y0 + 3.5f, "button    key       pad       mouse");
     for (int i = 0; i < CTL_COUNT; i++) {
-        float y = y0 + 5 + i * 1.0f + (i >= GVR_IN_COUNT ? 0.75f : 0);
+        float y = ctl_row_y(i);
         char line[64];
         if (i < GVR_IN_COUNT) {
             const char *k = b[i].key != SDL_SCANCODE_UNKNOWN ? SDL_GetScancodeName(b[i].key) : "-";
@@ -889,6 +917,12 @@ static void draw_controls(void)
             /* src/guest/modern_sticks.c */
             snprintf(line, sizeof line, "%-9s %s", "Sticks",
                      gvr_settings_get()->modern_sticks ? "Modern (experimental)" : "Original");
+        } else if (i == CTL_INVERT) {
+            /* src/guest/modern_sticks.c: the right stick's y, the mouse's too */
+            snprintf(line, sizeof line, "%-9s %s", "Invert Y", gvr_settings_get()->invert_aim ? "On" : "Off");
+        } else if (i == CTL_SPRING) {
+            /* input_hle.c: Off holds the aim where the right stick left it */
+            snprintf(line, sizeof line, "%-9s %s", "Look spring", gvr_settings_get()->look_spring ? "On" : "Off");
         } else if (i == CTL_MOUSE) {
             snprintf(line, sizeof line, "%-9s %s", "Mouse aim", gvr_settings_get()->mouse_aim ? "On" : "Off");
         } else if (i == CTL_MSPEED) {
@@ -954,6 +988,13 @@ static float value_of(int item, char *v, size_t n)
                             return (s->pic_gamma - 50) / 150.0f;
     case ITEM_PIC_SAT:      snprintf(v, n, "%d%%", s->pic_saturation); return s->pic_saturation / 200.0f;
     case ITEM_LOGOS:  snprintf(v, n, "%s", s->skip_logos ? "On" : "Off"); break;
+    case ITEM_GOD:    snprintf(v, n, "%s", s->god_mode ? "On" : "Off"); break;
+    case ITEM_MISSION:
+        if (s->start_mission)
+            snprintf(v, n, "%d", s->start_mission);
+        else
+            snprintf(v, n, "Off");
+        break;
     case ITEM_LAUNCHER: snprintf(v, n, "%s", s->skip_launcher ? "On" : "Off"); break;
     case ITEM_VSYNC:  snprintf(v, n, "%s", s->vsync == GVR_VSYNC_OFF ? "Off" : s->vsync == GVR_VSYNC_FAST ? "Fast" : "On"); break;
     case ITEM_SHADOWS: snprintf(v, n, "%s", s->shadow_original ? "Low" : "High"); break;
@@ -1014,7 +1055,7 @@ static float value_of(int item, char *v, size_t n)
         break;
     }
     case ITEM_GO_DISPLAY: case ITEM_GO_PICTURE: case ITEM_GO_SOUND: case ITEM_GO_GAMEPLAY:
-    case ITEM_GO_ADVANCED: case ITEM_GO_TOUCH: case ITEM_CONTROLS:
+    case ITEM_GO_ADVANCED: case ITEM_GO_TOUCH: case ITEM_GO_CHEATS: case ITEM_CONTROLS:
         snprintf(v, n, ">"); break;
     }
     return -1.0f;
@@ -1043,6 +1084,8 @@ static const char *label_of(int item)
     case ITEM_PIC_SAT:      return "Saturation";
     case ITEM_PIC_RESET:    return "Reset picture";
     case ITEM_LOGOS:  return "Skip logos";
+    case ITEM_GOD:    return "God mode";
+    case ITEM_MISSION: return "Start mission";
     case ITEM_LAUNCHER: return "Skip launcher";
     case ITEM_VSYNC:  return "VSync";
     case ITEM_SHADOWS: return "Shadows";
@@ -1072,6 +1115,7 @@ static const char *label_of(int item)
     case ITEM_GO_PICTURE:  return "Picture";
     case ITEM_GO_SOUND:    return "Sound";
     case ITEM_GO_GAMEPLAY: return "Gameplay";
+    case ITEM_GO_CHEATS:   return "Cheats";
     case ITEM_GO_ADVANCED: return "Advanced";
     case ITEM_GO_TOUCH:    return "Touch controls";
     }
@@ -1108,6 +1152,8 @@ static const char *help_of(int item)
     case ITEM_PIC_SAT:      return "How strong the colors are.";
     case ITEM_PIC_RESET:    return "Back to the game's own picture.";
     case ITEM_LOGOS:  return "A press skips the boot logos.";
+    case ITEM_GOD:    return "Hits take no health. For testing.";
+    case ITEM_MISSION: return "New Game starts there. For testing.";
     case ITEM_LAUNCHER: return "Start at once. Shift: launcher.";
     case ITEM_VSYNC:  return "Fast/Off: more fps. Off tears.";
     case ITEM_SHADOWS: return "Low: lighter on the GPU.";
@@ -1170,7 +1216,8 @@ static const char *help_of(int item)
     case ITEM_GO_DISPLAY:  return "Resolution, aspect, window.";
     case ITEM_GO_PICTURE:  return "CRT look, brightness, color.";
     case ITEM_GO_SOUND:    return "Volume, stereo or 5.1.";
-    case ITEM_GO_GAMEPLAY: return "Launcher, rumble.";
+    case ITEM_GO_GAMEPLAY: return "Rumble, logos, launcher, cheats.";
+    case ITEM_GO_CHEATS:   return "For testing: start mission, god mode.";
     case ITEM_GO_ADVANCED: return "Frame generation and more.";
     case ITEM_GO_TOUCH:    return "On-screen buttons: when, size.";
     }
