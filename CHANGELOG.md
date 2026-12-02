@@ -10,6 +10,9 @@
 
 ### Fixed
 
+- A crash when the graphics driver could not make a texture (seen during
+  the boot logos on an AMD card): the texture is left out and tried again,
+  and the log says why the driver refused.
 - Menus kept scrolling by themselves after the window lost focus (a
   controller's stick or the mouse's held aim).
 - **Widescreen:** the view went back to 4:3, stretched, while the male

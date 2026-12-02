@@ -2364,12 +2364,19 @@ static tex_slot texture_for(const gvr_tex_ref *t)
     }
     if (g && g->last_used == frames)
         { slot.tex = g->tex; return slot; }      /* already checked this frame */
+    gtex *retry = NULL;
+    if (g && !g->tex) {                         /* not made last time: try again in its place */
+        retry = g;
+        g = NULL;
+    }
     /* The CPU view of a resource is Data | 0x80000000, as D3D computes it. */
     src = (const uint8_t *)((uintptr_t)(t->data | 0x80000000u) + g_xbox_mem_offset);
     levels = info.known && !tex_level0 ? gvr_xtex_level_count(&info) : 1;
     if (!g) {
         SDL_GPUTextureCreateInfo ti;
-        if (ntextures == MAX_TEXTURES) {
+        if (retry) {
+            g = retry;
+        } else if (ntextures == MAX_TEXTURES) {
             /* Full (a long session, each level's textures at addresses the
              * last level's had): the one unused longest takes this one's
              * place, if no frame still on its way to the screen uses it. */
@@ -2403,6 +2410,15 @@ static tex_slot texture_for(const gvr_tex_ref *t)
         ti.layer_count_or_depth = 1;
         ti.num_levels = levels;
         g->tex = SDL_CreateGPUTexture(dev, &ti);
+        if (!g->tex) {
+            /* The driver said no (out of memory, say): drawn without it,
+             * its uploads skipped (check_textures), tried again when next
+             * used. An upload into it crashed in SDL. */
+            static uint32_t n_failed;
+            if (n_failed++ < 8)
+                SDL_Log("gfx: texture %08x %ux%u (%u levels) could not be made: %s", t->data, info.width,
+                        info.height, levels, SDL_GetError());
+        }
         if (g->bc) {
             static uint32_t n_bc;
             if (n_bc++ < 4)
@@ -2511,7 +2527,7 @@ static void check_textures(uint8_t **staging, uint32_t *staging_len, uint32_t *s
         uint32_t levels = checks[i].levels;
         uint64_t h = checks[i].hash;
 
-        if ((g->uploaded && g->hash == h && !tex_always) || *nups + (int)levels > MAX_UPLOADS)
+        if ((g->uploaded && g->hash == h && !tex_always) || *nups + (int)levels > MAX_UPLOADS || !g->tex)
             continue;
         /* Every mip level: sampled with only level 0, distant textures
          * shimmered and looked grainy. */
@@ -4065,6 +4081,8 @@ static void upload_frame(SDL_GPUCommandBuffer *cmd)
         for (int i = 0; i < nups; i++) {
             SDL_GPUTextureTransferInfo src;
             SDL_GPUTextureRegion dst;
+            if (!ups[i].t->tex)
+                continue;
             SDL_zero(src);
             src.transfer_buffer = tb;
             src.offset = tex_off + ups[i].offset;
