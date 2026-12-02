@@ -1,0 +1,74 @@
+diff --git a/src/kernel/kernel_file.c b/src/kernel/kernel_file.c
+--- a/src/kernel/kernel_file.c
++++ b/src/kernel/kernel_file.c
+@@ -651,7 +651,19 @@
+ 
+ static DIR_CONTEXT* find_or_create_dir_context(HANDLE FileHandle, BOOL create)
+ {
+-    if (!s_dir_cs_init) { InitializeCriticalSection(&s_dir_cs); s_dir_cs_init = TRUE; }
++    {   /* Once, even with two threads searching at once: set up lazily, it
++         * could be set up twice at a title's start (its loader thread and
++         * the game thread), and then a search read a directory another one
++         * had closed. */
++        static volatile LONG once;
++        if (InterlockedCompareExchange(&once, 1, 0) == 0) {
++            InitializeCriticalSection(&s_dir_cs);
++            s_dir_cs_init = TRUE;
++            InterlockedExchange(&once, 2);
++        }
++        while (once != 2)
++            Sleep(0);
++    }
+     EnterCriticalSection(&s_dir_cs);
+     for (int i = 0; i < MAX_DIR_CONTEXTS; i++) {
+         if (s_dir_contexts[i].file_handle == FileHandle && s_dir_contexts[i].find_handle != NULL) {
+@@ -1390,7 +1402,19 @@
+         return STATUS_INVALID_INFO_CLASS;
+     }
+ 
+-    if (!s_dir_cs_init) { InitializeCriticalSection(&s_dir_cs); s_dir_cs_init = TRUE; }
++    {   /* Once, even with two threads searching at once: set up lazily, it
++         * could be set up twice at a title's start (its loader thread and
++         * the game thread), and then a search read a directory another one
++         * had closed. */
++        static volatile LONG once;
++        if (InterlockedCompareExchange(&once, 1, 0) == 0) {
++            InitializeCriticalSection(&s_dir_cs);
++            s_dir_cs_init = TRUE;
++            InterlockedExchange(&once, 2);
++        }
++        while (once != 2)
++            Sleep(0);
++    }
+     EnterCriticalSection(&s_dir_cs);
+ 
+     /* Locate or create the per-handle enumeration context. */
+@@ -1445,8 +1469,9 @@
+             break;
+     }
+ 
+-    char full[MAX_PATH];
++    char full[MAX_PATH], name[256];
+     snprintf(full, sizeof(full), "%s/%s", dpath ? dpath : ".", de->d_name);
++    snprintf(name, sizeof(name), "%s", de->d_name);    /* the entry is the DIR's: kept past the lock */
+     if (stat(full, &st) != 0)
+         memset(&st, 0, sizeof(st));
+     LeaveCriticalSection(&s_dir_cs);
+@@ -1454,7 +1479,7 @@
+     PXBOX_FILE_DIRECTORY_INFORMATION entry = (PXBOX_FILE_DIRECTORY_INFORMATION)FileInformation;
+     memset(entry, 0, Length);
+ 
+-    int name_len = (int)strlen(de->d_name);
++    int name_len = (int)strlen(name);
+     entry->NextEntryOffset = 0;
+     entry->FileIndex = 0;
+     unix_to_filetime(st.st_ctime, 0, &entry->CreationTime);
+@@ -1468,7 +1493,7 @@
+ 
+     ULONG header_size = (ULONG)((ULONG_PTR)&((PXBOX_FILE_DIRECTORY_INFORMATION)0)->FileName);
+     if (name_len > 0 && (header_size + (ULONG)name_len) <= Length)
+-        memcpy(entry->FileName, de->d_name, name_len);
++        memcpy(entry->FileName, name, name_len);
+     IoStatusBlock->Status = STATUS_SUCCESS;
+     IoStatusBlock->Information = header_size + name_len;
+     return STATUS_SUCCESS;

@@ -9,11 +9,15 @@
   The original game has no such option.
 - **Start mission (for testing):** F1 > Gameplay > Start mission makes
   New Game start at the mission you pick (1 to 25).
+- **God mode (for testing):** F1 > Gameplay > God mode: hits take no
+  health.
 - **Look spring:** F1 > Controls > Look spring Off keeps the aim where you
   leave it with the right stick, instead of springing back to the middle.
 
 ### Fixed
 
+- A rare crash while the game started on Linux and Steam Deck (two
+  threads searching a folder at once).
 - A crash when the graphics driver could not make a texture (seen during
   the boot logos on an AMD card): the texture is left out and tried again,
   and the log says why the driver refused.

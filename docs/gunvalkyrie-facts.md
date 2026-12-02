@@ -317,3 +317,10 @@ default.xbe's (the only one recognised).
   three. 0x00064280 maps the choice to the next scene: New Game sets the
   mission to 16 and goes to its briefing (scene 14); Stage Select's scene
   (0x0C) loops forever drawing an empty list in the retail game.
+- Health: the player's character (0x002393D8) +0xA44, a whole number,
+  500 at mission 2's start, down 10 or 60 a hit; +0xA48 and +0xA4C hold
+  400. The HUD keeps a copy (health, shown health, the most: 500). Hits
+  also count up the game state's +0x98; shots fired its +0x84.
+- GVP (the money for parts, "Your GVP will be used to buy parts") is not
+  found yet: not in the game state's first 0x400 bytes at a mission's
+  start.
