@@ -2269,9 +2269,13 @@ static bool hud_in_panel(const float b[4], float *side)
  * reticle (its brackets at x 148 and 476 of 640, mirrored about the
  * middle, its centre and top and bottom bars) and the CAUTION sign, and by
  * the batch's middle the reticle went out to the right with the gauge.
- * Quads that touch or overlap make one piece; a piece wholly within the
- * middle 60 % of the screen is the reticle's and stays in the middle, any
- * other goes to the side its own middle is on. Per vertex, in
+ * Quads that touch or overlap make one piece. A piece stays in the middle
+ * if it is the reticle's: centred (its middle in the middle 20 % of the
+ * screen: the reticle's centre and bars, CAUTION) or one of a mirrored
+ * pair within the middle 60 % (the reticle's side brackets, 148..164 and
+ * 476..492). Any other goes to the side its own middle is on: a lone
+ * piece reaching in from a side (the top of the ring round the portrait,
+ * as an item's picture shows) stays with its side. Per vertex, in
  * hud_vertex_anchor, when the pieces differ. */
 static void hud_split_quads(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, int rtw)
 {
@@ -2304,10 +2308,18 @@ static void hud_split_quads(uint32_t base, uint32_t stride, uint32_t first, uint
             gb[group[i]][c] = SDL_min(gb[group[i]][c], qb[i][c]);
             gb[group[i]][c + 2] = SDL_max(gb[group[i]][c + 2], qb[i][c + 2]);
         }
-    for (int g = 0; g < nq; g++)
-        if (gb[g][2] >= gb[g][0])
-            side[g] = gb[g][0] >= (float)rtw * 0.2f && gb[g][2] <= (float)rtw * 0.8f ? 0.0f
-                                                                                    : hud_side(gb[g][0], gb[g][2], rtw);
+    for (int g = 0; g < nq; g++) {
+        float w = (float)rtw, mid = (gb[g][0] + gb[g][2]) * 0.5f;
+        bool centred = mid >= w * 0.4f && mid <= w * 0.6f, mirrored = false;
+
+        if (gb[g][2] < gb[g][0])
+            continue;
+        if (!centred && gb[g][0] >= w * 0.2f && gb[g][2] <= w * 0.8f)
+            for (int h = 0; h < nq && !mirrored; h++)
+                mirrored = h != g && gb[h][2] >= gb[h][0] && SDL_fabsf(w - gb[h][2] - gb[g][0]) < 4.0f &&
+                           SDL_fabsf(w - gb[h][0] - gb[g][2]) < 4.0f;
+        side[g] = centred || mirrored ? 0.0f : hud_side(gb[g][0], gb[g][2], rtw);
+    }
     for (int i = 1; i < nq; i++)
         differ |= side[group[i]] != side[group[0]];
     if (!differ)
@@ -2420,16 +2432,21 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
             hud_panels[hud_panel_count++].side = *anchor;
         }
     }
-    {   /* GVR_HUD_LOG=frame: each HUD draw's bounds and side, 4000 lines from that frame */
+    {   /* GVR_HUD_LOG=frame, or an F12 capture: each HUD draw's bounds and side */
         static int n;
         const char *at = SDL_getenv("GVR_HUD_LOG");
-        if (at && n < 4000 && gvr_gfx_frame_count() >= (uint64_t)SDL_strtoull(at, NULL, 10)) {
+        if ((at && n < 4000 && gvr_gfx_frame_count() >= (uint64_t)SDL_strtoull(at, NULL, 10)) ||
+            gvr_gfx_capturing()) {
             n++;
             SDL_Log("hud: frame %llu, %u vertices, texture %08x, x %.0f..%.0f, y %.0f..%.0f, side %.0f",
                     (unsigned long long)gvr_gfx_frame_count(), count, st.tex[0] ? MEM32(st.tex[0] + 4) : 0u,
                     b[0], b[2], b[1], b[3], *anchor);
-            for (uint32_t q = 0; hud_split && q < count; q += 4)
-                SDL_Log("hud:   quad %u side %.0f", q / 4, hud_vertex_anchor[q]);
+            for (uint32_t q = 0; hud_split && q < count; q += 4) {
+                float qb[4];
+                hud_sprite(base, stride, first + q, 4, qb);
+                SDL_Log("hud:   quad %u x %.0f..%.0f y %.0f..%.0f side %.0f", q / 4, qb[0], qb[2], qb[1], qb[3],
+                        hud_vertex_anchor[q]);
+            }
         }
     }
 }

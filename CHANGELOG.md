@@ -7,6 +7,13 @@
 - **Invert Y:** F1 > Controls > Invert Y swaps up and down for aiming,
   on the right stick and the mouse. The original game has no such option.
 
+### Fixed
+
+- **Widescreen:** the view went back to 4:3, stretched, while the male
+  character's cannon shot was in the air (stage 2), and a piece of the
+  ring round the portrait sat apart from it when an item's picture showed
+  (issue 2).
+
 ## v0.1.0 (alpha)
 
 The first release. The game plays on Windows from the start through the

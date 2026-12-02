@@ -76,13 +76,26 @@ void gvr_widescreen_frame(void)
 }
 
 /* The x scale for the view: (4/3) / aspect for the whole picture, 1 for a
- * window in a sub-rectangle (a few pixels off the corner, a shake, is
- * still the whole picture). */
+ * window in a sub-rectangle: away from the corner and smaller than the
+ * screen. The view moved but full size (a shake: the male character's
+ * cannon) is still the whole picture; by the offset alone it was taken for
+ * a window and shown 4:3 stretched wide while the shot flew. */
 static float view_squeeze(void)
 {
     int32_t x = (int32_t)MEM32(VIEWPORT), y = (int32_t)MEM32(VIEWPORT + 4);
-    bool window = x > 8 || x < -8 || y > 8 || y < -8;
+    int32_t w = (int32_t)MEM32(VIEWPORT + 8), h = (int32_t)MEM32(VIEWPORT + 12);
+    bool moved = x > 8 || x < -8 || y > 8 || y < -8;
+    bool window = moved && (w < 600 || h < 440);
+    static int was = 0;                 /* 0 in place, 1 moved, 2 a window */
+    int now = window ? 2 : moved ? 1 : 0;
 
+    if (now != was) {
+        static int logged;
+        static const char *what[] = { "in place", "moved, still widened (a shake)", "a window, kept 4:3" };
+        was = now;
+        if (logged++ < 20)
+            SDL_Log("widescreen: the view is %s (viewport %d,%d %dx%d)", what[now], x, y, w, h);
+    }
     return window ? 1.0f : (4.0f / 3.0f) / gvr_widescreen_ratio();
 }
 
