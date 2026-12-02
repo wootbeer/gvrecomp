@@ -46,7 +46,7 @@ yet. Android comes later.
   saved for next time.
 - **Extras:** skip the boot logos or the launcher, an FPS counter,
   fullscreen (Alt+Enter), portable by default, every setting on the command
-  line.
+  line, and cheats for testing (start at any mission, god mode).
 - **Easy setup:** point the launcher at your disc image or game folder.
   No runtimes to install.
 - **Crash and freeze reports** written to a log, to attach to bug reports.

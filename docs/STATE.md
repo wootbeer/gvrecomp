@@ -1,6 +1,6 @@
 # Current state
 
-v0.1.0, the first public release (alpha). The game recompiles (12,258
+v0.1.1 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
 functions, 0 failed) and plays on Windows from the start through the
 first stages, with sound, widescreen, frame interpolation and the F1
 menu; nobody has played it through yet. Linux builds and runs (every
