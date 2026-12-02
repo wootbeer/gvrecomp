@@ -45,6 +45,7 @@ typedef struct gvr_settings {
     bool win_maximized;
     bool mouse_aim;         /* the mouse is the right stick, the aim (input_hle.c) */
     int  mouse_speed;       /* 10-400 % */
+    int  start_mission;     /* 0 off, else New Game starts at that mission (src/guest/start_mission.c) */
     bool skip_logos;        /* a press during the boot logos goes to the title (src/guest/intro_skip.c) */
     bool modern_sticks;     /* the left stick strafes, the right turns (src/guest/modern_sticks.c) */
     bool invert_aim;        /* the right stick's (and the mouse's) up and down swapped (the same file) */

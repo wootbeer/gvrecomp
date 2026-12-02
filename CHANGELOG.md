@@ -7,6 +7,8 @@
 - **Invert Y:** F1 > Controls > Invert Y swaps up and down for aiming,
   on the right stick and the mouse, in play (menus are left as they are).
   The original game has no such option.
+- **Start mission (for testing):** F1 > Gameplay > Start mission makes
+  New Game start at the mission you pick (1 to 25).
 - **Look spring:** F1 > Controls > Look spring Off keeps the aim where you
   leave it with the right stick, instead of springing back to the middle.
 

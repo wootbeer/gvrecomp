@@ -87,7 +87,7 @@ static const char help_text[] =
     "  --output stereo|headphones|surround   --audio-hrtf 0|1   --volume 0-100\n"
     "  --mouse-aim 0|1            --mouse-speed 10-400   --rumble 0-100\n"
     "  --modern-sticks 0|1        --invert-aim 0|1    --look-spring 0|1\n"
-    "  --skip-logos 0|1           --skip-launcher 0|1\n"
+    "  --skip-logos 0|1           --skip-launcher 0|1 --start-mission 0-25\n"
     "The names are those in gvrecomp.ini (dashes or underscores).\n"
     "Example: GunValkyrieRecomp --boot --scale 4 --msaa 4 --aspect 16:9\n";
 

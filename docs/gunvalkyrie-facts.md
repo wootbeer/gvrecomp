@@ -305,3 +305,15 @@ default.xbe's (the only one recognised).
   left x (the turn), and the physics step gets the velocity turned by the
   stick's angle and turned back after. Seen in the cloud: strafes at the
   walking speed, momentum keeps its direction.
+
+## Game state and missions
+
+- The game's state is at 0x00200B28 (its pointer at 0x00233D90): +0 the
+  mission (1..25, stage files `st%02d_*` from 0x0004C390; 16 loads
+  `st01`), +8 a copy, +0x18 the title's choice.
+- The title's menu (0x00138CAD) walks a table at 0x001EDA98 of eight
+  developer entries (New Game, Load Game, Option, Challenge, Briefing,
+  Stage Select, Map Edit, Demo); the retail menu offers the first two or
+  three. 0x00064280 maps the choice to the next scene: New Game sets the
+  mission to 16 and goes to its briefing (scene 14); Stage Select's scene
+  (0x0C) loops forever drawing an empty list in the retail game.
