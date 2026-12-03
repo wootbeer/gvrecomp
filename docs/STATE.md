@@ -1,6 +1,6 @@
 # Current state
 
-v0.1.1 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
+v0.1.2 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
 functions, 0 failed) and plays on Windows from the start through the
 first stages, with sound, widescreen, frame interpolation and the F1
 menu; nobody has played it through yet. Linux builds and runs (every
@@ -54,11 +54,13 @@ the project is set up, never built. Facts about the game:
    the ending.
 2. Modern sticks: turning while running is the game's slower rate
    (75 degrees a second); strafing plays the forward run.
-3. Compare the picture with the console (xemu or hardware).
-4. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
+3. Issue 6's larger asks: save states (F5/F9), a smaller corner HUD,
+   tutorial tips, CHD images. A money (GVP) cheat: find where GVP is kept.
+4. Compare the picture with the console (xemu or hardware).
+5. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
    on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).
-5. Android: build and try the project.
-6. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
+6. Android: build and try the project.
+7. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
    big levels, terrain seams) is not brought over: pairing is never slow
    on the owner's PC. Take it if a level shows seams or slow pairing.
 

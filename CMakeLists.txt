@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(GunValkyrieRecomp VERSION 0.1.1 LANGUAGES C CXX)
+project(GunValkyrieRecomp VERSION 0.1.2 LANGUAGES C CXX)
 
 # GunValkyrie Recomp: a static recompilation of GunValkyrie (Xbox).
 #

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.2 (alpha)
 
 ### Added
 
@@ -18,7 +18,6 @@
   stick's click, Tab map, Z timer, Enter pause, Backspace Back. Right
   click now boosts (it jumped; Space jumps). If you have played before,
   choose F1 > Controls > Reset to defaults to get them.
-
 - **New keys** (F1 > Controls > More, all rebindable): Special attack
   (both stick clicks at once; R or middle click), 180 turn (Q: turns you
   round), FPS counter (F10) and Fullscreen (F11, as well as Alt+Enter).
@@ -41,7 +40,6 @@
   no longer in the folder the game was started from.
 - **Widescreen, Fit: Bars:** loading screens showed leftovers of earlier
   screens in the side bars; they are black now.
-
 - Invert Y, Modern sticks and God mode stopped working after a few
   minutes of play (issue 5).
 
