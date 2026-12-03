@@ -9,7 +9,9 @@
 - **Left stick and Right stick** are now separate options (F1 > Controls),
   so you can keep the original left stick (side flips still fill the
   meter) with the modern right stick (it turns all the way round). Modern
-  left stick still turns with the right stick.
+  left stick still turns with the right stick. With the left stick on Original, the right
+  stick's turn takes over from the left stick's while you push it, so
+  pushing them opposite ways doesn't cancel out.
 - A left click picks things in the game's menus.
 - New keyboard defaults with keys for every button: E OK, 1 2 3 weapons and
   grapple, Space jump, F shoot, Left Shift boost (L stick), Left Alt quick

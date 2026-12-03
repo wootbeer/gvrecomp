@@ -1,7 +1,8 @@
 /*
  * Left stick / Right stick: Modern (F1 > Controls, experimental, off by
- * default). Right alone: the right stick's x turns (added to the left x,
- * the game's turn), the left stick as in the original. Left: as below
+ * default). Right alone: the right stick's x turns (it takes the left
+ * x's place, the game's turn, while pushed), the left stick as in the
+ * original. Left: as below
  * (it needs the right stick to turn, so it brings Right with it).
  * GunValkyrie has tank controls: the left stick's y walks forward or
  * back along the player's heading, its x turns, and the right stick's x only twists the upper
@@ -77,8 +78,13 @@ void sub_00013AA0(void)
     const gvr_settings *st = gvr_settings_get();
     if (!st->modern_left) {
         if (st->modern_right) {
-            float t = MEMF(out + AXIS_LX) + MEMF(out + AXIS_RX);
-            MEMF(out + AXIS_LX) = t > 1.0f ? 1.0f : t < -1.0f ? -1.0f : t;
+            /* The right x turns in place of the left x while it is
+             * pushed: added together, opposite pushes cancelled and the
+             * player stood still. Let go, the left x is the game's turn
+             * (and side flips) as in the original. */
+            float rx = MEMF(out + AXIS_RX);
+            if (fabsf(rx) >= STICK_DEAD)
+                MEMF(out + AXIS_LX) = rx;
             MEMF(out + AXIS_RX) = 0.0f;
         }
         return;
