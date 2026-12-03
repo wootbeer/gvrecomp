@@ -77,11 +77,16 @@ folder instead.
 - Controller: as on the Xbox. Right trigger shoots, left trigger jumps.
 - Keyboard and mouse: WASD moves, the mouse aims, left click shoots (and
   picks in menus), right click or Left Shift boosts, Space jumps, F
-  shoots, 1 2 3 weapons and grapple, Left Alt quick turns, Tab map. See
-  F1 > Controls for the rest, and to change any of them.
-- **Left stick / Right stick (experimental):** F1 > Controls. Original is
-  the game's own controls: the left stick walks and turns, the right stick
-  aims within a small range. Modern right stick: it turns all the way round
+  shoots, 1 2 3 weapons and grapple, R or middle click the special
+  attack, Q turns round, Tab map, F10 the FPS counter, F11 fullscreen.
+  With Left stick: Modern, A and D strafe and J and L turn. See
+  F1 > Controls (and its More page) for the rest, and to change any of
+  them.
+- Controller: F1 > Controls > More > Swap L3/R3 with RB/LB puts boost and
+  the R stick's click on the bumpers.
+- **Left stick / Right stick (experimental):** F1 > Controls > More.
+  Original is the game's own controls: the left stick walks and turns, the
+  right stick aims within a small range. Modern right stick: it turns all the way round
   and aims up and down. Modern left stick: it moves and strafes (and turns
   with the right stick, so it brings the modern right stick with it).
   Strafing uses the running-forward animation, can't side flip, and turning

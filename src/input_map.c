@@ -1,9 +1,10 @@
 /*
  * Key and controller bindings for the Xbox buttons (input_map.h). The
  * keyboard's defaults (issue 6): 1-3 the weapons and the grapple, Shift
- * boost (L stick), Alt quick turn (R stick), Space jump, F fire, Tab the
- * map, Z the timer, E OK; the mouse's: left fires (R trigger), right boosts
- * (L stick).
+ * boost (L stick), Alt the R stick's click, Space jump, F fire, Tab the
+ * map, Z the timer, E OK, R the special attack (both stick clicks), Q the
+ * 180 degree turn, F10 the FPS counter, F11 fullscreen; the mouse's: left
+ * fires (R trigger), right boosts (L stick), middle the special attack.
  */
 
 #include "input_map.h"
@@ -14,7 +15,7 @@
 static const struct {
     const char  *name, *ini;    /* shown; in the settings file */
     gvr_binding  def;
-} buttons[GVR_IN_COUNT] = {
+} buttons[GVR_IN_ALL] = {
     [GVR_IN_A]      = { "A",       "a",      { SDL_SCANCODE_E,      SDL_GAMEPAD_BUTTON_SOUTH } },
     [GVR_IN_B]      = { "B",       "b",      { SDL_SCANCODE_3,      SDL_GAMEPAD_BUTTON_EAST } },
     [GVR_IN_X]      = { "X",       "x",      { SDL_SCANCODE_2,      SDL_GAMEPAD_BUTTON_WEST } },
@@ -31,9 +32,13 @@ static const struct {
     [GVR_IN_RIGHT]  = { "D-pad rt","right",  { SDL_SCANCODE_RIGHT,  SDL_GAMEPAD_BUTTON_DPAD_RIGHT } },
     [GVR_IN_LTHUMB] = { "L stick", "lthumb", { SDL_SCANCODE_LSHIFT, SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_BUTTON_RIGHT } },
     [GVR_IN_RTHUMB] = { "R stick", "rthumb", { SDL_SCANCODE_LALT,   SDL_GAMEPAD_BUTTON_RIGHT_STICK } },
+    [GVR_IN_SPECIAL] = { "Special", "special", { SDL_SCANCODE_R,     -1, SDL_BUTTON_MIDDLE } },
+    [GVR_IN_QTURN]  = { "180 turn","qturn",  { SDL_SCANCODE_Q,      -1 } },
+    [GVR_IN_FPS]    = { "FPS",     "fps",    { SDL_SCANCODE_F10,    -1 } },
+    [GVR_IN_FULLSCREEN] = { "Fullscrn", "fullscreen", { SDL_SCANCODE_F11, -1 } },
 };
 
-static gvr_binding bindings[GVR_IN_COUNT];
+static gvr_binding bindings[GVR_IN_ALL];
 static SDL_SpinLock mouse_lock;
 static float mouse_dx, mouse_dy;
 static SDL_AtomicInt mouse_held;
@@ -117,12 +122,33 @@ gvr_binding *gvr_input_bindings(void)
 
 const char *gvr_input_button_name(int b)
 {
-    return b >= 0 && b < GVR_IN_COUNT ? buttons[b].name : "?";
+    return b >= 0 && b < GVR_IN_ALL ? buttons[b].name : "?";
+}
+
+bool gvr_input_key_only(int b)
+{
+    return b == GVR_IN_FPS || b == GVR_IN_FULLSCREEN;
+}
+
+void gvr_input_swap_clicks(void)
+{
+    static const int swap[][2] = {
+        { SDL_GAMEPAD_BUTTON_LEFT_STICK, SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER },
+        { SDL_GAMEPAD_BUTTON_RIGHT_STICK, SDL_GAMEPAD_BUTTON_LEFT_SHOULDER },
+    };
+    gvr_input_bindings();
+    for (int i = 0; i < GVR_IN_ALL; i++)
+        for (int j = 0; j < 2; j++) {
+            if (bindings[i].pad == swap[j][0])
+                bindings[i].pad = swap[j][1];
+            else if (bindings[i].pad == swap[j][1])
+                bindings[i].pad = swap[j][0];
+        }
 }
 
 void gvr_input_reset(void)
 {
-    for (int i = 0; i < GVR_IN_COUNT; i++)
+    for (int i = 0; i < GVR_IN_ALL; i++)
         bindings[i] = buttons[i].def;
     ready = true;
 }
@@ -153,7 +179,7 @@ bool gvr_input_load_line(const char *name, const char *value)
 
     if (mouse) {
         gvr_input_bindings();
-        for (int i = 0; i < GVR_IN_COUNT; i++)
+        for (int i = 0; i < GVR_IN_ALL; i++)
             if (strcmp(name + 6, buttons[i].ini) == 0) {
                 bindings[i].mouse = 0;
                 for (int m = 1; m <= 5; m++)
@@ -165,7 +191,7 @@ bool gvr_input_load_line(const char *name, const char *value)
     if (!key && !pad)
         return false;
     gvr_input_bindings();
-    for (int i = 0; i < GVR_IN_COUNT; i++) {
+    for (int i = 0; i < GVR_IN_ALL; i++) {
         if (strcmp(name + 4, buttons[i].ini) != 0)
             continue;
         if (key) {
@@ -187,7 +213,7 @@ size_t gvr_input_save(char *out, size_t cap)
     size_t n = 0;
 
     gvr_input_bindings();
-    for (int i = 0; i < GVR_IN_COUNT && n < cap; i++) {
+    for (int i = 0; i < GVR_IN_ALL && n < cap; i++) {
         const char *k = bindings[i].key != SDL_SCANCODE_UNKNOWN ? SDL_GetScancodeName(bindings[i].key) : "";
         int w = snprintf(out + n, cap - n, "key_%s=%s\npad_%s=%s\nmouse_%s=%s\n", buttons[i].ini, k[0] ? k : "-",
                          buttons[i].ini, gvr_input_pad_name(bindings[i].pad), buttons[i].ini,

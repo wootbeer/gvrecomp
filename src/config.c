@@ -602,7 +602,7 @@ bool gvr_settings_save(void)
      * bindings over ours, so keep both: a rebinding made in Controls was
      * lost as the menu closed (shown, then gone, never working). */
     gvr_settings keep = settings;
-    gvr_binding keep_bind[GVR_IN_COUNT];
+    gvr_binding keep_bind[GVR_IN_ALL];
     gvr_config cfg;
     bool ok;
 

@@ -68,9 +68,9 @@ the project is set up, never built. Facts about the game:
   `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`; `GVR_NO_DRAW=1`,
   `GVR_SCREENSHOT=dir` (`GVR_SCREENSHOT_FROM`/`_EVERY`), `GVR_CAPTURE=frame`,
   `GVR_INPUT_SCRIPT` (`frame:button:frames`, buttons a b x y black white
-  lt rt start back up down left right lthumb rthumb, sticks lsl lsr lsu
-  lsd rsl rsr rsu rsd). A new game reaches play near frame 3500 with
-  `1500:start:8` plus `:a:8` every 150 frames from 1650 to 3450; walking
+  lt rt start back up down left right lthumb rthumb, ours special
+  qturn, sticks lsl lsr lsu lsd rsl rsr rsu rsd). A new game reaches play
+  near frame 3500 with `1500:start:8` plus `:a:8` every 150 frames from 1650 to 3450; walking
   forward (`3600:lsu:240`) brings up the first tutorial text. gdb (`thread
   apply all bt`) on a stuck run names the game functions; hardware
   watchpoints do not work in the cloud VM.
@@ -79,4 +79,4 @@ the project is set up, never built. Facts about the game:
   gcc-mingw-w64-x86-64, the include paths from `build/dev/build.ninja`).
   `windows.h` defines `far`, `near` and other words as macros.
 - Windows: build from a Developer PowerShell; `--log run.log`, not
-  PowerShell redirection. F12 captures a frame, F11 dumps threads.
+  PowerShell redirection. F12 captures a frame, Ctrl+F11 dumps threads.

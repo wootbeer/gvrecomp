@@ -223,6 +223,17 @@ static void apply_script(pad_state *s)
     }
 }
 
+/* Whether the script holds one of our own inputs this frame ("special",
+ * "qturn"), as their key would. */
+static bool script_holds(const char *name)
+{
+    uint64_t now = gvr_gfx_frame_count();
+    for (int i = 0; i < script_len; i++)
+        if (now >= script[i].at && now < script[i].at + script[i].len && SDL_strcmp(script[i].button, name) == 0)
+            return true;
+    return false;
+}
+
 static int16_t axis_from_keys(const bool *k, SDL_Scancode neg, SDL_Scancode pos)
 {
     return (int16_t)((k[pos] ? 32767 : 0) - (k[neg] ? 32767 : 0));
@@ -234,6 +245,57 @@ static int16_t clamp16(int v)
 }
 
 bool gvr_in_play(void);             /* src/guest/modern_sticks.c */
+
+/* The 180 degree turn (a key of ours, issue 6): the game turns the player
+ * round on the R stick's click with the right stick held back, standing
+ * (checked in the cloud: about 15 frames; either alone does nothing, and
+ * nothing while walking). A press while the left stick is pushed lets go
+ * of the sticks for 0.35 s, so the running player stops (less was not
+ * enough), then holds the click and the stick back for 0.3 s, or while
+ * the key is held. In play only. The stick's back is set
+ * where the game reads it (read_port's end), after the aim: up for the
+ * game with Invert Y on, which turns it over. */
+#define QTURN_STOP_MS 350
+#define QTURN_TURN_MS 300
+static Uint64 qturn_at[4], qturn_until[4];
+static bool qturn_new[4];
+
+static void quick_turn(int port, bool down)
+{
+    static bool was[4];
+    Uint64 now = SDL_GetTicks();
+
+    if (down && !was[port] && gvr_in_play()) {
+        qturn_at[port] = now + QTURN_STOP_MS;
+        qturn_until[port] = qturn_at[port] + QTURN_TURN_MS;
+        qturn_new[port] = true;
+    } else if (down && qturn_until[port] && qturn_until[port] < now) {
+        qturn_until[port] = now;            /* held longer: while held */
+    }
+    was[port] = down;
+}
+
+static void quick_turn_apply(int port, pad_state *s)
+{
+    Uint64 now = SDL_GetTicks();
+
+    if (!qturn_until[port] || now > qturn_until[port] || !gvr_in_play()) {
+        qturn_until[port] = 0;
+        return;
+    }
+    if (qturn_new[port]) {                  /* standing already: no stop */
+        qturn_new[port] = false;
+        if (s->thumb[0] > -8000 && s->thumb[0] < 8000 && s->thumb[1] > -8000 && s->thumb[1] < 8000) {
+            qturn_until[port] -= qturn_at[port] - now;
+            qturn_at[port] = now;
+        }
+    }
+    s->thumb[0] = s->thumb[1] = s->thumb[2] = s->thumb[3] = 0;
+    if (now < qturn_at[port])
+        return;                             /* stopping first */
+    s->buttons |= XB_RTHUMB;
+    s->thumb[3] = gvr_settings_get()->invert_aim ? 32767 : -32767;
+}
 
 static void read_port(int port, pad_state *s)
 {
@@ -263,14 +325,23 @@ static void read_port(int port, pad_state *s)
         /* With Alt held, Enter is the fullscreen toggle (renderer.c), not a button. */
         bool alt = (SDL_GetModState() & SDL_KMOD_ALT) != 0;
         SDL_MouseButtonFlags mb = k ? gvr_mouse_buttons() : 0;
-        for (int i = 0; i < GVR_IN_COUNT; i++) {
+        for (int i = 0; i <= GVR_IN_QTURN; i++) {
             int level = gvr_input_pad_level(g, bind[i].pad);
             if (bind[i].mouse && (mb & SDL_BUTTON_MASK(bind[i].mouse)))
                 level = 255;
             if (k && bind[i].key != SDL_SCANCODE_UNKNOWN && k[bind[i].key] &&
                 !(alt && bind[i].key == SDL_SCANCODE_RETURN))
                 level = 255;
-            if (xb[i].ab >= 0) {
+            if (port == 0 && (i == GVR_IN_SPECIAL || i == GVR_IN_QTURN) &&
+                script_holds(i == GVR_IN_SPECIAL ? "special" : "qturn"))
+                level = 255;
+            if (i == GVR_IN_SPECIAL) {
+                /* the special attack: both stick clicks at once */
+                if (level > 128)
+                    s->buttons |= XB_LTHUMB | XB_RTHUMB;
+            } else if (i == GVR_IN_QTURN) {
+                quick_turn(port, level > 128);
+            } else if (xb[i].ab >= 0) {
                 if (level > s->analog[xb[i].ab])
                     s->analog[xb[i].ab] = (uint8_t)level;
             } else if (level > 128) {
@@ -366,6 +437,7 @@ static void read_port(int port, pad_state *s)
         gvr_touch_add(&s->buttons, s->analog, s->thumb);
 #endif
     }
+    quick_turn_apply(port, s);
     {   /* The options overlay keeps the game's input while it is open. */
         bool any = s->buttons != 0;
         for (int i = 0; i < 8; i++)

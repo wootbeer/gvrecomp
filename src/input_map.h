@@ -15,7 +15,13 @@
 enum {
     GVR_IN_A, GVR_IN_B, GVR_IN_X, GVR_IN_Y, GVR_IN_BLACK, GVR_IN_WHITE, GVR_IN_LTRIG, GVR_IN_RTRIG,
     GVR_IN_START, GVR_IN_BACK, GVR_IN_UP, GVR_IN_DOWN, GVR_IN_LEFT, GVR_IN_RIGHT, GVR_IN_LTHUMB, GVR_IN_RTHUMB,
-    GVR_IN_COUNT
+    GVR_IN_COUNT,                       /* the Xbox buttons: before this */
+    /* Ours (issue 6): two Xbox inputs at once, and two keys of the app. */
+    GVR_IN_SPECIAL = GVR_IN_COUNT,      /* both stick clicks: the special attack */
+    GVR_IN_QTURN,                       /* R stick click with the right stick back: the 180 degree turn */
+    GVR_IN_FPS,                         /* the FPS counter on or off (a key only) */
+    GVR_IN_FULLSCREEN,                  /* fullscreen or back, as Alt+Enter (a key only) */
+    GVR_IN_ALL
 };
 
 /* A controller input: a button (SDL_GamepadButton), a trigger
@@ -28,7 +34,11 @@ typedef struct gvr_binding {
     int          mouse;     /* SDL_BUTTON_LEFT..X2, 0: none */
 } gvr_binding;
 
-gvr_binding *gvr_input_bindings(void);          /* GVR_IN_COUNT of them */
+gvr_binding *gvr_input_bindings(void);          /* GVR_IN_ALL of them */
+bool gvr_input_key_only(int b);                 /* FPS, Fullscreen: no controller or mouse */
+/* The controller's stick clicks swapped with its bumpers (the L stick's
+ * with RB, the R stick's with LB) in every binding; again swaps back. */
+void gvr_input_swap_clicks(void);
 const char *gvr_input_button_name(int b);       /* "A", "Start", ... */
 void gvr_input_reset(void);                     /* the defaults */
 /* How far a binding's controller input is pressed, 0..255 (triggers are

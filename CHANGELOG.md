@@ -6,19 +6,26 @@
 
 - **Skip logos: Auto** skips the boot logos without a press (F1 > Gameplay
   > Skip logos: Off, On or Auto).
-- **Left stick and Right stick** are now separate options (F1 > Controls),
-  so you can keep the original left stick (side flips still fill the
-  meter) with the modern right stick (it turns all the way round). Modern
-  left stick still turns with the right stick. With the left stick on Original, the right
-  stick's turn takes over from the left stick's while you push it, so
-  pushing them opposite ways doesn't cancel out.
+- **Left stick and Right stick** are now separate options (F1 > Controls >
+  More), so you can keep the original left stick (side flips still fill
+  the meter) with the modern right stick (it turns all the way round).
+  Modern left stick still turns with the right stick. With the left stick
+  on Original, the right stick's turn takes over from the left stick's
+  while you push it, so pushing them opposite ways doesn't cancel out.
 - A left click picks things in the game's menus.
 - New keyboard defaults with keys for every button: E OK, 1 2 3 weapons and
-  grapple, Space jump, F shoot, Left Shift boost (L stick), Left Alt quick
-  turn (R stick), Tab map, Z timer, Enter pause, Backspace Back. Right
+  grapple, Space jump, F shoot, Left Shift boost (L stick), Left Alt the R
+  stick's click, Tab map, Z timer, Enter pause, Backspace Back. Right
   click now boosts (it jumped; Space jumps). If you have played before,
   choose F1 > Controls > Reset to defaults to get them.
 
+- **New keys** (F1 > Controls > More, all rebindable): Special attack
+  (both stick clicks at once; R or middle click), 180 turn (Q: turns you
+  round), FPS counter (F10) and Fullscreen (F11, as well as Alt+Enter).
+  Bind them to a controller button too, except FPS and Fullscreen.
+- **Swap L3/R3 with RB/LB** (F1 > Controls > More) moves boost and the R
+  stick's click onto the controller's bumpers, and White and Black onto
+  the stick clicks. Choose it again to swap back.
 - **`--data-dir DIR` (or `--save-dir`) and `--log-dir DIR`:** keep the
   settings, saves and caches, or the logs, in another folder for that run.
 

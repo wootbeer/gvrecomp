@@ -297,6 +297,11 @@ default.xbe's (the only one recognised).
   object last worked on, the player's except while a shot is fired.
 - L trigger jumps (about 14 units up and down in 50 frames), R trigger
   fires.
+- The 180 degree turn: the R stick's click with the right stick held back
+  (down) turns the player round standing still in about 15 frames; either
+  alone does nothing. The R stick's click with the left stick to a side
+  turns that way fast. Our 180 turn key (`input_hle.c`) holds the click
+  and the right stick back for 0.3 s.
 - The right x only twists the upper body, about 40 degrees each way at
   full, springing back on release; the heading does not change.
 - The motion object: +0x00 the position, +0x10 the velocity (a vector a
