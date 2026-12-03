@@ -120,6 +120,14 @@ void gvr_settings_log(void);
 const char *gvr_data_dir(void);
 /* Which of those gvr_data_dir chose and why, for the log. */
 extern const char *gvr_data_dir_note;
+/* --data-dir DIR (or --save-dir) and --log-dir DIR, for this run, before
+ * anything asks for the folders: DIR is made if missing. False if it
+ * cannot be. */
+bool gvr_data_dir_set(const char *dir);
+bool gvr_log_dir_set(const char *dir);
+/* Where the logs go (gvrecomp.log, xbox_kernel.log): --log-dir, or the
+ * data folder. Ends in a path separator. */
+const char *gvr_log_dir(void);
 
 /* The log file this run writes, empty without one (main.c); a crash report
  * names it. */

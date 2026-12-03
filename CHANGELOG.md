@@ -19,6 +19,9 @@
   click now boosts (it jumped; Space jumps). If you have played before,
   choose F1 > Controls > Reset to defaults to get them.
 
+- **`--data-dir DIR` (or `--save-dir`) and `--log-dir DIR`:** keep the
+  settings, saves and caches, or the logs, in another folder for that run.
+
 ### Changed
 
 - F1 > Controls: Left clears only the key (on the keyboard) or only the
@@ -27,6 +30,8 @@
 
 ### Fixed
 
+- `xbox_kernel.log` is written next to `gvrecomp.log` (the data folder),
+  no longer in the folder the game was started from.
 - **Widescreen, Fit: Bars:** loading screens showed leftovers of earlier
   screens in the side bars; they are black now.
 

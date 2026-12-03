@@ -11,11 +11,11 @@ the project is set up, never built. Facts about the game:
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0051 (0001-0048 as Mad Dash Recomp's; 0049
+  xboxrecomp and patches 0001-0052 (0001-0048 as Mad Dash Recomp's; 0049
   NtAllocateVirtualMemory hands out whole pages, 0050 NtWriteFile answers
   STATUS_PENDING on an asynchronous handle, 0051 the directory search's
-  lock set up once). `.data`, `EFFDATA` and
-  `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
+  lock set up once, 0052 the kernel log's path, Orta's 0046). `.data`,
+  `EFFDATA` and `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump
   hash and the section layout (keep the two in step).
 - `src/hle/`: the XDK and CRI in place of the Xbox's, at GunValkyrie's

@@ -128,7 +128,9 @@ Every run writes `gvrecomp.log` to the data folder (the app's folder when
 portable, the default; otherwise
 `%APPDATA%\GunValkyrieRecomp\GunValkyrieRecomp` on Windows,
 `~/.local/share/GunValkyrieRecomp/GunValkyrieRecomp` on Linux and Steam
-Deck); the run before is kept as `gvrecomp-previous.log`. After a crash or
+Deck); the run before is kept as `gvrecomp-previous.log`. `xbox_kernel.log`
+is written next to it. `--data-dir DIR` and `--log-dir DIR` put the data
+and the logs somewhere else for that run. After a crash or
 a freeze, attach that log (the previous one if you have started the game
 again) to your report in the GitHub Issues section, with what you were
 doing.

@@ -55,6 +55,50 @@ static bool has_data(const char *dir)
 }
 
 const char *gvr_data_dir_note;
+static char log_dir[GVR_PATH_MAX];
+
+/* DIR made if missing, with a path separator at the end. */
+static bool take_dir(char *out, size_t len, const char *dir)
+{
+    size_t n;
+
+    if (!dir || !dir[0] || strlen(dir) + 2 > len)
+        return false;
+    SDL_strlcpy(out, dir, len);
+    n = strlen(out);
+    if (out[n - 1] != '/' && out[n - 1] != '\\') {
+#ifdef _WIN32
+        out[n++] = '\\';
+#else
+        out[n++] = '/';
+#endif
+        out[n] = 0;
+    }
+    SDL_CreateDirectory(out);
+    if (!SDL_GetPathInfo(out, NULL)) {
+        out[0] = 0;
+        return false;
+    }
+    return true;
+}
+
+bool gvr_data_dir_set(const char *dir)
+{
+    if (!take_dir(data_dir, sizeof data_dir, dir))
+        return false;
+    gvr_data_dir_note = "--data-dir";
+    return true;
+}
+
+bool gvr_log_dir_set(const char *dir)
+{
+    return take_dir(log_dir, sizeof log_dir, dir);
+}
+
+const char *gvr_log_dir(void)
+{
+    return log_dir[0] ? log_dir : gvr_data_dir();
+}
 
 /* Portable by default: a new player's settings, saves and game files go
  * next to the executable, with a portable.txt saying so. A player who
