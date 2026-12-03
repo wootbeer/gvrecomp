@@ -40,8 +40,8 @@ yet. Android comes later.
   aims; left click shoots, right click jumps), every button rebindable,
   inverted aiming (Invert Y), and the aim can stay where you leave it
   instead of springing back (Look spring).
-  Optional modern controls (experimental): the left stick moves and strafes
-  and the right stick turns all the way round.
+  Optional modern controls (experimental), for each stick: the left stick
+  moves and strafes, the right stick turns all the way round.
 - **Shader cache:** shaders are built while you play the first time and
   saved for next time.
 - **Extras:** skip the boot logos or the launcher, an FPS counter,
@@ -75,14 +75,17 @@ folder instead.
   anti-aliasing, aspect ratio, picture, sound, controls and more).
 - Alt+Enter: fullscreen.
 - Controller: as on the Xbox. Right trigger shoots, left trigger jumps.
-- Keyboard and mouse: WASD moves, the mouse aims, left click shoots, right
-  click jumps. See F1 > Controls for the rest, and to change any of them.
-- **Sticks (experimental):** F1 > Controls > Sticks. Original is the
-  game's own controls: the left stick walks and turns, the right stick aims
-  within a small range. Modern: the left stick moves and strafes, the right
-  stick turns all the way round and aims up and down. Strafing uses the
-  running-forward animation, and turning while running is slower than
-  standing still, as in the original.
+- Keyboard and mouse: WASD moves, the mouse aims, left click shoots (and
+  picks in menus), right click jumps, Space jumps, F shoots, 1 2 3 weapons
+  and grapple, Left Shift boosts, Left Alt quick turns, Tab map. See
+  F1 > Controls for the rest, and to change any of them.
+- **Left stick / Right stick (experimental):** F1 > Controls. Original is
+  the game's own controls: the left stick walks and turns, the right stick
+  aims within a small range. Modern right stick: it turns all the way round
+  and aims up and down. Modern left stick: it moves and strafes (and turns
+  with the right stick, so it brings the modern right stick with it).
+  Strafing uses the running-forward animation, can't side flip, and turning
+  while running is slower than standing still, as in the original.
 - Command line: `--boot` starts the game without the launcher, and any
   setting can be given for that run, e.g.
   `GunValkyrieRecomp --boot --scale 4 --msaa 4 --aspect 16:9`.
@@ -142,7 +145,7 @@ Known:
 - The first time you play a scene it can be slow for a few seconds while
   shaders build ("Building shaders" shows in the corner). After that
   they're saved. New versions rebuild them once.
-- Modern sticks are experimental (see Playing).
+- Modern stick controls are experimental (see Playing).
 - USA version only.
 
 Else:

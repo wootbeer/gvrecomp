@@ -2,7 +2,30 @@
 
 ## Unreleased
 
+### Added
+
+- **Skip logos: Auto** skips the boot logos without a press (F1 > Gameplay
+  > Skip logos: Off, On or Auto).
+- **Left stick and Right stick** are now separate options (F1 > Controls),
+  so you can keep the original left stick (side flips still fill the
+  meter) with the modern right stick (it turns all the way round). Modern
+  left stick still turns with the right stick.
+- A left click picks things in the game's menus.
+- New keyboard defaults with keys for every button: E OK, 1 2 3 weapons and
+  grapple, Space jump, F shoot, Left Shift boost (L stick), Left Alt quick
+  turn (R stick), Tab map, Z timer, Enter pause, Backspace Back. If you have
+  played before, choose F1 > Controls > Reset to defaults to get them.
+
+### Changed
+
+- F1 > Controls: Left clears only the key (on the keyboard) or only the
+  controller button (on a controller); Delete clears the mouse button.
+  Before, Left cleared the whole line.
+
 ### Fixed
+
+- **Widescreen, Fit: Bars:** loading screens showed leftovers of earlier
+  screens in the side bars; they are black now.
 
 - Invert Y, Modern sticks and God mode stopped working after a few
   minutes of play (issue 5).

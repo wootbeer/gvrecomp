@@ -1,5 +1,8 @@
 /*
- * Sticks: Modern (F1 > Controls, experimental, off by default).
+ * Left stick / Right stick: Modern (F1 > Controls, experimental, off by
+ * default). Right alone: the right stick's x turns (added to the left x,
+ * the game's turn), the left stick as in the original. Left: as below
+ * (it needs the right stick to turn, so it brings Right with it).
  * GunValkyrie has tank controls: the left stick's y walks forward or
  * back along the player's heading, its x turns, and the right stick's x only twists the upper
  * body about 40 degrees each way, springing back. With Modern the left
@@ -71,8 +74,15 @@ void sub_00013AA0(void)
      * moves the right stick (input_hle.c), so it is inverted with it. */
     if (gvr_settings_get()->invert_aim)
         MEMF(out + AXIS_RY) = -MEMF(out + AXIS_RY);
-    if (!gvr_settings_get()->modern_sticks)
+    const gvr_settings *st = gvr_settings_get();
+    if (!st->modern_left) {
+        if (st->modern_right) {
+            float t = MEMF(out + AXIS_LX) + MEMF(out + AXIS_RX);
+            MEMF(out + AXIS_LX) = t > 1.0f ? 1.0f : t < -1.0f ? -1.0f : t;
+            MEMF(out + AXIS_RX) = 0.0f;
+        }
         return;
+    }
 
     float lx = MEMF(out + AXIS_LX), fwd = -MEMF(out + AXIS_LY), rx = MEMF(out + AXIS_RX);
     float mag = sqrtf(lx * lx + fwd * fwd);
@@ -129,7 +139,7 @@ void sub_000212F0(void)
     }
     in_play = 3;
     gvr_cheats_player_frame(ch);        /* cheats.c */
-    if (!gvr_settings_get()->modern_sticks) {
+    if (!gvr_settings_get()->modern_left) {
         sub_000212F0_gen();
         return;
     }

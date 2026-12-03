@@ -34,7 +34,7 @@ the project is set up, never built. Facts about the game:
   programs on the CPU (`vsh.c`), the in-place reboot / exit to dashboard
   (`relaunch.c`), the window calls (`video_hooks.c`), and GunValkyrie's
   own hooks: `widescreen.c` (CMGameGL's projection, frustum and
-  GetTransform), `intro_skip.c` (Skip logos), `modern_sticks.c` (Sticks:
+  GetTransform), `intro_skip.c` (Skip logos), `modern_sticks.c` (Left/Right stick:
   Modern, experimental).
 - HUD Edges (`d3d_hle.c`, `hud_squeeze`): each screen-space draw is
   narrowed back to 4:3 and goes to the side its middle is on; batches of
@@ -52,7 +52,7 @@ the project is set up, never built. Facts about the game:
 
 1. Bugs from playing further: later stages, bosses, the other character,
    the ending.
-2. Sticks: Modern: turning while running is the game's slower rate
+2. Modern sticks: turning while running is the game's slower rate
    (75 degrees a second); strafing plays the forward run.
 3. Compare the picture with the console (xemu or hardware).
 4. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built

@@ -132,15 +132,15 @@ static int nitems(void)
 
 /* The Controls page: a line per Xbox button, then these two. While a line
  * waits for its new key or controller button, capture is set. */
-enum { CTL_STICKS = GVR_IN_COUNT, CTL_INVERT, CTL_SPRING, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
+enum { CTL_LSTICK = GVR_IN_COUNT, CTL_RSTICK, CTL_INVERT, CTL_SPRING, CTL_MOUSE, CTL_MSPEED, CTL_RESET, CTL_BACK, CTL_COUNT };
 
 /* The Controls panel, and where its line i is (drawn and clicked alike). */
 #define CTL_W  38.0f
-#define CTL_Y0 0.25f
-#define CTL_H  29.5f
+#define CTL_Y0 0.0f
+#define CTL_H  30.0f
 static float ctl_row_y(int i)
 {
-    return CTL_Y0 + 4.5f + (float)i;
+    return CTL_Y0 + 4.0f + (float)i;
 }
 static bool controls, capture;
 
@@ -399,7 +399,7 @@ static void change(int dir)
     case ITEM_HUD:    s->hud_edges = !s->hud_edges; break;
     case ITEM_SOFT:   s->soft_filter = !s->soft_filter; break;
     case ITEM_VOLUME: s->master_volume = SDL_clamp(s->master_volume + 5 * dir, 0, 100); break;
-    case ITEM_LOGOS:  s->skip_logos = !s->skip_logos; break;
+    case ITEM_LOGOS:  s->skip_logos = (s->skip_logos + 3 + dir) % 3; break;
     case ITEM_GOD:    s->god_mode = !s->god_mode; break;
     case ITEM_MISSION: {    /* Off, 1..25; 16 is the game's own first mission */
         int m = s->start_mission;
@@ -502,14 +502,22 @@ static void move(int dir)
     dirty = true;
 }
 
+/* What Left clears on a button's line: the input of the device it was
+ * pressed on (issue 6: it cleared the whole line); Delete clears the
+ * mouse button. */
+enum { CLEAR_KEY, CLEAR_PAD, CLEAR_MOUSE };
+static int clear_what;
+
 /* Controls page: OK on a button waits for its new key or controller input;
- * Left clears the line's key and controller input. */
+ * Left clears one of the line's inputs (clear_what). */
 static void control_act(int a, int dir)
 {
     gvr_settings *st = gvr_settings_get();
 
-    if (selected == CTL_STICKS) {
-        st->modern_sticks = !st->modern_sticks;
+    if (selected == CTL_LSTICK) {
+        st->modern_left = !st->modern_left;
+    } else if (selected == CTL_RSTICK) {
+        st->modern_right = !st->modern_right;
     } else if (selected == CTL_INVERT) {
         st->invert_aim = !st->invert_aim;
     } else if (selected == CTL_SPRING) {
@@ -527,9 +535,11 @@ static void control_act(int a, int dir)
             gvr_input_reset();
     } else if (dir > 0) {
         capture = true;
-    } else {
+    } else if (clear_what == CLEAR_KEY) {
         gvr_input_bindings()[selected].key = SDL_SCANCODE_UNKNOWN;
+    } else if (clear_what == CLEAR_PAD) {
         gvr_input_bindings()[selected].pad = -1;
+    } else {
         gvr_input_bindings()[selected].mouse = 0;
     }
     dirty = true;
@@ -730,6 +740,11 @@ bool gvr_overlay_event(const SDL_Event *ev)
         }
         if (!open_)
             return false;
+        clear_what = CLEAR_KEY;
+        if (k == SDLK_DELETE && controls && selected < GVR_IN_COUNT) {
+            clear_what = CLEAR_MOUSE;
+            k = SDLK_LEFT;
+        }
         act(k == SDLK_UP ? ACT_UP : k == SDLK_DOWN ? ACT_DOWN : k == SDLK_LEFT ? ACT_LEFT
             : k == SDLK_RIGHT ? ACT_RIGHT : k == SDLK_RETURN || k == SDLK_SPACE ? ACT_OK
             : k == SDLK_ESCAPE || k == SDLK_BACKSPACE ? ACT_BACK : ACT_NONE);
@@ -757,6 +772,7 @@ bool gvr_overlay_event(const SDL_Event *ev)
         }
         if (!open_ || !down)
             return open_;
+        clear_what = CLEAR_PAD;
         act(b == SDL_GAMEPAD_BUTTON_DPAD_UP ? ACT_UP : b == SDL_GAMEPAD_BUTTON_DPAD_DOWN ? ACT_DOWN
             : b == SDL_GAMEPAD_BUTTON_DPAD_LEFT ? ACT_LEFT : b == SDL_GAMEPAD_BUTTON_DPAD_RIGHT ? ACT_RIGHT
             : b == SDL_GAMEPAD_BUTTON_SOUTH ? ACT_OK : b == SDL_GAMEPAD_BUTTON_EAST ? ACT_BACK : ACT_NONE);
@@ -903,7 +919,7 @@ static void draw_controls(void)
 
     frame(x0, y0, w, h, "CONTROLS");
     COLOR(COL_DIM);
-    text(x0 + 3, y0 + 3.5f, "button    key       pad       mouse");
+    text(x0 + 3, y0 + 3.0f, "button    key       pad       mouse");
     for (int i = 0; i < CTL_COUNT; i++) {
         float y = ctl_row_y(i);
         char line[64];
@@ -913,10 +929,15 @@ static void draw_controls(void)
                      gvr_input_pad_label(b[i].pad), gvr_input_mouse_name(b[i].mouse));
             if (i == selected && capture)
                 snprintf(line, sizeof line, "%-9s press a key/button/click", gvr_input_button_name(i));
-        } else if (i == CTL_STICKS) {
-            /* src/guest/modern_sticks.c */
-            snprintf(line, sizeof line, "%-9s %s", "Sticks",
-                     gvr_settings_get()->modern_sticks ? "Modern (experimental)" : "Original");
+        } else if (i == CTL_LSTICK) {
+            /* src/guest/modern_sticks.c: moves and strafes */
+            snprintf(line, sizeof line, "%-9s %s", "Left stk",
+                     gvr_settings_get()->modern_left ? "Modern (experimental)" : "Original");
+        } else if (i == CTL_RSTICK) {
+            /* src/guest/modern_sticks.c: the x turns; Modern left needs it */
+            const gvr_settings *s = gvr_settings_get();
+            snprintf(line, sizeof line, "%-9s %s", "Right stk",
+                     s->modern_left ? "Modern (with Left)" : s->modern_right ? "Modern (experimental)" : "Original");
         } else if (i == CTL_INVERT) {
             /* src/guest/modern_sticks.c: the right stick's y, the mouse's too */
             snprintf(line, sizeof line, "%-9s %s", "Invert Y", gvr_settings_get()->invert_aim ? "On" : "Off");
@@ -941,8 +962,8 @@ static void draw_controls(void)
         text(x0 + 2, y, line);
     }
     COLOR(COL_DIM);
-    text(x0 + 1.5f, y0 + h - 2.0f, "A/Enter rebind  Left clear");
-    text(x0 + 1.5f, y0 + h - 1.0f, "B/Esc back      Esc frees the mouse");
+    text(x0 + 1.5f, y0 + h - 2.0f, "A rebind  Left clear  Del mouse");
+    text(x0 + 1.5f, y0 + h - 1.0f, "B/Esc back  Esc frees the mouse");
 }
 
 /* A line's value as shown, and for a slider its fill (0..1), else -1. */
@@ -987,7 +1008,9 @@ static float value_of(int item, char *v, size_t n)
     case ITEM_PIC_GAMMA:    snprintf(v, n, "%d.%02d", s->pic_gamma / 100, s->pic_gamma % 100);
                             return (s->pic_gamma - 50) / 150.0f;
     case ITEM_PIC_SAT:      snprintf(v, n, "%d%%", s->pic_saturation); return s->pic_saturation / 200.0f;
-    case ITEM_LOGOS:  snprintf(v, n, "%s", s->skip_logos ? "On" : "Off"); break;
+    case ITEM_LOGOS:
+        snprintf(v, n, "%s", s->skip_logos == GVR_SKIP_AUTO ? "Auto" : s->skip_logos == GVR_SKIP_PRESS ? "On" : "Off");
+        break;
     case ITEM_GOD:    snprintf(v, n, "%s", s->god_mode ? "On" : "Off"); break;
     case ITEM_MISSION:
         if (s->start_mission)
@@ -1151,7 +1174,7 @@ static const char *help_of(int item)
     case ITEM_PIC_GAMMA:    return "Above 1 lifts the midtones.";
     case ITEM_PIC_SAT:      return "How strong the colors are.";
     case ITEM_PIC_RESET:    return "Back to the game's own picture.";
-    case ITEM_LOGOS:  return "A press skips the boot logos.";
+    case ITEM_LOGOS:  return "On: a press skips the logos. Auto: always.";
     case ITEM_GOD:    return "Hits take no health. For testing.";
     case ITEM_MISSION: return "New Game starts there. For testing.";
     case ITEM_LAUNCHER: return "Start at once. Shift: launcher.";

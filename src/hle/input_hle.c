@@ -18,11 +18,9 @@
  *
  * Keyboard (port 0):
  *   WASD left stick     IJKL right stick     arrows d-pad
- *   Space A   Left Shift B   F X   R Y   Z White   C Black
- *   Q left trigger   E right trigger   Enter Start   Tab Back
- *   left mouse button R trigger (fire), right L trigger (jump); mouse
- *   motion the right stick, the aim (Mouse aim); a left click also skips
- *   a logo
+ *   the buttons as bound (input_map.c; F1 > Controls); mouse motion the
+ *   right stick, the aim (Mouse aim); a left click also skips a logo and,
+ *   outside play, is A
  * Gamepad: Xbox layout by position; LB is White, RB is Black.
  */
 
@@ -279,6 +277,20 @@ static void read_port(int port, pad_state *s)
                 s->buttons |= xb[i].bit;
             }
         }
+        if (k) {
+            /* In menus a left click is also A (OK), as a mouse is used
+             * there; only a click that began outside play, so a shot held
+             * as a menu comes up doesn't press it. */
+            static bool was_down, click_a;
+            bool down = (mb & SDL_BUTTON_LMASK) != 0;
+            if (down && !was_down)
+                click_a = !gvr_in_play();
+            else if (!down)
+                click_a = false;
+            was_down = down;
+            if (click_a)
+                s->analog[AB_A] = 255;
+        }
     }
     if (g) {
         /* SDL's Y axes grow downward, Xbox's upward. Negating -32768 would
@@ -311,7 +323,7 @@ static void read_port(int port, pad_state *s)
              *   moves it at a speed (full over in 0.6 s) instead of being
              *   it, so the look stays where it was left. With the spring on,
              *   a tilted stick takes over and recentres the mouse's.
-             * With Sticks: Modern the right x turns (modern_sticks.c), a
+             * With Right stick: Modern the right x turns (modern_sticks.c), a
              * speed already: the mouse's x is one too (full over at about
              * 15 pixels a frame), and the stick's x passes as it is.
              * In play only: in a menu a held stick scrolls, so the aim
@@ -336,7 +348,7 @@ static void read_port(int port, pad_state *s)
                 aim_y = SDL_clamp(aim_y - dy * speed * (32767.0f / 400.0f) +
                                   (pad_y ? (float)py / 32767.0f * pad_rate : 0.0f), -32767.0f, 32767.0f);
                 s->thumb[3] = clamp16((int)aim_y);
-                if (st->modern_sticks) {
+                if (st->modern_left || st->modern_right) {
                     aim_x = 0.0f;
                     if (dx != 0.0f)
                         s->thumb[2] = clamp16((int)(dx * speed * (32767.0f / 15.0f)));

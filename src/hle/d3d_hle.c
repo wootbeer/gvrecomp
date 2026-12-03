@@ -338,6 +338,7 @@ static void peek_guest(void)
  * frames, so a brief full-screen flash in play does not count. Swap counts
  * the frames. */
 static bool hud_backdrop_frame;
+static int hud_frame_draws;         /* draws since the last Swap */
 
 /* Panels (draws over 40 % of the screen wide, or centred ones over 25 %)
  * placed this frame, so what is drawn inside one afterwards goes with it,
@@ -397,6 +398,7 @@ void sub_0019F030(void)
     hud_backdrop_run = hud_backdrop_frame ? hud_backdrop_run + 1 : 0;
     hud_backdrop_frame = false;
     hud_panel_count = 0;
+    hud_frame_draws = 0;
     hud_menu_panels = false;
     hud_dark_before = hud_dark_frame;
     hud_dark_frame = -1;
@@ -2177,6 +2179,7 @@ static void draw_points(gvr_draw *d, const gvr_vertex *v, const uint32_t *order,
     }
     d->ps.topology = 0;
     d->ps.cull = 0;             /* points have no facing */
+    hud_frame_draws++;
     gvr_gfx_draw(d, qv, n * 4, qi, n * 6);
 }
 
@@ -2338,6 +2341,7 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
     *k = 1.0f;
     *anchor = 0.0f;
     hud_split = false;
+    bool frame_first = hud_frame_draws++ == 0;
     if (!hud_sprite(base, stride, first, count, b))
         return;
     target_size(&rtw, &rth);
@@ -2394,6 +2398,12 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
             return;
         }
         *k = (4.0f / 3.0f) / gvr_widescreen_ratio();
+        /* The first draw of the frame and the whole screen (a loading
+         * screen's picture): the game clears nothing first, and the strips
+         * beside the narrowed picture kept whatever an earlier screen left
+         * there. They are cleared to black, as the window's bars are. */
+        if (frame_first && b[1] <= 0.5f && b[3] >= (float)rth - 1.5f)
+            gvr_gfx_clear(0xF0u, 0xFF000000u, 1.0f, 0);
         return;
     }
     *k = (4.0f / 3.0f) / gvr_widescreen_ratio();
@@ -3023,6 +3033,7 @@ void sub_0019F800(void)
         }
         fill_draw_state(&d, (st.vshader & 0x00E) == 0x004);
         d.no_blend = d.ps.blend_enable;     /* immediate mode: made anew each frame */
+        hud_frame_draws++;
         if (imm.type == 1)
             draw_points(&d, imm.v, sequential(imm.n), imm.n);
         else

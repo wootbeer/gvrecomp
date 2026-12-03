@@ -1,7 +1,9 @@
 /*
  * Key and controller bindings for the Xbox buttons (input_map.h). The
- * defaults are the mapping the port started with; the mouse's are
- * GunValkyrie's: left button fires (R trigger), right jumps (L trigger).
+ * keyboard's defaults (issue 6): 1-3 the weapons and the grapple, Shift
+ * boost (L stick), Alt quick turn (R stick), Space jump, F fire, Tab the
+ * map, Z the timer, E OK; the mouse's: left fires (R trigger), right jumps
+ * (L trigger).
  */
 
 #include "input_map.h"
@@ -13,22 +15,22 @@ static const struct {
     const char  *name, *ini;    /* shown; in the settings file */
     gvr_binding  def;
 } buttons[GVR_IN_COUNT] = {
-    [GVR_IN_A]      = { "A",       "a",      { SDL_SCANCODE_SPACE,  SDL_GAMEPAD_BUTTON_SOUTH } },
-    [GVR_IN_B]      = { "B",       "b",      { SDL_SCANCODE_LSHIFT, SDL_GAMEPAD_BUTTON_EAST } },
-    [GVR_IN_X]      = { "X",       "x",      { SDL_SCANCODE_F,      SDL_GAMEPAD_BUTTON_WEST } },
-    [GVR_IN_Y]      = { "Y",       "y",      { SDL_SCANCODE_R,      SDL_GAMEPAD_BUTTON_NORTH } },
-    [GVR_IN_BLACK]  = { "Black",   "black",  { SDL_SCANCODE_C,      SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER } },
-    [GVR_IN_WHITE]  = { "White",   "white",  { SDL_SCANCODE_Z,      SDL_GAMEPAD_BUTTON_LEFT_SHOULDER } },
-    [GVR_IN_LTRIG]  = { "L trig",  "lt",     { SDL_SCANCODE_Q,      GVR_PAD_AXIS + SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_BUTTON_RIGHT } },
-    [GVR_IN_RTRIG]  = { "R trig",  "rt",     { SDL_SCANCODE_E,      GVR_PAD_AXIS + SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_BUTTON_LEFT } },
+    [GVR_IN_A]      = { "A",       "a",      { SDL_SCANCODE_E,      SDL_GAMEPAD_BUTTON_SOUTH } },
+    [GVR_IN_B]      = { "B",       "b",      { SDL_SCANCODE_3,      SDL_GAMEPAD_BUTTON_EAST } },
+    [GVR_IN_X]      = { "X",       "x",      { SDL_SCANCODE_2,      SDL_GAMEPAD_BUTTON_WEST } },
+    [GVR_IN_Y]      = { "Y",       "y",      { SDL_SCANCODE_1,      SDL_GAMEPAD_BUTTON_NORTH } },
+    [GVR_IN_BLACK]  = { "Black",   "black",  { SDL_SCANCODE_Z,      SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER } },
+    [GVR_IN_WHITE]  = { "White",   "white",  { SDL_SCANCODE_TAB,    SDL_GAMEPAD_BUTTON_LEFT_SHOULDER } },
+    [GVR_IN_LTRIG]  = { "L trig",  "lt",     { SDL_SCANCODE_SPACE,  GVR_PAD_AXIS + SDL_GAMEPAD_AXIS_LEFT_TRIGGER, SDL_BUTTON_RIGHT } },
+    [GVR_IN_RTRIG]  = { "R trig",  "rt",     { SDL_SCANCODE_F,      GVR_PAD_AXIS + SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, SDL_BUTTON_LEFT } },
     [GVR_IN_START]  = { "Start",   "start",  { SDL_SCANCODE_RETURN, SDL_GAMEPAD_BUTTON_START } },
-    [GVR_IN_BACK]   = { "Back",    "back",   { SDL_SCANCODE_TAB,    SDL_GAMEPAD_BUTTON_BACK } },
+    [GVR_IN_BACK]   = { "Back",    "back",   { SDL_SCANCODE_BACKSPACE, SDL_GAMEPAD_BUTTON_BACK } },
     [GVR_IN_UP]     = { "D-pad up","up",     { SDL_SCANCODE_UP,     SDL_GAMEPAD_BUTTON_DPAD_UP } },
     [GVR_IN_DOWN]   = { "D-pad dn","down",   { SDL_SCANCODE_DOWN,   SDL_GAMEPAD_BUTTON_DPAD_DOWN } },
     [GVR_IN_LEFT]   = { "D-pad lt","left",   { SDL_SCANCODE_LEFT,   SDL_GAMEPAD_BUTTON_DPAD_LEFT } },
     [GVR_IN_RIGHT]  = { "D-pad rt","right",  { SDL_SCANCODE_RIGHT,  SDL_GAMEPAD_BUTTON_DPAD_RIGHT } },
-    [GVR_IN_LTHUMB] = { "L stick", "lthumb", { SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_LEFT_STICK } },
-    [GVR_IN_RTHUMB] = { "R stick", "rthumb", { SDL_SCANCODE_UNKNOWN, SDL_GAMEPAD_BUTTON_RIGHT_STICK } },
+    [GVR_IN_LTHUMB] = { "L stick", "lthumb", { SDL_SCANCODE_LSHIFT, SDL_GAMEPAD_BUTTON_LEFT_STICK } },
+    [GVR_IN_RTHUMB] = { "R stick", "rthumb", { SDL_SCANCODE_LALT,   SDL_GAMEPAD_BUTTON_RIGHT_STICK } },
 };
 
 static gvr_binding bindings[GVR_IN_COUNT];

@@ -1,7 +1,8 @@
 /*
- * Skip logos (F1 > Gameplay, on by default): a press of A or Start during
- * the boot logos skips the rest of them, straight to the title, as in Orta
- * Recomp and Concept of Love. GunValkyrie's own logos take no press.
+ * Skip logos (F1 > Gameplay): On (the default), a press of A, Start or a
+ * left click during the boot logos skips the rest of them, straight to the
+ * title, as in Orta Recomp and Concept of Love; Auto skips them without a
+ * press. GunValkyrie's own logos take no press.
  *
  * The logos are three scenes, one after the other: Sega (update 0x00045930),
  * Smilebit (0x00045960) and CRI's ADX (0x000459D0), on one base (update
@@ -25,9 +26,11 @@ static bool skipping;
 
 static void logo_frame(void)
 {
-    if (!gvr_settings_get()->skip_logos)
+    int mode = gvr_settings_get()->skip_logos;
+
+    if (mode == GVR_SKIP_OFF)
         return;
-    if (!skipping && gvr_input_skip_press())
+    if (!skipping && (mode == GVR_SKIP_AUTO || gvr_input_skip_press()))
         skipping = true;
     if (skipping && MEM32(g_ecx + LOGO_FRAMES) < LOGO_END)
         MEM32(g_ecx + LOGO_FRAMES) = LOGO_END;
