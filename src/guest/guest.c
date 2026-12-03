@@ -11,6 +11,7 @@
 #include <SDL3/SDL.h>
 
 #include <setjmp.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 typedef void (*recomp_func_t)(void);
@@ -132,6 +133,12 @@ bool gvr_guest_init(const void *xbe_data, size_t xbe_size,
             (unsigned long long)g_xbox_mem_offset);
 
     gvr_crash_report_install();
+    {   /* the kernel layer's own log next to ours, not in the working
+         * directory (the executable's folder, or wherever it was started) */
+        char klog[GVR_PATH_MAX];
+        snprintf(klog, sizeof klog, "%sxbox_kernel.log", gvr_log_dir());
+        xbox_kernel_set_log_path(klog);
+    }
     xbox_kernel_init();
     {
         /* The console's E: (TDATA, UDATA) holds saves; keep it out of the

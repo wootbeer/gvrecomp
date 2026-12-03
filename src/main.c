@@ -9,12 +9,17 @@
  *   GunValkyrieRecomp --boot           play at once, without the launcher
  *   GunValkyrieRecomp --no-boot        set the title up without running it
  *   GunValkyrieRecomp --log FILE       write the log into FILE
+ *   GunValkyrieRecomp --data-dir DIR   settings, saves, caches and imported
+ *                                      game files in DIR, for this run
+ *                                      (--save-dir too)
+ *   GunValkyrieRecomp --log-dir DIR    the logs in DIR, for this run
  *   GunValkyrieRecomp --NAME VALUE     a setting for this run (--help lists them)
  *   (--launch-data FILE: internal, a program on the disc starting another;
  *   src/guest/relaunch.c)
  *
- * Release builds always log: to gvrecomp.log in the data folder, the
- * run before kept as gvrecomp-previous.log.
+ * Release builds always log: to gvrecomp.log in the data folder (or
+ * --log-dir), the run before kept as gvrecomp-previous.log. The kernel
+ * layer's xbox_kernel.log goes next to it.
  */
 
 #include "gvr_commit.h"
@@ -57,6 +62,8 @@ typedef struct options {
     const char *game_dir;
     const char *import_iso;
     const char *log;
+    const char *data_dir;
+    const char *log_dir;
     const char *program;
     const char *launch_data;    /* a program before this one handed this over */
     int         n_set;          /* settings for this run: --NAME VALUE */
@@ -73,6 +80,9 @@ static const char help_text[] =
     "  --check             check the game files, then exit\n"
     "  --setup             the launcher, on choosing the game files\n"
     "  --log FILE          write the log into FILE\n"
+    "  --data-dir DIR      settings, saves and caches in DIR, for this run\n"
+    "                      (--save-dir is the same)\n"
+    "  --log-dir DIR       the logs in DIR, for this run\n"
     "\n"
     "Any setting, for this run only (not saved): --NAME VALUE or --NAME=VALUE\n"
     "  --scale 1-8 (or 1.5x...)   --msaa 1|2|4|8      --fxaa 0|1\n"
@@ -86,8 +96,8 @@ static const char help_text[] =
     "  --picture-contrast 50..150 --picture-gamma 50..200  --picture-saturation 0..200\n"
     "  --output stereo|headphones|surround   --audio-hrtf 0|1   --volume 0-100\n"
     "  --mouse-aim 0|1            --mouse-speed 10-400   --rumble 0-100\n"
-    "  --modern-sticks 0|1        --invert-aim 0|1    --look-spring 0|1\n"
-    "  --skip-logos 0|1           --skip-launcher 0|1 --start-mission 0-25\n"
+    "  --modern-left 0|1  --modern-right 0|1  --invert-aim 0|1  --look-spring 0|1\n"
+    "  --skip-logos 0|1|2 (2 auto) --skip-launcher 0|1 --start-mission 0-25\n"
     "  --god-mode 0|1\n"
     "The names are those in gvrecomp.ini (dashes or underscores).\n"
     "Example: GunValkyrieRecomp --boot --scale 4 --msaa 4 --aspect 16:9\n";
@@ -125,6 +135,10 @@ static bool parse_args(int argc, char **argv, options *o)
             o->import_iso = argv[++i];
         else if (strcmp(argv[i], "--log") == 0 && i + 1 < argc)
             o->log = argv[++i];
+        else if ((strcmp(argv[i], "--data-dir") == 0 || strcmp(argv[i], "--save-dir") == 0) && i + 1 < argc)
+            o->data_dir = argv[++i];
+        else if (strcmp(argv[i], "--log-dir") == 0 && i + 1 < argc)
+            o->log_dir = argv[++i];
         else if (strcmp(argv[i], "--program") == 0 && i + 1 < argc)
             o->program = argv[++i];
         else if (strcmp(argv[i], "--launch-data") == 0 && i + 1 < argc)
@@ -510,6 +524,17 @@ int main(int argc, char **argv)
 
     if (!parse_args(argc, argv, &opt))
         return 2;
+    /* Before anything asks for them (the log, the settings). */
+    {
+        const char *bad = opt.data_dir && !gvr_data_dir_set(opt.data_dir) ? opt.data_dir
+                        : opt.log_dir && !gvr_log_dir_set(opt.log_dir) ? opt.log_dir : NULL;
+        if (bad) {
+            char text[GVR_PATH_MAX + 64];
+            snprintf(text, sizeof text, "cannot make or use the folder %s\n", bad);
+            tell_player(APP_NAME, text);
+            return 2;
+        }
+    }
 #ifdef __ANDROID__
     atexit(remove_running_marker);
 #endif
@@ -519,8 +544,8 @@ int main(int argc, char **argv)
     /* --import-iso and --check answer in the terminal, not the log. */
     if (!opt.log && !opt.import_iso && !opt.check) {
         char log[GVR_PATH_MAX], old[GVR_PATH_MAX];
-        snprintf(log, sizeof log, "%sgvrecomp.log", gvr_data_dir());
-        snprintf(old, sizeof old, "%sgvrecomp-previous.log", gvr_data_dir());
+        snprintf(log, sizeof log, "%sgvrecomp.log", gvr_log_dir());
+        snprintf(old, sizeof old, "%sgvrecomp-previous.log", gvr_log_dir());
         if (!opt.launch_data) {
             SDL_RemovePath(old);
             SDL_RenamePath(log, old);
@@ -534,6 +559,8 @@ int main(int argc, char **argv)
     {
         const char *dir = gvr_data_dir();      /* first: it sets the note */
         SDL_Log("data folder: %s, %s", dir, gvr_data_dir_note ? gvr_data_dir_note : "");
+        if (strcmp(gvr_log_dir(), dir) != 0)
+            SDL_Log("log folder: %s (--log-dir)", gvr_log_dir());
     }
 
     if (!SDL_Init(opt.check || opt.import_iso ? 0 : SDL_INIT_VIDEO)) {

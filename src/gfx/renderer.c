@@ -5259,13 +5259,18 @@ bool gvr_gfx_pump_events(void)
         }
         if (gvr_overlay_event(&ev))
             continue;
-        if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_F11 && !ev.key.repeat) {
+        /* Ctrl+F11: the threads into the log (F11 alone is Fullscreen's key) */
+        if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_F11 && (ev.key.mod & SDL_KMOD_CTRL) &&
+            !ev.key.repeat) {
             gvr_dump_threads();
             gvr_dump_guest_waits();
+            continue;
         }
-        /* Alt+Enter: borderless fullscreen (the desktop's mode) or back. */
-        if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT) &&
-            !ev.key.repeat && window) {
+        /* Alt+Enter, or Fullscreen's key (F11; F1 > Controls > More):
+         * borderless fullscreen (the desktop's mode) or back. */
+        if (ev.type == SDL_EVENT_KEY_DOWN && !ev.key.repeat && window &&
+            ((ev.key.key == SDLK_RETURN && (ev.key.mod & SDL_KMOD_ALT)) ||
+             (ev.key.scancode == gvr_input_bindings()[GVR_IN_FULLSCREEN].key && ev.key.scancode != SDL_SCANCODE_UNKNOWN))) {
             gvr_settings *st = gvr_settings_get();
             st->fullscreen = !st->fullscreen;
             SDL_SetWindowFullscreen(window, st->fullscreen);

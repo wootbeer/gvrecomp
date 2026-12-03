@@ -16,6 +16,8 @@ typedef struct gvr_config {
 } gvr_config;
 
 /* Options the overlay menu (F1) changes; saved with the rest. */
+enum { GVR_SKIP_OFF, GVR_SKIP_PRESS, GVR_SKIP_AUTO };     /* skip_logos */
+
 typedef struct gvr_settings {
     int  render_scale2;     /* 2-16: render targets at half this multiple of the game's size (3: 1.5x) */
     int  msaa;              /* 1, 2, 4 or 8 samples */
@@ -47,8 +49,9 @@ typedef struct gvr_settings {
     int  mouse_speed;       /* 10-400 % */
     bool god_mode;          /* the player's health kept full (src/guest/cheats.c) */
     int  start_mission;     /* 0 off, else New Game starts at that mission (src/guest/start_mission.c) */
-    bool skip_logos;        /* a press during the boot logos goes to the title (src/guest/intro_skip.c) */
-    bool modern_sticks;     /* the left stick strafes, the right turns (src/guest/modern_sticks.c) */
+    int  skip_logos;        /* GVR_SKIP_*: the boot logos skipped by a press, or at once (src/guest/intro_skip.c) */
+    bool modern_left;       /* the left stick moves and strafes (src/guest/modern_sticks.c) */
+    bool modern_right;      /* the right stick's x turns (implied by modern_left) */
     bool invert_aim;        /* the right stick's (and the mouse's) up and down swapped (the same file) */
     bool look_spring;       /* the aim springs back when the right stick is let go (off: held, input_hle.c) */
     bool skip_launcher;     /* start the game without the launcher (src/main.c; Shift held shows it) */
@@ -117,6 +120,14 @@ void gvr_settings_log(void);
 const char *gvr_data_dir(void);
 /* Which of those gvr_data_dir chose and why, for the log. */
 extern const char *gvr_data_dir_note;
+/* --data-dir DIR (or --save-dir) and --log-dir DIR, for this run, before
+ * anything asks for the folders: DIR is made if missing. False if it
+ * cannot be. */
+bool gvr_data_dir_set(const char *dir);
+bool gvr_log_dir_set(const char *dir);
+/* Where the logs go (gvrecomp.log, xbox_kernel.log): --log-dir, or the
+ * data folder. Ends in a path separator. */
+const char *gvr_log_dir(void);
 
 /* The log file this run writes, empty without one (main.c); a crash report
  * names it. */

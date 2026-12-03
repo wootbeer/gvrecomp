@@ -1,5 +1,48 @@
 # Changelog
 
+## v0.1.2 (alpha)
+
+### Added
+
+- **Skip logos: Auto** skips the boot logos without a press (F1 > Gameplay
+  > Skip logos: Off, On or Auto).
+- **Left stick and Right stick** are now separate options (F1 > Controls >
+  More), so you can keep the original left stick (side flips still fill
+  the meter) with the modern right stick (it turns all the way round).
+  Modern left stick still turns with the right stick. With the left stick
+  on Original, the right stick's turn takes over from the left stick's
+  while you push it, so pushing them opposite ways doesn't cancel out.
+- A left click picks things in the game's menus.
+- New keyboard defaults with keys for every button: E OK, 1 2 3 weapons and
+  grapple, Space jump, F shoot, Left Shift boost (L stick), Left Alt the R
+  stick's click, Tab map, Z timer, Enter pause, Backspace Back. Right
+  click now boosts (it jumped; Space jumps). If you have played before,
+  choose F1 > Controls > Reset to defaults to get them.
+- **New keys** (F1 > Controls > More, all rebindable): Special attack
+  (both stick clicks at once; R or middle click), 180 turn (Q: turns you
+  round), FPS counter (F10) and Fullscreen (F11, as well as Alt+Enter).
+  Bind them to a controller button too, except FPS and Fullscreen.
+- **Swap L3/R3 with RB/LB** (F1 > Controls > More) moves boost and the R
+  stick's click onto the controller's bumpers, and White and Black onto
+  the stick clicks. Choose it again to swap back.
+- **`--data-dir DIR` (or `--save-dir`) and `--log-dir DIR`:** keep the
+  settings, saves and caches, or the logs, in another folder for that run.
+
+### Changed
+
+- F1 > Controls: Left clears only the key (on the keyboard) or only the
+  controller button (on a controller); Delete clears the mouse button.
+  Before, Left cleared the whole line.
+
+### Fixed
+
+- `xbox_kernel.log` is written next to `gvrecomp.log` (the data folder),
+  no longer in the folder the game was started from.
+- **Widescreen, Fit: Bars:** loading screens showed leftovers of earlier
+  screens in the side bars; they are black now.
+- Invert Y, Modern sticks and God mode stopped working after a few
+  minutes of play (issue 5).
+
 ## v0.1.1 (alpha)
 
 ### Added

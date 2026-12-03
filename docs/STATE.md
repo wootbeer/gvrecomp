@@ -1,6 +1,6 @@
 # Current state
 
-v0.1.1 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
+v0.1.2 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
 functions, 0 failed) and plays on Windows from the start through the
 first stages, with sound, widescreen, frame interpolation and the F1
 menu; nobody has played it through yet. Linux builds and runs (every
@@ -11,11 +11,11 @@ the project is set up, never built. Facts about the game:
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0051 (0001-0048 as Mad Dash Recomp's; 0049
+  xboxrecomp and patches 0001-0052 (0001-0048 as Mad Dash Recomp's; 0049
   NtAllocateVirtualMemory hands out whole pages, 0050 NtWriteFile answers
   STATUS_PENDING on an asynchronous handle, 0051 the directory search's
-  lock set up once). `.data`, `EFFDATA` and
-  `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
+  lock set up once, 0052 the kernel log's path, Orta's 0046). `.data`,
+  `EFFDATA` and `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump
   hash and the section layout (keep the two in step).
 - `src/hle/`: the XDK and CRI in place of the Xbox's, at GunValkyrie's
@@ -34,7 +34,7 @@ the project is set up, never built. Facts about the game:
   programs on the CPU (`vsh.c`), the in-place reboot / exit to dashboard
   (`relaunch.c`), the window calls (`video_hooks.c`), and GunValkyrie's
   own hooks: `widescreen.c` (CMGameGL's projection, frustum and
-  GetTransform), `intro_skip.c` (Skip logos), `modern_sticks.c` (Sticks:
+  GetTransform), `intro_skip.c` (Skip logos), `modern_sticks.c` (Left/Right stick:
   Modern, experimental).
 - HUD Edges (`d3d_hle.c`, `hud_squeeze`): each screen-space draw is
   narrowed back to 4:3 and goes to the side its middle is on; batches of
@@ -52,13 +52,15 @@ the project is set up, never built. Facts about the game:
 
 1. Bugs from playing further: later stages, bosses, the other character,
    the ending.
-2. Sticks: Modern: turning while running is the game's slower rate
+2. Modern sticks: turning while running is the game's slower rate
    (75 degrees a second); strafing plays the forward run.
-3. Compare the picture with the console (xemu or hardware).
-4. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
+3. Issue 6's larger asks: save states (F5/F9), a smaller corner HUD,
+   tutorial tips, CHD images. A money (GVP) cheat: find where GVP is kept.
+4. Compare the picture with the console (xemu or hardware).
+5. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
    on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).
-5. Android: build and try the project.
-6. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
+6. Android: build and try the project.
+7. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
    big levels, terrain seams) is not brought over: pairing is never slow
    on the owner's PC. Take it if a level shows seams or slow pairing.
 
@@ -68,9 +70,9 @@ the project is set up, never built. Facts about the game:
   `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy`; `GVR_NO_DRAW=1`,
   `GVR_SCREENSHOT=dir` (`GVR_SCREENSHOT_FROM`/`_EVERY`), `GVR_CAPTURE=frame`,
   `GVR_INPUT_SCRIPT` (`frame:button:frames`, buttons a b x y black white
-  lt rt start back up down left right lthumb rthumb, sticks lsl lsr lsu
-  lsd rsl rsr rsu rsd). A new game reaches play near frame 3500 with
-  `1500:start:8` plus `:a:8` every 150 frames from 1650 to 3450; walking
+  lt rt start back up down left right lthumb rthumb, ours special
+  qturn, sticks lsl lsr lsu lsd rsl rsr rsu rsd). A new game reaches play
+  near frame 3500 with `1500:start:8` plus `:a:8` every 150 frames from 1650 to 3450; walking
   forward (`3600:lsu:240`) brings up the first tutorial text. gdb (`thread
   apply all bt`) on a stuck run names the game functions; hardware
   watchpoints do not work in the cloud VM.
@@ -79,4 +81,4 @@ the project is set up, never built. Facts about the game:
   gcc-mingw-w64-x86-64, the include paths from `build/dev/build.ninja`).
   `windows.h` defines `far`, `near` and other words as macros.
 - Windows: build from a Developer PowerShell; `--log run.log`, not
-  PowerShell redirection. F12 captures a frame, F11 dumps threads.
+  PowerShell redirection. F12 captures a frame, Ctrl+F11 dumps threads.

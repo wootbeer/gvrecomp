@@ -1,5 +1,9 @@
 /*
- * Sticks: Modern (F1 > Controls, experimental, off by default).
+ * Left stick / Right stick: Modern (F1 > Controls, experimental, off by
+ * default). Right alone: the right stick's x turns (it takes the left
+ * x's place, the game's turn, while pushed), the left stick as in the
+ * original. Left: as below
+ * (it needs the right stick to turn, so it brings Right with it).
  * GunValkyrie has tank controls: the left stick's y walks forward or
  * back along the player's heading, its x turns, and the right stick's x only twists the upper
  * body about 40 degrees each way, springing back. With Modern the left
@@ -38,7 +42,7 @@
 #define AXIS_LY      4u
 #define AXIS_RX      8u
 #define AXIS_RY      20u
-#define PLAYER       0x002393D8u    /* the player's character (+8: its motion object) */
+#define PLAYER_MOTION 0x00263358u   /* the player's motion object (its character's +8) */
 #define MO_VELOCITY  0x10u          /* x, y, z a frame */
 #define MO_FORWARD   0x20u          /* the heading: (sin, 0, cos) */
 #define STICK_DEAD   0.25f          /* below this the left stick is let go */
@@ -71,8 +75,20 @@ void sub_00013AA0(void)
      * moves the right stick (input_hle.c), so it is inverted with it. */
     if (gvr_settings_get()->invert_aim)
         MEMF(out + AXIS_RY) = -MEMF(out + AXIS_RY);
-    if (!gvr_settings_get()->modern_sticks)
+    const gvr_settings *st = gvr_settings_get();
+    if (!st->modern_left) {
+        if (st->modern_right) {
+            /* The right x turns in place of the left x while it is
+             * pushed: added together, opposite pushes cancelled and the
+             * player stood still. Let go, the left x is the game's turn
+             * (and side flips) as in the original. */
+            float rx = MEMF(out + AXIS_RX);
+            if (fabsf(rx) >= STICK_DEAD)
+                MEMF(out + AXIS_LX) = rx;
+            MEMF(out + AXIS_RX) = 0.0f;
+        }
         return;
+    }
 
     float lx = MEMF(out + AXIS_LX), fwd = -MEMF(out + AXIS_LY), rx = MEMF(out + AXIS_RX);
     float mag = sqrtf(lx * lx + fwd * fwd);
@@ -117,15 +133,19 @@ void sub_000212F0(void)
     uint32_t ch = g_ecx, mo = MEM32(ch + 8);
     float a = move_angle;
 
-    /* The player only: 0x00237A44, the motion object last worked on,
-     * is a shot's while one is fired. */
-    if (mo == 0 || ch != MEM32(PLAYER)) {
+    /* The player only, by its motion object: 0x00263358, filled by the
+     * game manager's "player 0" (0x000CA370). Not 0x00237A44, the motion
+     * object last worked on (a shot's while one is fired), nor 0x002393D8,
+     * a field of the frame's update list that holds the player only while
+     * nothing is listed before it: after a few minutes it held something
+     * else, and Invert Y, Modern sticks and God mode stopped (issue 5). */
+    if (mo == 0 || mo != MEM32(PLAYER_MOTION)) {
         sub_000212F0_gen();
         return;
     }
     in_play = 3;
     gvr_cheats_player_frame(ch);        /* cheats.c */
-    if (!gvr_settings_get()->modern_sticks) {
+    if (!gvr_settings_get()->modern_left) {
         sub_000212F0_gen();
         return;
     }

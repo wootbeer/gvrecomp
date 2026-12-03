@@ -37,11 +37,11 @@ yet. Android comes later.
 - **Sound:** 3D positional audio through HRTF filters on stereo speakers,
   headphones or 5.1 surround, and a master volume.
 - **Controls:** controllers with vibration, keyboard and mouse (the mouse
-  aims; left click shoots, right click jumps), every button rebindable,
+  aims; left click shoots, right click boosts), every button rebindable,
   inverted aiming (Invert Y), and the aim can stay where you leave it
   instead of springing back (Look spring).
-  Optional modern controls (experimental): the left stick moves and strafes
-  and the right stick turns all the way round.
+  Optional modern controls (experimental), for each stick: the left stick
+  moves and strafes, the right stick turns all the way round.
 - **Shader cache:** shaders are built while you play the first time and
   saved for next time.
 - **Extras:** skip the boot logos or the launcher, an FPS counter,
@@ -75,14 +75,22 @@ folder instead.
   anti-aliasing, aspect ratio, picture, sound, controls and more).
 - Alt+Enter: fullscreen.
 - Controller: as on the Xbox. Right trigger shoots, left trigger jumps.
-- Keyboard and mouse: WASD moves, the mouse aims, left click shoots, right
-  click jumps. See F1 > Controls for the rest, and to change any of them.
-- **Sticks (experimental):** F1 > Controls > Sticks. Original is the
-  game's own controls: the left stick walks and turns, the right stick aims
-  within a small range. Modern: the left stick moves and strafes, the right
-  stick turns all the way round and aims up and down. Strafing uses the
-  running-forward animation, and turning while running is slower than
-  standing still, as in the original.
+- Keyboard and mouse: WASD moves, the mouse aims, left click shoots (and
+  picks in menus), right click or Left Shift boosts, Space jumps, F
+  shoots, 1 2 3 weapons and grapple, R or middle click the special
+  attack, Q turns round, Tab map, F10 the FPS counter, F11 fullscreen.
+  With Left stick: Modern, A and D strafe and J and L turn. See
+  F1 > Controls (and its More page) for the rest, and to change any of
+  them.
+- Controller: F1 > Controls > More > Swap L3/R3 with RB/LB puts boost and
+  the R stick's click on the bumpers.
+- **Left stick / Right stick (experimental):** F1 > Controls > More.
+  Original is the game's own controls: the left stick walks and turns, the
+  right stick aims within a small range. Modern right stick: it turns all the way round
+  and aims up and down. Modern left stick: it moves and strafes (and turns
+  with the right stick, so it brings the modern right stick with it).
+  Strafing uses the running-forward animation, can't side flip, and turning
+  while running is slower than standing still, as in the original.
 - Command line: `--boot` starts the game without the launcher, and any
   setting can be given for that run, e.g.
   `GunValkyrieRecomp --boot --scale 4 --msaa 4 --aspect 16:9`.
@@ -125,7 +133,9 @@ Every run writes `gvrecomp.log` to the data folder (the app's folder when
 portable, the default; otherwise
 `%APPDATA%\GunValkyrieRecomp\GunValkyrieRecomp` on Windows,
 `~/.local/share/GunValkyrieRecomp/GunValkyrieRecomp` on Linux and Steam
-Deck); the run before is kept as `gvrecomp-previous.log`. After a crash or
+Deck); the run before is kept as `gvrecomp-previous.log`. `xbox_kernel.log`
+is written next to it. `--data-dir DIR` and `--log-dir DIR` put the data
+and the logs somewhere else for that run. After a crash or
 a freeze, attach that log (the previous one if you have started the game
 again) to your report in the GitHub Issues section, with what you were
 doing.
@@ -142,7 +152,7 @@ Known:
 - The first time you play a scene it can be slow for a few seconds while
   shaders build ("Building shaders" shows in the corner). After that
   they're saved. New versions rebuild them once.
-- Modern sticks are experimental (see Playing).
+- Modern stick controls are experimental (see Playing).
 - USA version only.
 
 Else:
