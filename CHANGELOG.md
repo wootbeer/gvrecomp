@@ -13,8 +13,9 @@
 - A left click picks things in the game's menus.
 - New keyboard defaults with keys for every button: E OK, 1 2 3 weapons and
   grapple, Space jump, F shoot, Left Shift boost (L stick), Left Alt quick
-  turn (R stick), Tab map, Z timer, Enter pause, Backspace Back. If you have
-  played before, choose F1 > Controls > Reset to defaults to get them.
+  turn (R stick), Tab map, Z timer, Enter pause, Backspace Back. Right
+  click now boosts (it jumped; Space jumps). If you have played before,
+  choose F1 > Controls > Reset to defaults to get them.
 
 ### Changed
 

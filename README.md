@@ -37,7 +37,7 @@ yet. Android comes later.
 - **Sound:** 3D positional audio through HRTF filters on stereo speakers,
   headphones or 5.1 surround, and a master volume.
 - **Controls:** controllers with vibration, keyboard and mouse (the mouse
-  aims; left click shoots, right click jumps), every button rebindable,
+  aims; left click shoots, right click boosts), every button rebindable,
   inverted aiming (Invert Y), and the aim can stay where you leave it
   instead of springing back (Look spring).
   Optional modern controls (experimental), for each stick: the left stick
@@ -76,8 +76,8 @@ folder instead.
 - Alt+Enter: fullscreen.
 - Controller: as on the Xbox. Right trigger shoots, left trigger jumps.
 - Keyboard and mouse: WASD moves, the mouse aims, left click shoots (and
-  picks in menus), right click jumps, Space jumps, F shoots, 1 2 3 weapons
-  and grapple, Left Shift boosts, Left Alt quick turns, Tab map. See
+  picks in menus), right click or Left Shift boosts, Space jumps, F
+  shoots, 1 2 3 weapons and grapple, Left Alt quick turns, Tab map. See
   F1 > Controls for the rest, and to change any of them.
 - **Left stick / Right stick (experimental):** F1 > Controls. Original is
   the game's own controls: the left stick walks and turns, the right stick
