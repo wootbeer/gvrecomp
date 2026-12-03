@@ -38,7 +38,7 @@
 #define AXIS_LY      4u
 #define AXIS_RX      8u
 #define AXIS_RY      20u
-#define PLAYER       0x002393D8u    /* the player's character (+8: its motion object) */
+#define PLAYER_MOTION 0x00263358u   /* the player's motion object (its character's +8) */
 #define MO_VELOCITY  0x10u          /* x, y, z a frame */
 #define MO_FORWARD   0x20u          /* the heading: (sin, 0, cos) */
 #define STICK_DEAD   0.25f          /* below this the left stick is let go */
@@ -117,9 +117,13 @@ void sub_000212F0(void)
     uint32_t ch = g_ecx, mo = MEM32(ch + 8);
     float a = move_angle;
 
-    /* The player only: 0x00237A44, the motion object last worked on,
-     * is a shot's while one is fired. */
-    if (mo == 0 || ch != MEM32(PLAYER)) {
+    /* The player only, by its motion object: 0x00263358, filled by the
+     * game manager's "player 0" (0x000CA370). Not 0x00237A44, the motion
+     * object last worked on (a shot's while one is fired), nor 0x002393D8,
+     * a field of the frame's update list that holds the player only while
+     * nothing is listed before it: after a few minutes it held something
+     * else, and Invert Y, Modern sticks and God mode stopped (issue 5). */
+    if (mo == 0 || mo != MEM32(PLAYER_MOTION)) {
         sub_000212F0_gen();
         return;
     }

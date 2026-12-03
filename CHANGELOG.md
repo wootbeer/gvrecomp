@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Invert Y, Modern sticks and God mode stopped working after a few
+  minutes of play (issue 5).
+
 ## v0.1.1 (alpha)
 
 ### Added
