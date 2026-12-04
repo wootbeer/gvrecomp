@@ -554,8 +554,8 @@ int main(int argc, char **argv)
     }
 #endif
     SDL_SetAppMetadata(APP_NAME, GVR_VERSION, "io.github.gvrecomp");
-    SDL_Log("%s %s (%s, built %s), %s, %d logical cores, %d MB RAM", APP_NAME, GVR_VERSION, GVR_COMMIT, __DATE__,
-            SDL_GetPlatform(), SDL_GetNumLogicalCPUCores(), SDL_GetSystemRAM());
+    SDL_Log("%s %s (%s, built %s %s), %s, %d logical cores, %d MB RAM", APP_NAME, GVR_VERSION, GVR_COMMIT, __DATE__,
+            __TIME__, SDL_GetPlatform(), SDL_GetNumLogicalCPUCores(), SDL_GetSystemRAM());
     {
         const char *dir = gvr_data_dir();      /* first: it sets the note */
         SDL_Log("data folder: %s, %s", dir, gvr_data_dir_note ? gvr_data_dir_note : "");

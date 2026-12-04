@@ -2954,6 +2954,8 @@ static bool init_here(int width, int height)
 
     if (dev)
         return true;
+    /* main.c's build time changes only when main.c is compiled again */
+    SDL_Log("gfx: renderer built %s %s", __DATE__, __TIME__);
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         SDL_Log("gfx: no video (%s)", SDL_GetError());
         return false;
