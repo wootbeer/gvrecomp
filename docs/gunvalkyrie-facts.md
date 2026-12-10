@@ -350,6 +350,6 @@ weapon and boosting).
   strength (float at +0xA80), drops values under 500 and stores them at
   +0xA84/+0xA94 per player.
 - 0x00015F70, every frame, sends changed values to the pad's device as a
-  property (0x1CAAC0, size 0x18), and sends zero instead after 180 frames
-  or while a game state flag (byte +0x28 of 0x233D90's object, bits 3) is set. The device (0x0016A610) keeps them at +0x480, and the per-pad
-  update (0x00169E80) calls XInputSetState when they change.
+  property (0x1CAAC0, size 0x18). It sends zero instead after 180 frames,
+  or while bits 3 of byte +0x28 in 0x233D90's object are set. The device
+  (0x0016A610) keeps them at +0x480, and the per-pad update (0x00169E80) calls XInputSetState when they change.
