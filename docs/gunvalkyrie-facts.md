@@ -335,3 +335,21 @@ default.xbe's (the only one recognised).
 - GVP (the money for parts, "Your GVP will be used to buy parts") is not
   found yet: not in the game state's first 0x400 bytes at a mission's
   start.
+
+## Vibration
+
+The game vibrates the pad only when the player is hit. Boost, jumps and
+weapons never ask for it (checked in the code and in runs firing every
+weapon and boosting).
+
+- 0x0001EFA0 (a hit-reaction method, also in a table in .rdata) calls
+  0x0001E480 with strength 1.0, 0.7 or 0.4 for the hit's size (flags
+  0x200, 0x100, 0x80 at +0x148 of the player state).
+- 0x0001E480 picks the motors (left, right or both) and calls 0x00014890,
+  then 0x00014800 (player, left, right). That scales by the game's own
+  strength (float at +0xA80), drops values under 500 and stores them at
+  +0xA84/+0xA94 per player.
+- 0x00015F70, every frame, sends changed values to the pad's device as a
+  property (0x1CAAC0, size 0x18), and stops them after 180 frames or while
+  paused. The device (0x0016A610) keeps them at +0x480, and the per-pad
+  update (0x00169E80) calls XInputSetState when they change.
