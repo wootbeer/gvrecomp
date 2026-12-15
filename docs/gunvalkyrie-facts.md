@@ -332,6 +332,14 @@ default.xbe's (the only one recognised).
   500 at mission 2's start, down 10 or 60 a hit; +0xA48 and +0xA4C hold
   400. The HUD keeps a copy (health, shown health, the most: 500). Hits
   also count up the game state's +0x98; shots fired its +0x84.
+- That health is +0x194 of the character's motion object (its +8, which
+  lies inside the character), 500 at most. A hit, 0x0001D740 (thiscall on
+  the character), takes the damage waiting at the motion object's +0x188
+  (less a fifth or a tenth with armour, by flags at +0x280's +0x90/+0x8C),
+  keeps the result to 0..500 (0x0014B880), and at 0 the character dies
+  in the same call, unless +0x280's +0xA0 has bit 31 (then: back to 500).
+  With the character's +0x1C set, the hit leaves health at 500. Pickups
+  (0x0001CD60, 0x000201B0) add 60 or 120, up to 500.
 - GVP (the money for parts, "Your GVP will be used to buy parts") is not
   found yet: not in the game state's first 0x400 bytes at a mission's
   start.

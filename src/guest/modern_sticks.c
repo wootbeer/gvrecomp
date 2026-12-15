@@ -48,7 +48,6 @@
 #define STICK_DEAD   0.25f          /* below this the left stick is let go */
 #define PI_F         3.14159265f
 
-void gvr_cheats_player_frame(uint32_t ch);
 
 static int   in_play;               /* pad reads left while the player's physics still counts */
 
@@ -144,7 +143,6 @@ void sub_000212F0(void)
         return;
     }
     in_play = 3;
-    gvr_cheats_player_frame(ch);        /* cheats.c */
     if (!gvr_settings_get()->modern_left) {
         sub_000212F0_gen();
         return;

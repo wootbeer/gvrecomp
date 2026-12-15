@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Leaving the game at the title screen no longer ends on a black screen
+  when you skipped the logos at start (issue 10). The logos that come
+  back before the demo now play in full.
+- God mode now really stops hits from taking health, so a big hit can't
+  kill you either (issue 10). Before, health was refilled after the hit,
+  too late when the hit took all of it.
+
 ## v0.1.2 (alpha)
 
 ### Added
