@@ -12,6 +12,11 @@
  * the press is seen, each logo's count is put past its end as its update
  * starts, so each ends on its first frame; a logo whose picture is still
  * loading, and the ADX logo while the loader is busy, wait as they would.
+ *
+ * Only the logos at boot are skipped. Left at the title, the game shows
+ * them again before its attract demo, and cutting those short leaves it
+ * on a black screen for good (issue 10); they play in full. A Sega logo
+ * after the ADX one marks that second pass.
  */
 
 #include "recomp_types.h"
@@ -23,12 +28,13 @@ bool gvr_input_skip_press(void);
 #define LOGO_END      0xF1u     /* past 0xF0: the logo ends */
 
 static bool skipping;
+static bool adx_seen, boot_done;   /* the boot logos are over */
 
 static void logo_frame(void)
 {
     int mode = gvr_settings_get()->skip_logos;
 
-    if (mode == GVR_SKIP_OFF)
+    if (mode == GVR_SKIP_OFF || boot_done)
         return;
     if (!skipping && (mode == GVR_SKIP_AUTO || gvr_input_skip_press()))
         skipping = true;
@@ -39,6 +45,10 @@ static void logo_frame(void)
 /* The Sega logo's update (thiscall, ecx = the scene) */
 void sub_00045930_enter(void)
 {
+    if (adx_seen && !boot_done) {
+        boot_done = true;
+        skipping = false;
+    }
     logo_frame();
 }
 
@@ -51,5 +61,6 @@ void sub_00045960_enter(void)
 /* CRI's ADX logo's update, the last */
 void sub_000459D0_enter(void)
 {
+    adx_seen = true;
     logo_frame();
 }
