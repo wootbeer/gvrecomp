@@ -63,6 +63,10 @@ the project is set up, never built. Facts about the game:
 7. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
    big levels, terrain seams) is not brought over: pairing is never slow
    on the owner's PC. Take it if a level shows seams or slow pairing.
+8. The attract demo (Valley 1, `reckey01.bin`: presses only) drifts after
+   a while: the player walks into walls. Same path every run and with any
+   option, so likely x87 precision (doubles for 80-bit, fsin etc.). Try
+   the Xbox's precision and compare screenshots (`GVR_SCREENSHOT`).
 
 ## Testing
 
