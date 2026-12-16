@@ -65,11 +65,10 @@ forever to make.
 After a crash the next start offers to share the log; it can be shared any time by
 long-pressing the app icon, **Share log**.
 
-Played on a Retroid Pocket 6 (Snapdragon 8 Gen 2): 60 fps at 2x on the phone's own driver,
-but Frame interp. reaches only 60-80 on its 120 Hz screen and 4x drops to about 27 (Qualcomm's
-driver submits slowly). On Snapdragon, pick a Turnip zip in Options > Advanced > GPU driver:
-on the same device Orta Recomp holds 120 interpolating at 2x with it. Lossless Scaling's frame
-generation is PC only.
+Played on a Retroid Pocket 6 (Snapdragon 8 Gen 2). With a Turnip driver (a zip picked in
+Options > Advanced > GPU driver): 120 fps with Frame interp. at 1x and 2x, 104-120 at 4x. The
+phone's own Qualcomm driver submits slowly (60-80 interpolating, 4x about 27) and draws the
+player black. Lossless Scaling's frame generation is PC only.
 
 ## Release build
 

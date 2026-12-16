@@ -11,14 +11,13 @@ Built from the code of [Mad Dash Recomp](https://github.com/wootbeer/maddashreco
 Unofficial, and not affiliated with the rights holders. **No game data is
 included.** You need your own copy of the game to play this.
 
-**Alpha.** The game plays on Windows from the start through the first
-stages, but it hasn't been played all the way through yet. Expect bugs.
-If something looks wrong, try turning Frame interp. off in F1 > Advanced to
-see if it goes away, then report it.
+Available for Windows, Linux / Steam Deck and Android (preview).
 
-Windows for now. Linux / Steam Deck builds but hasn't been tried on a Deck
-yet. Android (with touch controls) plays on a Retroid Pocket 6; see
-[android/README.md](android/README.md).
+**Alpha.** The game plays from the start through the first stages, but it
+hasn't been played all the way through yet. Expect bugs. If something
+looks wrong, try turning Frame interp. off in F1 > Advanced to see if it
+goes away, then report it. Linux hasn't been tried on a Steam Deck yet, and
+Android has been tried on one device (a Retroid Pocket 6).
 
 ## Features
 
@@ -42,7 +41,10 @@ yet. Android (with touch controls) plays on a Retroid Pocket 6; see
   inverted aiming (Invert Y), and the aim can stay where you leave it
   instead of springing back (Look spring).
   Optional modern controls (experimental), for each stick: the left stick
-  moves and strafes, the right stick turns all the way round.
+  moves and strafes, the right stick turns all the way round. Touch
+  controls on Android.
+- **Android:** the same game and options as PC, with touch controls made
+  for GunValkyrie. Supports custom GPU drivers (like Turnip on Snapdragon).
 - **Shader cache:** shaders are built while you play the first time and
   saved for next time.
 - **Extras:** skip the boot logos or the launcher, an FPS counter,
@@ -97,22 +99,30 @@ folder instead.
   `GunValkyrieRecomp --boot --scale 4 --msaa 4 --aspect 16:9`.
   `--import-iso FILE` imports a disc image without the launcher. `--help`
   lists them all.
-- Needs a 64-bit PC with a Vulkan graphics driver: Windows 10/11, or Linux.
-  No Visual C++ runtime needed on Windows. Linux needs glibc 2.35 or newer
-  (Steam Deck, Ubuntu 22.04 and newer are fine).
+- Needs a 64-bit PC with a Vulkan graphics driver: Windows 10/11, or
+  Linux / Steam Deck; or Android 11+ (preview, below). No Visual C++
+  runtime needed on Windows. Linux needs glibc 2.35 or newer (Steam Deck,
+  Ubuntu 22.04 and newer are fine).
 
 ## Android (preview)
 
-- Needs Android 11+ (64-bit) with Vulkan.
+- Install the APK from the release. Needs Android 11+ (64-bit) with Vulkan.
 - Choose Game files in the launcher and pick your disc image. It gets
   copied into the app, so you can delete the image after.
 - Controller or touch controls. Back + Start or Android's Back button opens
   the menu.
-- Snapdragon devices: Turnip is much faster. Download a Turnip zip and
-  pick it in Options > Advanced > GPU driver. If it crashes, the app goes
-  back to the normal driver. With the phone's own Qualcomm driver, Frame
-  interp. reaches only 60-80 fps on a 120 Hz screen, and 4x is too slow.
+- Touch controls: the left stick moves, the right stick aims, with FIRE,
+  JUMP, BOOST, the weapons, map, timer, special attack and 180 turn on
+  screen. They hide while a controller is connected (or set them to Always
+  or Off), with their size and opacity, in Options > Controls > Touch
+  controls.
+- Snapdragon devices: use Turnip. Download a Turnip zip and pick it in
+  Options > Advanced > GPU driver. If it crashes, the app goes back to the
+  normal driver. On a Retroid Pocket 6 with Turnip: 120 fps with Frame
+  interp. at 1x and 2x, about 104-120 at 4x. The phone's own Qualcomm
+  driver is much slower and draws the player black.
 - To report an issue: long-press the app icon > Share log.
+- Lossless Scaling's frame generation is PC only.
 
 ## Frame Generation
 
