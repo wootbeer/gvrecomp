@@ -4108,8 +4108,8 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
         uint64_t vkey;
         SDL_GPUComputePipeline *p;
         int st;
-        /* Fixed-function vertices (not pre-transformed: the HUD's, few),
-         * one compute pipeline for all (fvf.vert built with
+        /* Fixed-function vertices (not pre-transformed; GunValkyrie's
+         * level geometry and characters), one compute pipeline for all (fvf.vert built with
          * GVR_FVF_COMPUTE). On the RP6 they were most of the scene's
          * GPU time, the same at 1x and with every draw cut to one pixel. */
         if (c->kind == CMD_DRAW && !c->vsh && c->fvf >= 0 && fvf_comp && fvf_on() && c->vout_n
