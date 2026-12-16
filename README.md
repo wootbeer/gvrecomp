@@ -2,7 +2,7 @@
 
 You will need the game files from a licensed copy in order to play it.
 
-A native PC (and later Android) port of GunValkyrie, made by statically
+A native PC and Android port of GunValkyrie, made by statically
 recompiling the Xbox game with [xboxrecomp](https://github.com/sp00nznet/xboxrecomp),
 with graphics, audio and input of its own on [SDL 3](https://libsdl.org).
 Built from the code of [Mad Dash Recomp](https://github.com/wootbeer/maddashrecomp),
@@ -17,7 +17,8 @@ If something looks wrong, try turning Frame interp. off in F1 > Advanced to
 see if it goes away, then report it.
 
 Windows for now. Linux / Steam Deck builds but hasn't been tried on a Deck
-yet. Android comes later.
+yet. Android builds (with touch controls) but hasn't been tried on a phone
+yet; see [android/README.md](android/README.md).
 
 ## Features
 
@@ -148,7 +149,8 @@ See [BUILDING.md](BUILDING.md).
 
 Known:
 - Alpha: played on Windows through the first stages only. Linux builds but
-  hasn't been tried on a Steam Deck, and Android isn't built yet.
+  hasn't been tried on a Steam Deck, and Android builds but hasn't been
+  played on a phone yet.
 - The first time you play a scene it can be slow for a few seconds while
   shaders build ("Building shaders" shows in the corner). After that
   they're saved. New versions rebuild them once.

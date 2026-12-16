@@ -15,6 +15,9 @@
  * each function pops exactly what the original's `ret N` did.
  */
 
+#ifdef __ANDROID__
+#include "android/android_perf.h"
+#endif
 #include "recomp_types.h"
 
 #include "config.h"
@@ -403,6 +406,14 @@ void sub_0019F030(void)
     hud_dark_before = hud_dark_frame;
     hud_dark_frame = -1;
     hud_menu_log();
+#ifdef __ANDROID__
+    static Uint64 worked_from;          /* the last frame's end of waiting */
+    {
+        Uint64 t = SDL_GetTicksNS();
+        if (worked_from)
+            gvr_android_perf_frame(t - worked_from);    /* the frame's working time */
+    }
+#endif
     if (swap_interval > 0) {
         while (current_vblank() < last_vblank + (Uint64)swap_interval)
             wait_vblank_for(true);
@@ -410,6 +421,9 @@ void sub_0019F030(void)
         if (!benchmark())
             gvr_gfx_set_frame_time(epoch + last_vblank * vblank_ns() + gvr_gfx_paused_ns());   /* real time */
     }
+#ifdef __ANDROID__
+    worked_from = SDL_GetTicksNS();
+#endif
 
     {
         Uint64 t = SDL_GetTicksNS();

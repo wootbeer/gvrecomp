@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+### Added
+
+- **Android (not tried on a phone yet):** the app now builds, with on-screen
+  touch controls made for GunValkyrie: two sticks (move and aim), FIRE, JUMP,
+  BOOST, the weapons, map, timer, special attack and 180 turn. Their size and
+  opacity are in Options > Controls > Touch controls.
+- Android: the game's busiest threads are kept on the phone's fast cores, so
+  it holds 60 fps where it can (from Worms Armageddon Recomp).
+- Android: on Mali GPUs (most Samsung Exynos and MediaTek phones), draws no
+  longer wait behind shader builds that Mali's driver may never finish (from
+  Orta Recomp).
+
 ### Fixed
 
 - Leaving the game at the title screen no longer ends on a black screen
