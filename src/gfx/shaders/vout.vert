@@ -1,7 +1,8 @@
 #version 450
-// Vertex-program draws from the vertex pre-pass (renderer.c, vout_prepass):
-// each vertex's outputs were made once a game frame by the program's own
-// compute shader (vsh.vert built with GVR_VSH_COMPUTE). Here they are only
+// Draws from the vertex pre-pass (renderer.c, vout_prepass): each vertex's
+// outputs were made once a game frame by a compute shader (a vertex
+// program's own, vsh.vert built with GVR_VSH_COMPUTE; fixed-function
+// vertices, fvf.vert built with GVR_FVF_COMPUTE). Here they are only
 // read -- the frame's, and blending (frame interpolation) also its
 // partner's in the frame before, mixed as vsh.vert mixes its two runs --
 // and a point list's points made squares as vsh.vert makes them.
@@ -18,7 +19,9 @@ layout(set = 1, binding = 0, std140) uniform Draw {
     // 2 with point sprites' texture coordinates); z, w the viewport's
     // width and height in the game's pixels.
     vec4  t;
-    // x, y the smallest and largest point sizes (y 0: none).
+    // x, y the smallest and largest point sizes (y 0: none); z a bit per
+    // texture stage whose coordinates stay this frame's (fixed-function
+    // draws: a flipbook's steps, coordinates from the stream).
     vec4  pt;
 };
 
@@ -61,10 +64,11 @@ void main()
         // eye): blended in clip space it flew, and its triangles stretched
         // over the screen as flat shapes for an in-between frame.
         pos = blendable(p.pos, pos) ? mix(p.pos, pos, b) : pos;
-        tc0 = mix(p.tc[0], tc0, b);
-        tc1 = mix(p.tc[1], tc1, b);
-        tc2 = mix(p.tc[2], tc2, b);
-        tc3 = mix(p.tc[3], tc3, b);
+        int keep = int(pt.z);
+        if ((keep & 1) == 0) tc0 = mix(p.tc[0], tc0, b);
+        if ((keep & 2) == 0) tc1 = mix(p.tc[1], tc1, b);
+        if ((keep & 4) == 0) tc2 = mix(p.tc[2], tc2, b);
+        if ((keep & 8) == 0) tc3 = mix(p.tc[3], tc3, b);
         // To 8 bits again, as the CPU packs them.
         d0 = floor(mix(unpackUnorm4x8(p.d0), d0, b) * 255.0 + 0.5) / 255.0;
         d1 = floor(mix(unpackUnorm4x8(p.d1), d1, b) * 255.0 + 0.5) / 255.0;

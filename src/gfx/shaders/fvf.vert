@@ -5,10 +5,25 @@
 // gathers the state into the uniforms: layout, matrices, texture stages,
 // material and lights.
 
+#ifdef GVR_FVF_COMPUTE
+// The vertex pre-pass (renderer.c, vout_prepass): a draw's vertices worked
+// out once a game frame, as a compute shader, this frame's alone (blend_t.x
+// 1); the outputs written for the draws (vout.vert), which blend them with
+// the frame before's when interpolating. interp.x the vertex count,
+// interp.y where its outputs start in vout.
+layout(local_size_x = 64) in;
+layout(set = 0, binding = 0, std430) readonly buffer Streams { uint blob[]; };
+#define pblob blob
+struct VOut { vec4 pos; vec4 tc[4]; uint d0, d1; float fog, psize; };
+layout(set = 1, binding = 0, std430) writeonly buffer Outs { VOut vout[]; };
+#define UBO_SET 2
+#else
 layout(set = 0, binding = 0, std430) readonly buffer Streams { uint blob[]; };
 layout(set = 0, binding = 1, std430) readonly buffer PrevStreams { uint pblob[]; };  // interpolation
+#define UBO_SET 1
+#endif
 
-layout(set = 1, binding = 0, std140) uniform Draw {
+layout(set = UBO_SET, binding = 0, std140) uniform Draw {
     ivec4 layout0;       // byte base, stride, flags, coordinate sets in the FVF
     ivec4 offs;          // normal, diffuse, specular offsets
     ivec4 tc_off;        // per coordinate set: offset
@@ -49,13 +64,11 @@ layout(set = 1, binding = 0, std140) uniform Draw {
     vec4  prev_rz;
 };
 
-layout(location = 0) out vec4 v_diffuse;
-layout(location = 1) out vec4 v_specular;
-layout(location = 2) out vec4 v_tc0;
-layout(location = 3) out vec4 v_tc1;
-layout(location = 4) out vec4 v_tc2;
-layout(location = 5) out vec4 v_tc3;
-layout(location = 6) out float v_fog;
+// What a vertex comes to (ff_vertex): drawn by main, or written by the
+// pre-pass.
+vec4 o_pos, o_diffuse, o_specular, o_tc[4];
+float o_fog;
+int vidx;
 
 const int F_PRE = 1, F_DIFFUSE = 2, F_SPECULAR = 4, F_NORMAL = 8, F_LIT = 16, F_FOGTABLE = 32,
           F_PRE_FOG_Z = 64;
@@ -155,12 +168,12 @@ vec4 lighting(vec3 p, vec3 n, vec4 vd, vec4 vs, bool hd, bool hs)
     return vec4(o, mat[0].a);
 }
 
-void main()
+void ff_vertex()
 {
     int flags = layout0.z;
     bool pre = (flags & F_PRE) != 0, hd = (flags & F_DIFFUSE) != 0, hs = (flags & F_SPECULAR) != 0;
     bool hn = (flags & F_NORMAL) != 0;
-    uint v = uint(layout0.x) + uint(gl_VertexIndex) * uint(layout0.y);
+    uint v = uint(layout0.x) + uint(vidx) * uint(layout0.y);
     vec4 mwvp[4], mwv[4], mworld[4];
     from_prev = false;
     vec3 p = vec3(f32(v), f32(v + 4u), f32(v + 8u));
@@ -178,7 +191,7 @@ void main()
     }
     vec3 p_now = p, p_was = p;      // this frame's position, the previous frame's
     if (blend) {
-        uint q = uint(interp.x) + uint(gl_VertexIndex) * uint(layout0.y);
+        uint q = uint(interp.x) + uint(vidx) * uint(layout0.y);
         from_prev = true;
         vec3 pp = vec3(f32(q), f32(q + 4u), f32(q + 8u));
         p_was = pp;
@@ -193,8 +206,8 @@ void main()
 
     if (pre) {
         float w = rhw != 0.0 ? 1.0 / rhw : 1.0;
-        gl_Position = vec4((p.x / rt.x * 2.0 - 1.0) * w, (1.0 - p.y / rt.y * 2.0) * w, p.z * w, w);
-        if (blend_t.y != 0.0) gl_Position.z = (1.0 - p.z) * w;    // reversed depth
+        o_pos = vec4((p.x / rt.x * 2.0 - 1.0) * w, (1.0 - p.y / rt.y * 2.0) * w, p.z * w, w);
+        if (blend_t.y != 0.0) o_pos.z = (1.0 - p.z) * w;    // reversed depth
     } else {
         // A vertex on the two sides of the eye in the two frames (something
         // passing the camera) stays as the newest frame has it: blended, it
@@ -209,13 +222,13 @@ void main()
         }
         if (across) {
             p = p_now;
-            gl_Position = xform(p, wvp[0], wvp[1], wvp[2], wvp[3]);
+            o_pos = xform(p, wvp[0], wvp[1], wvp[2], wvp[3]);
         } else {
-            gl_Position = xform(p, mwvp[0], mwvp[1], mwvp[2], mwvp[3]);
+            o_pos = xform(p, mwvp[0], mwvp[1], mwvp[2], mwvp[3]);
         }
         if (blend_t.y != 0.0) {     // reversed depth: w - z from its own column
             vec4 c = (blend && interp.y != 0 && !across) ? mix(prev_rz, rz, blend_t.x) : rz;
-            gl_Position.z = ((p.x * c.x + p.y * c.y) + p.z * c.z) + c.w;
+            o_pos.z = ((p.x * c.x + p.y * c.y) + p.z * c.z) + c.w;
         }
     }
     if ((flags & F_LIT) != 0) {
@@ -228,15 +241,15 @@ void main()
         diffuse = quantize(lighting(wp, wn, diffuse, specular, hd, hs));
         specular = vec4(0.0);
     }
-    v_diffuse = interp.z != 0 ? vec4(1.0, 0.0, 1.0, 1.0) : diffuse;
-    v_specular = specular;
+    o_diffuse = interp.z != 0 ? vec4(1.0, 0.0, 1.0, 1.0) : diffuse;
+    o_specular = specular;
     // Fog: eye depth for table fog, else the specular alpha (lit: 0).
     // Pre-transformed with table fog: the XDK's pass-through program's
     // oFog, 1/rhw or z (d3d_hle.c, pre_fog_from_z).
     if ((flags & F_FOGTABLE) != 0)
-        v_fog = !pre ? e.z : (flags & F_PRE_FOG_Z) != 0 ? p.z : (rhw != 0.0 ? 1.0 / rhw : 1.0);
+        o_fog = !pre ? e.z : (flags & F_PRE_FOG_Z) != 0 ? p.z : (rhw != 0.0 ? 1.0 / rhw : 1.0);
     else
-        v_fog = hs ? specular.a : 1.0;
+        o_fog = hs ? specular.a : 1.0;
 
     vec4 tc[4];
     for (int s = 0; s < 4; s++) {
@@ -261,8 +274,47 @@ void main()
         }
         tc[s] = t;
     }
-    v_tc0 = tc[0];
-    v_tc1 = tc[1];
-    v_tc2 = tc[2];
-    v_tc3 = tc[3];
+    o_tc = tc;
 }
+
+#ifdef GVR_FVF_COMPUTE
+void main()
+{
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= uint(interp.x))
+        return;
+    vidx = int(i);
+    ff_vertex();
+    VOut o;
+    o.pos = o_pos;
+    o.tc = o_tc;
+    // 8 bits, as drawn (lit colors quantized already; the stream's are 8 bits)
+    o.d0 = packUnorm4x8(o_diffuse);
+    o.d1 = packUnorm4x8(o_specular);
+    o.fog = o_fog;
+    o.psize = 0.0;
+    vout[uint(interp.y) + i] = o;
+}
+#else
+layout(location = 0) out vec4 v_diffuse;
+layout(location = 1) out vec4 v_specular;
+layout(location = 2) out vec4 v_tc0;
+layout(location = 3) out vec4 v_tc1;
+layout(location = 4) out vec4 v_tc2;
+layout(location = 5) out vec4 v_tc3;
+layout(location = 6) out float v_fog;
+
+void main()
+{
+    vidx = gl_VertexIndex;
+    ff_vertex();
+    gl_Position = o_pos;
+    v_diffuse = o_diffuse;
+    v_specular = o_specular;
+    v_tc0 = o_tc[0];
+    v_tc1 = o_tc[1];
+    v_tc2 = o_tc[2];
+    v_tc3 = o_tc[3];
+    v_fog = o_fog;
+}
+#endif

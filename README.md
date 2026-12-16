@@ -2,7 +2,7 @@
 
 You will need the game files from a licensed copy in order to play it.
 
-A native PC (and later Android) port of GunValkyrie, made by statically
+A native PC and Android port of GunValkyrie, made by statically
 recompiling the Xbox game with [xboxrecomp](https://github.com/sp00nznet/xboxrecomp),
 with graphics, audio and input of its own on [SDL 3](https://libsdl.org).
 Built from the code of [Mad Dash Recomp](https://github.com/wootbeer/maddashrecomp),
@@ -17,7 +17,8 @@ If something looks wrong, try turning Frame interp. off in F1 > Advanced to
 see if it goes away, then report it.
 
 Windows for now. Linux / Steam Deck builds but hasn't been tried on a Deck
-yet. Android comes later.
+yet. Android (with touch controls) plays on a Retroid Pocket 6; see
+[android/README.md](android/README.md).
 
 ## Features
 
@@ -100,6 +101,19 @@ folder instead.
   No Visual C++ runtime needed on Windows. Linux needs glibc 2.35 or newer
   (Steam Deck, Ubuntu 22.04 and newer are fine).
 
+## Android (preview)
+
+- Needs Android 11+ (64-bit) with Vulkan.
+- Choose Game files in the launcher and pick your disc image. It gets
+  copied into the app, so you can delete the image after.
+- Controller or touch controls. Back + Start or Android's Back button opens
+  the menu.
+- Snapdragon devices: Turnip is much faster. Download a Turnip zip and
+  pick it in Options > Advanced > GPU driver. If it crashes, the app goes
+  back to the normal driver. With the phone's own Qualcomm driver, Frame
+  interp. reaches only 60-80 fps on a 120 Hz screen, and 4x is too slow.
+- To report an issue: long-press the app icon > Share log.
+
 ## Frame Generation
 
 Options (F1) > Advanced > Frame gen.:  
@@ -148,7 +162,8 @@ See [BUILDING.md](BUILDING.md).
 
 Known:
 - Alpha: played on Windows through the first stages only. Linux builds but
-  hasn't been tried on a Steam Deck, and Android isn't built yet.
+  hasn't been tried on a Steam Deck. Android has been tried on one device
+  (Retroid Pocket 6).
 - The first time you play a scene it can be slow for a few seconds while
   shaders build ("Building shaders" shows in the corner). After that
   they're saved. New versions rebuild them once.

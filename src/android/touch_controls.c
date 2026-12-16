@@ -6,10 +6,11 @@
  * Java (TouchControlsView) runs the JNI functions here on the UI thread: it
  * forwards touches, the screen size and whether a gamepad is connected, and
  * draws the controls from descore_touch_get_shapes(). The game thread reads
- * what they hold through gvr_touch_add(), from the shared input code
- * (src/hle/input_hle.c), so Orta and pd1 both get them, as a first
- * controller: a stick for the left thumbstick and the Xbox buttons, labelled
- * as on the pad. MENU opens the options (F1, sent by Java).
+ * what they hold through gvr_touch_add(), from the input code
+ * (src/hle/input_hle.c), as a first controller: a stick for each
+ * thumbstick and the Xbox buttons, named for what they do in GunValkyrie
+ * (the weapons by their pad letters). MENU opens the options (F1, sent by
+ * Java).
  *
  * Touch is for the controls only while the game reads its controller and
  * no options are open; otherwise touches go to the window beneath (the
@@ -24,26 +25,31 @@
 #include "config.h"
 #include "gfx/overlay.h"
 
-/* Buttons, in descore's order; a held button sends its own index as its key
- * (U-TURN sends L's and R's: the game turns round on both at once). Labels
- * are Orta's actions: A fires (held: lock-on), X glides forward and B back
- * (boost, brake), Y changes form, Black is berserk, L and R turn. */
+/* Buttons, in descore's order; a held button sends its own index as its
+ * key (SPECIAL sends both stick clicks', the game's special attack). As on
+ * the pad: the right trigger fires, the left one jumps, the left stick's
+ * click boosts; Y, X and B are the weapons and the grapple, White the map,
+ * Black the timer. 180 is the input code's 180 degree turn (the right
+ * stick's click with the stick held back, input_hle.c). */
 enum {
-    BUTTON_A, BUTTON_B, BUTTON_X, BUTTON_Y, BUTTON_LT, BUTTON_RT, BUTTON_BLACK, BUTTON_START,
-    BUTTON_UTURN,               /* L and R together */
+    BUTTON_A, BUTTON_B, BUTTON_X, BUTTON_Y, BUTTON_BLACK, BUTTON_WHITE, BUTTON_LT, BUTTON_RT,
+    BUTTON_START, BUTTON_LTHUMB, BUTTON_RTHUMB,
+    BUTTON_SPECIAL,             /* both stick clicks */
+    BUTTON_QTURN,               /* the 180 degree turn */
     BUTTON_MENU,                /* a tap button: the options (Java sends F1) */
     BUTTON_COUNT
 };
-static const char *const labels[BUTTON_COUNT] = { "FIRE", "BRAKE", "BOOST", "MORPH", "L", "R",
-                                                  "BERSERK", "START", "180", "MENU" };
+static const char *const labels[BUTTON_COUNT] = { "A", "B", "X", "Y", "TIMER", "MAP", "JUMP", "FIRE",
+                                                  "START", "BOOST", "R3", "SPECIAL", "180", "MENU" };
 
-/* XINPUT_GAMEPAD: bAnalogButtons[] index of A, B, X, Y, the triggers and
- * Black; wButtons bit of Start. */
-static const int analog_of[BUTTON_START] = { 0, 1, 2, 3, 6, 7, 4 };
-#define XB_START 0x0010
+/* XINPUT_GAMEPAD: bAnalogButtons[] index of A, B, X, Y, Black, White and
+ * the triggers (in the enum's order); wButtons bits. */
+#define XB_START  0x0010
+#define XB_LTHUMB 0x0040
+#define XB_RTHUMB 0x0080
 
 static SDL_AtomicInt held;              /* a bit per button */
-static SDL_AtomicInt stick_x, stick_y;  /* the left thumbstick, Xbox units (up positive) */
+static SDL_AtomicInt stick_x[2], stick_y[2];    /* the thumbsticks, Xbox units (up positive) */
 static SDL_AtomicU32 last_read_ms;      /* when the game last read its controller */
 static SDL_AtomicInt setting_mode = { -1 }, setting_size, setting_alpha;
 
@@ -52,25 +58,36 @@ static bool initialized, gamepad_connected, menu_tapped;
 void gvr_touch_add(uint16_t *buttons, uint8_t analog[8], int16_t thumb[4])
 {
     int h = SDL_GetAtomicInt(&held);
-    int x = SDL_GetAtomicInt(&stick_x), y = SDL_GetAtomicInt(&stick_y);
 
     SDL_SetAtomicU32(&last_read_ms, (Uint32)SDL_GetTicks() | 1u);
     for (int b = 0; b < BUTTON_START; b++)
         if (h & (1 << b))
-            analog[analog_of[b]] = 255;
+            analog[b] = 255;
     if (h & (1 << BUTTON_START))
         *buttons |= XB_START;
-    if (x || y) {
-        thumb[0] = (int16_t)x;
-        thumb[1] = (int16_t)y;
+    if (h & (1 << BUTTON_LTHUMB))
+        *buttons |= XB_LTHUMB;
+    if (h & (1 << BUTTON_RTHUMB))
+        *buttons |= XB_RTHUMB;
+    for (int k = 0; k < 2; k++) {
+        int x = SDL_GetAtomicInt(&stick_x[k]), y = SDL_GetAtomicInt(&stick_y[k]);
+        if (x || y) {
+            thumb[k * 2] = (int16_t)x;
+            thumb[k * 2 + 1] = (int16_t)y;
+        }
     }
+}
+
+bool gvr_touch_qturn(void)
+{
+    return (SDL_GetAtomicInt(&held) & (1 << BUTTON_QTURN)) != 0;
 }
 
 static void on_key(unsigned char key, int down)
 {
     int old;
 
-    if (key > BUTTON_START)
+    if (key >= BUTTON_MENU)
         return;
     do
         old = SDL_GetAtomicInt(&held);
@@ -86,28 +103,30 @@ static void on_tap(int button)
 /* descore's y grows downwards, the Xbox's upwards. */
 static void on_stick(int index, float x, float y)
 {
-    (void)index;
-    SDL_SetAtomicInt(&stick_x, (int)(SDL_clamp(x, -1.0f, 1.0f) * 32767.0f));
-    SDL_SetAtomicInt(&stick_y, (int)(SDL_clamp(-y, -1.0f, 1.0f) * 32767.0f));
+    if (index < 0 || index > 1)
+        return;
+    SDL_SetAtomicInt(&stick_x[index], (int)(SDL_clamp(x, -1.0f, 1.0f) * 32767.0f));
+    SDL_SetAtomicInt(&stick_y[index], (int)(SDL_clamp(-y, -1.0f, 1.0f) * 32767.0f));
 }
 
 static void set_button(int button, float x, float y, float w, float h)
 {
     unsigned char key = (unsigned char)button;
-    static const unsigned char both[2] = { BUTTON_LT, BUTTON_RT };
+    static const unsigned char both[2] = { BUTTON_LTHUMB, BUTTON_RTHUMB };
     if (button == BUTTON_MENU)
         descore_touch_set_button(button, x, y, w, h, NULL, 0, false);
-    else if (button == BUTTON_UTURN)
+    else if (button == BUTTON_SPECIAL)
         descore_touch_set_button(button, x, y, w, h, both, 2, false);
     else
         descore_touch_set_button(button, x, y, w, h, &key, 1, false);
 }
 
-/* The stick bottom left with L above it; FIRE, BOOST, BRAKE, MORPH
- * where the pad has A, X, B, Y (FIRE at the bottom) bottom right with
- * R above them; MENU top left with BERSERK below it, START top right
- * with 180 below it. Sizes follow the screen height and the Touch
- * size setting. */
+/* The move stick bottom left, the weapons (Y, X, B) in a row above it;
+ * FIRE, JUMP, BOOST and A where the pad has A, X, Y and B (FIRE at the
+ * bottom) bottom right, the aim stick to their left with R3 above it;
+ * MENU top left with MAP and TIMER below it, START top right with 180 and
+ * SPECIAL below it. Sizes follow the screen height and the Touch size
+ * setting. */
 static void layout(int width, int height)
 {
     float w = (float)width, h = (float)height;
@@ -116,30 +135,40 @@ static void layout(int width, int height)
      * multiple of it, so 90 % is nine tenths of 100 %. */
     float base = SDL_min(SDL_max(h * 0.12f, descore_touch_min_cell_px()), h * 0.156f / 1.3f);
     float c = base * (float)gvr_settings_get()->touch_size / 100.0f;
-    /* At most 0.156 of the height (Touch size 130 %): above it the corners' second buttons meet
-     * L and R (0.04h + 1.75c against 0.96h - 3.97c on the right). */
+    /* At most 0.156 of the height (Touch size 130 %): there the weapons'
+     * row (top at 0.96h - 3.8c) still clears MAP and TIMER (0.04h + 1.75c). */
     float m = h * 0.04f, gap = c * 0.12f;
-    float r = c * 1.25f;
-    float cx = w - m - c * 1.6f, cy = h - m - c * 1.6f;     /* the face buttons' centre */
+    float r = c * 1.25f, r2 = c * 1.05f;                     /* the sticks' radii */
+    float cx = w - m - c * 1.6f, cy = h - m - c * 1.6f;     /* the right buttons' centre */
     float tw = c * 1.4f, th = c * 0.7f;                      /* the wide buttons */
-    /* BERSERK and 180 a little way below MENU and START, so as not to be
-     * pressed for them (or they for these). */
+    float wc = c * 0.8f;                                     /* a weapon button */
+    float wy = h - m - r * 2.3f - gap - wc;                  /* the weapons' row */
+    float sx = cx - c * 1.6f - gap * 2.0f - r2;              /* the aim stick's centre */
+    float sy = h - m - r2 * 1.15f;
+    /* MAP and TIMER, 180 and SPECIAL a little way below MENU and START, so
+     * as not to be pressed for them (or they for these). */
     float row2 = m + c * 0.6f + c * 0.45f;
 
     descore_touch_set_screen_size(width, height);
     descore_touch_set_stick(0, m + r * 1.15f, h - m - r * 1.15f, r, on_stick);
     descore_touch_set_stick_style(0, DESCORE_TOUCH_STICK_ANALOG);
+    descore_touch_set_stick(1, sx, sy, r2, on_stick);
+    descore_touch_set_stick_style(1, DESCORE_TOUCH_STICK_ANALOG);
 
-    set_button(BUTTON_A, cx - c * 0.5f, cy + c * 0.55f, c, c);
-    set_button(BUTTON_Y, cx - c * 0.5f, cy - c * 1.55f, c, c);
-    set_button(BUTTON_X, cx - c * 1.6f, cy - c * 0.5f, c, c);
-    set_button(BUTTON_B, cx + c * 0.6f, cy - c * 0.5f, c, c);
-    set_button(BUTTON_LT, m, h - m - r * 2.3f - gap - th, tw, th);
-    set_button(BUTTON_RT, w - m - tw, cy - c * 1.55f - gap - th, tw, th);
+    set_button(BUTTON_RT, cx - c * 0.5f, cy + c * 0.55f, c, c);         /* where A is */
+    set_button(BUTTON_LTHUMB, cx - c * 0.5f, cy - c * 1.55f, c, c);     /* Y */
+    set_button(BUTTON_LT, cx - c * 1.6f, cy - c * 0.5f, c, c);          /* X */
+    set_button(BUTTON_A, cx + c * 0.6f, cy - c * 0.5f, c, c);           /* B */
+    set_button(BUTTON_RTHUMB, sx - tw * 0.5f, sy - r2 * 1.15f - gap - th, tw, th);
+    set_button(BUTTON_Y, m, wy, wc, wc);
+    set_button(BUTTON_X, m + wc + gap, wy, wc, wc);
+    set_button(BUTTON_B, m + (wc + gap) * 2.0f, wy, wc, wc);
     set_button(BUTTON_MENU, m, m, tw, c * 0.6f);
-    set_button(BUTTON_BLACK, m, row2, tw, th);
+    set_button(BUTTON_WHITE, m, row2, tw, th);
+    set_button(BUTTON_BLACK, m + tw + gap, row2, tw, th);
     set_button(BUTTON_START, w - m - tw, m, tw, c * 0.6f);
-    set_button(BUTTON_UTURN, w - m - tw, row2, tw, th);
+    set_button(BUTTON_QTURN, w - m - tw, row2, tw, th);
+    set_button(BUTTON_SPECIAL, w - m - tw * 2.0f - gap, row2, tw, th);
 }
 
 /* The Size step nearest a size in percent. */
@@ -173,8 +202,10 @@ static void release_all(void)
     for (int id = 0; id < DESCORE_TOUCH_MAX_POINTERS; id++)
         descore_touch_handle(DESCORE_TOUCH_ACTION_POINTER_UP, id, -1.0f, -1.0f);
     SDL_SetAtomicInt(&held, 0);
-    SDL_SetAtomicInt(&stick_x, 0);
-    SDL_SetAtomicInt(&stick_y, 0);
+    for (int k = 0; k < 2; k++) {
+        SDL_SetAtomicInt(&stick_x[k], 0);
+        SDL_SetAtomicInt(&stick_y[k], 0);
+    }
 }
 
 /* ── JNI (TouchControlsView) ─────────────────────────────────────────── */

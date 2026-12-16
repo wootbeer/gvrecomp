@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.1.3 (alpha)
+
+### Added
+
+- **Android (preview, tried on a Retroid Pocket 6):** the app now plays, with on-screen
+  touch controls made for GunValkyrie: two sticks (move and aim), FIRE, JUMP,
+  BOOST, the weapons, map, timer, special attack and 180 turn. Their size and
+  opacity are in Options > Controls > Touch controls.
+- Android on Snapdragon: for high frame rates (Frame interp. at 120 Hz, 4x),
+  pick a Turnip driver in Options > Advanced > GPU driver. The phone's own
+  driver is much slower here.
+- Android: the game's busiest threads are kept on the phone's fast cores, so
+  it holds 60 fps where it can (from Worms Armageddon Recomp).
+- Android: on Mali GPUs (most Samsung Exynos and MediaTek phones), draws no
+  longer wait behind shader builds that Mali's driver may never finish (from
+  Orta Recomp).
+
+### Changed
+
+- Faster on phones, mostly with Frame interp. on: the level geometry's
+  vertices are now worked out once per game frame instead of again for
+  every picture shown. On a Retroid Pocket 6 this was most of the
+  graphics time in open areas, even at 1x.
+
+### Fixed
+
+- A short hitch, now and then, while the game's first scenes were still
+  being prepared for your graphics card: a counter went below zero and
+  held the picture back.
+- Shots and other sounds in the world are louder, as loud as the game
+  meant (issue 11). The game asks for its 3D sounds to fade slowly with
+  distance, and we ignored that: your own shots were about 9 dB too
+  quiet, sounds further away up to 20 dB. Their echo (the game's reverb)
+  was just as much too quiet and is back too.
+- Leaving the game at the title screen no longer ends on a black screen
+  when you skipped the logos at start (issue 10). The logos that come
+  back before the demo now play in full.
+- God mode now really stops hits from taking health, so a big hit can't
+  kill you either (issue 10). Before, health was refilled after the hit,
+  too late when the hit took all of it.
+
 ## v0.1.2 (alpha)
 
 ### Added

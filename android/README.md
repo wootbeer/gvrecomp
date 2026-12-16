@@ -49,11 +49,27 @@ from backups and device transfers), so the image itself can be deleted afterward
 Back (the system one, not a controller's) opens and closes the options menu (F1 on PC); the
 menu's Quit closes the app. Saves and settings are in the app's storage too.
 
+On-screen touch controls show while no controller is connected (Options > Controls > Touch
+controls: Auto, Always or Off, their size and opacity). The left stick moves; the right
+stick aims (and turns, with Modern right stick). FIRE, JUMP and BOOST are the right
+trigger, the left trigger and the left stick's click; Y, X and B (above the left stick) are
+the weapons and the grapple; MAP and TIMER are White and Black; R3 is the right stick's
+click, SPECIAL both clicks (the special attack), 180 the quick turn. MENU opens the options.
+
+On a phone, the game's busiest threads are kept on its fast cores (through Android's
+performance hints where the phone supports them), so it keeps 60 fps where it can; the log
+says which every 10 seconds. With a Mali GPU (most Samsung Exynos and MediaTek phones), draws
+wait for their own pipelines rather than the shared ones, which Mali's driver can take
+forever to make.
+
 After a crash the next start offers to share the log; it can be shared any time by
 long-pressing the app icon, **Share log**.
 
-Not tried on Android yet: the project builds the same code as the PC version, but nobody has
-built or played it yet. Lossless Scaling's frame generation is PC only.
+Played on a Retroid Pocket 6 (Snapdragon 8 Gen 2): 60 fps at 2x on the phone's own driver,
+but Frame interp. reaches only 60-80 on its 120 Hz screen and 4x drops to about 27 (Qualcomm's
+driver submits slowly). On Snapdragon, pick a Turnip zip in Options > Advanced > GPU driver:
+on the same device Orta Recomp holds 120 interpolating at 2x with it. Lossless Scaling's frame
+generation is PC only.
 
 ## Release build
 

@@ -38,6 +38,19 @@ default.xbe's (the only one recognised).
   CRI movies.
 - Music `bgm01.adx`-`bgm21.adx`, voices `VOICE_*.adx`, sound effects in
   `Media\SOUNDADX.BIN`, DSP image `dsstdfx.bin`.
+- 3D sound: the listener is the camera (0x0010CB30 sends the LookAt eye
+  from its object's +0x7A8 to IDirectSound_SetPosition every frame; 0,0,0
+  on the menus). Each 3D buffer gets SetRolloffFactor 0.1 (its own, not
+  the listener's); the player's shots are about 4 units from the camera.
+- Reverb: SetI3DL2Listener twice, at the title (room -1000, room HF -6000,
+  decay 0.17 s: next to none) and at the mission (room -1200, decay 1.65 s,
+  reflections -1363, reverb -1153). Only the 3D sounds (shots, enemies,
+  ambience) reach it: their buffers give no mixbins, so DirectSound's 3D
+  default applies (table 0x0019923C: XTLK 6, 8, 7, 9 and I3DL2 10, all at
+  0); I3DL2 source room 0. Music, voices, the ADX sound effects (three
+  stereo streams) and the 2D buffers (mixbins 0, 1) have none, as on the
+  Xbox. The reverb send takes the distance gain, so the rolloff bug made
+  the echo as quiet as the shots.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
@@ -332,6 +345,36 @@ default.xbe's (the only one recognised).
   500 at mission 2's start, down 10 or 60 a hit; +0xA48 and +0xA4C hold
   400. The HUD keeps a copy (health, shown health, the most: 500). Hits
   also count up the game state's +0x98; shots fired its +0x84.
+- That health is +0x194 of the character's motion object (its +8, which
+  lies inside the character), 500 at most. A hit, 0x0001D740 (thiscall on
+  the character), takes the damage waiting at the motion object's +0x188
+  (less a fifth or a tenth with armour, by flags at +0x280's +0x90/+0x8C),
+  keeps the result to 0..500 (0x0014B880), and at 0 the character dies
+  in the same call, unless +0x280's +0xA0 has bit 31 (then: back to 500).
+  With the character's +0x1C set, the hit leaves health at 500. Pickups
+  (0x0001CD60, 0x000201B0) add 60 or 120, up to 500.
+- Attract demo: the game state's +0x28 has bit 2 while one plays (bit 1
+  while one is recorded); 0x0002ACD0 loads `reckey%02d.bin` for it. The
+  demo replays recorded presses: two runs give the player the same path
+  frame for frame, and Modern right stick or Invert Y don't change it.
 - GVP (the money for parts, "Your GVP will be used to buy parts") is not
   found yet: not in the game state's first 0x400 bytes at a mission's
   start.
+
+## Vibration
+
+The game vibrates the pad only when the player is hit. Boost, jumps and
+weapons never ask for it (checked in the code and in runs firing every
+weapon and boosting).
+
+- 0x0001EFA0 (a hit-reaction method, also in a table in .rdata) calls
+  0x0001E480 with strength 1.0, 0.7 or 0.4 for the hit's size (flags
+  0x200, 0x100, 0x80 at +0x148 of the player state).
+- 0x0001E480 picks the motors (left, right or both) and calls 0x00014890,
+  then 0x00014800 (player, left, right). That scales by the game's own
+  strength (float at +0xA80), drops values under 500 and stores them at
+  +0xA84/+0xA94 per player.
+- 0x00015F70, every frame, sends changed values to the pad's device as a
+  property (0x1CAAC0, size 0x18). It sends zero instead after 180 frames,
+  or while bits 3 of byte +0x28 in 0x233D90's object are set. The device
+  (0x0016A610) keeps them at +0x480, and the per-pad update (0x00169E80) calls XInputSetState when they change.

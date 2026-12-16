@@ -65,6 +65,7 @@ static SDL_GPUTextureFormat depth_format;
 static int frame_w, frame_h;
 static uint64_t frames;
 static SDL_GPUShader *vs, *fs, *fs_ps, *vsh_vs, *fvf_vs, *vout_vs;
+static SDL_GPUComputePipeline *fvf_comp;  /* fixed-function vertices in the vertex pre-pass (vout_prepass) */
 
 /* Overlay settings in force: every render target is rscale times the game's
  * size (viewports and copies scaled to match), drawn with nsamples samples
@@ -815,6 +816,8 @@ bool gvr_gfx_draw_fvf(const gvr_draw *d, const gvr_gpu_fvf *g, uint32_t nv,
     c->fvf = (int32_t)F->nfvf_us++;
     c->id_src = (uintptr_t)g->data;
     c->id_nv = nv;
+    c->vout_base = c->vout_alt = -1;
+    c->vout_n = nv;
     F->indices = grow(F->indices, &F->cap_indices, F->nindices + ni, sizeof *F->indices);
     memcpy(F->indices + F->nindices, idx, ni * sizeof *idx);
     c->vsh_first_index = F->nindices;
@@ -1007,12 +1010,26 @@ static uint32_t async_skipped;
 static uint32_t pic_draws, pic_novert, pic_nopipe;
 static bool pic_bad;        /* the picture left out half its draws or more (for the log) */
 static uint32_t pic_building;   /* draws it left out while their pipelines are made */
+/* The same, counted here: async_skipped is the log's, emptied by
+ * gvr_gfx_take_vsh_counts at any time, which made this frame's count wrap
+ * below 0 (the picture then held back as if building, a hitch). */
+static uint32_t pic_skipped;
 static bg_job *bg_todo, *bg_done;
 static uint32_t bg_ntodo, bg_cap_todo, bg_ndone, bg_cap_done;
 static uint32_t pipe_gen;                 /* the quality settings pipelines are made for */
 static gvr_pipeline_state *bg_asked;      /* asked for and not yet back (render thread) */
 static uint32_t bg_nasked, bg_cap_asked;
-static SDL_AtomicU32 bg_busy_since_ms;    /* the one being made: when it started (0: none) */
+/* Each maker's pipeline: when it started (ms | 1; 0: none) and what it is
+ * (bg_kind, for the log). A maker stuck for good (the Mali-G57's driver
+ * never came back from the interpreters' pipelines, and the draws waiting
+ * behind them -- the dragon -- were never drawn) is noticed in bg_collect:
+ * draws wait for their own setup's pipelines from then on (fs_wait), and
+ * makers are added while every one is stuck. */
+#define BG_MAX_EXTRA 3
+static SDL_AtomicU32 bg_busy_ms[BG_MAX_THREADS + BG_MAX_EXTRA];
+static const char *volatile bg_busy_kind[BG_MAX_THREADS + BG_MAX_EXTRA];
+static int bg_nthreads;                   /* makers started (render thread) */
+static bool fs_wait_late;                 /* fs_wait on since a pipeline did not come back */
 static uint32_t bg_slow_logs;
 
 static SDL_GPUShader *make_shader_sb(const uint8_t *code, size_t len, SDL_GPUShaderStage stage,
@@ -1120,9 +1137,11 @@ static int fs_shader_state(uint64_t key)
  * waits for its own pipeline instead. Turnip took up to 20 s and hundreds
  * of MB over each of them (it ran the RP6 out of memory twice with only two
  * being made), for a pipeline used for the half second its own takes. On
- * with a custom driver on Android, and elsewhere from the first pipeline
- * that takes over 50 ms (AMD's Windows driver: 7 s over each of the vertex
- * interpreter's); GVR_FS_WAIT=1/0 (or debug.gvrecomp.fs_wait) to choose. */
+ * with a custom driver or a Mali GPU on Android, elsewhere from the first
+ * pipeline that takes over 50 ms (AMD's Windows driver: 7 s over each of
+ * the vertex interpreter's), and anywhere once a background pipeline is
+ * not back after 3 s (bg_watch); GVR_FS_WAIT=1/0 (or
+ * debug.gvrecomp.fs_wait) to choose. */
 static bool fs_wait;
 static bool fs_wait_chosen;     /* GVR_FS_WAIT (or the property) given: kept as it says */
 static bool slow_pipelines;     /* a driver known to make pipelines slowly (gvr_gfx_init) */
@@ -1394,15 +1413,27 @@ void gvr_gfx_take_vsh_counts(uint32_t *own, uint32_t *interpreted, uint32_t *bg_
     bg_made = 0;
     bg_ns = 0;
     if (bg_thread) {
-        Uint32 since = SDL_GetAtomicU32(&bg_busy_since_ms);
-        Uint32 now = (Uint32)(SDL_GetTicksNS() / 1000000);
+        Uint32 since = 0, now = (Uint32)(SDL_GetTicksNS() / 1000000);
+        const char *kind = "";
+        int busy = 0;
         uint32_t waiting;
+        for (int t = 0; t < bg_nthreads; t++) {
+            Uint32 b = SDL_GetAtomicU32(&bg_busy_ms[t]);
+            if (b) {
+                busy++;
+                if (!since || b < since) {
+                    since = b;
+                    kind = bg_busy_kind[t];
+                }
+            }
+        }
         SDL_LockMutex(bg_lock);
         waiting = bg_ntodo;
         SDL_UnlockMutex(bg_lock);
         if (since)
-            SDL_Log("gfx: background pipelines: %u waiting, %u asked for, the one being made for %.1f s",
-                    waiting, bg_nasked, (double)(now - since) / 1000.0);
+            SDL_Log("gfx: background pipelines: %u waiting, %u asked for, %d of %d makers busy, the longest "
+                    "for %.1f s (%s)", waiting, bg_nasked, busy, bg_nthreads, (double)(now - since) / 1000.0,
+                    kind ? kind : "?");
         else if (waiting)
             SDL_Log("gfx: background pipelines: %u waiting, %u asked for", waiting, bg_nasked);
     }
@@ -1708,9 +1739,21 @@ static void add_pipeline(const gvr_pipeline_state *ps, SDL_GPUGraphicsPipeline *
  * until then the draw uses the interpreter's pipeline. Made for one set of
  * quality settings (pipe_gen): one made for an earlier set is dropped. */
 
-static int SDLCALL bg_main(void *unused)
+/* What a job makes, for the log. */
+static const char *bg_kind(const bg_job *j)
 {
-    (void)unused;
+    bool vi = j->ps.gpu_vsh == 1 && !j->ps.vsh_spec[0] && !j->ps.vsh_spec[1];
+    bool fi = !j->ps.fs_spec[0] && !j->ps.fs_spec[1];
+    if (j->heavy)
+        return fi ? "a program's own, fragment interpreter" : "a program's own";
+    if (vi)
+        return fi ? "vertex and fragment interpreters" : "vertex interpreter";
+    return fi ? "fragment interpreter" : "a fragment setup's own";
+}
+
+static int SDLCALL bg_main(void *arg)
+{
+    int me = (int)(intptr_t)arg;
     SDL_SetCurrentThreadPriority(SDL_THREAD_PRIORITY_LOW);  /* the game's and the render thread's cores first */
     SDL_LockMutex(bg_lock);
     for (;;) {
@@ -1730,9 +1773,10 @@ static int SDLCALL bg_main(void *unused)
             bg_programs_busy++;
         SDL_UnlockMutex(bg_lock);
         t0 = SDL_GetTicksNS();
-        SDL_SetAtomicU32(&bg_busy_since_ms, (Uint32)(t0 / 1000000) | 1u);
+        bg_busy_kind[me] = bg_kind(&j);
+        SDL_SetAtomicU32(&bg_busy_ms[me], (Uint32)(t0 / 1000000) | 1u);
         j.p = make_pipeline(&j.ps, j.vs, j.fs);
-        SDL_SetAtomicU32(&bg_busy_since_ms, 0);
+        SDL_SetAtomicU32(&bg_busy_ms[me], 0);
         SDL_LockMutex(bg_lock);
         if (j.heavy) {
             bg_programs_busy--;
@@ -1767,12 +1811,15 @@ static void bg_ask(const gvr_pipeline_state *ps, SDL_GPUShader *vs, SDL_GPUShade
         bg_lock = SDL_CreateMutex();
         bg_wake = SDL_CreateCondition();
         if (bg_lock && bg_wake)
-            bg_thread = SDL_CreateThread(bg_main, "pipelines", NULL);
+            bg_thread = SDL_CreateThread(bg_main, "pipelines", (void *)(intptr_t)0);
         if (!bg_thread)
             return;
-        for (int i = 1; i < n; i++)
-            if (!SDL_CreateThread(bg_main, "pipelines", NULL))
+        bg_nthreads = 1;
+        for (int i = 1; i < n; i++) {
+            if (!SDL_CreateThread(bg_main, "pipelines", (void *)(intptr_t)i))
                 break;
+            bg_nthreads++;
+        }
     }
     bg_asked = grow(bg_asked, &bg_cap_asked, bg_nasked + 1, sizeof *bg_asked);
     bg_asked[bg_nasked++] = *ps;
@@ -1812,6 +1859,59 @@ static void bg_ask_urgent(const gvr_pipeline_state *ps)
     bg_ask(ps, NULL, NULL, true);
 }
 
+/* A pipeline not back after 3 s: this driver is too slow over the
+ * interpreters' (or stuck in one), so draws wait for their own setup's
+ * pipelines from now on, as with fs_wait from the start, and none of the
+ * interpreters' are asked for again. While every maker has been on one for
+ * 5 s, another is started (up to BG_MAX_EXTRA more), so that the ones
+ * draws now wait for are made: a stuck one never returns. Render thread,
+ * each frame. Not when fs_wait was chosen (GVR_FS_WAIT, the property). */
+static void bg_watch(void)
+{
+    Uint32 now = (Uint32)(SDL_GetTicksNS() / 1000000), oldest = 0;
+    int stuck = 0;
+
+    for (int t = 0; t < bg_nthreads; t++) {
+        Uint32 b = SDL_GetAtomicU32(&bg_busy_ms[t]);
+        if (b && (!oldest || b < oldest))
+            oldest = b;
+        if (b && now - b > 5000)
+            stuck++;
+    }
+    if (oldest && now - oldest > 3000 && !fs_wait && !fs_wait_chosen) {
+        fs_wait = true;
+        fs_wait_late = true;
+        uint32_t dropped = 0;
+        /* the vertex interpreter's still waiting are not made: draws now
+         * wait for their program's own (or take the CPU's vertices) */
+        SDL_LockMutex(bg_lock);
+        for (uint32_t k = 0; k < bg_ntodo;) {
+            const gvr_pipeline_state *ps = &bg_todo[k].ps;
+            if (ps->gpu_vsh == 1 && !ps->vsh_spec[0] && !ps->vsh_spec[1]) {
+                for (uint32_t a = 0; a < bg_nasked; a++)
+                    if (!memcmp(&bg_asked[a], ps, sizeof *ps)) {
+                        bg_asked[a] = bg_asked[--bg_nasked];
+                        break;
+                    }
+                memmove(bg_todo + k, bg_todo + k + 1, (--bg_ntodo - k) * sizeof *bg_todo);
+                dropped++;
+            } else {
+                k++;
+            }
+        }
+        SDL_UnlockMutex(bg_lock);
+        SDL_Log("gfx: a background pipeline is not back after 3 s: draws wait for their fragment setup's own "
+                "pipeline from now on (no interpreter's: this driver makes them too slowly); %u of the vertex "
+                "interpreter's not made", dropped);
+    }
+    if (fs_wait_late && stuck == bg_nthreads && bg_nthreads < BG_MAX_THREADS + BG_MAX_EXTRA) {
+        if (SDL_CreateThread(bg_main, "pipelines", (void *)(intptr_t)bg_nthreads)) {
+            bg_nthreads++;
+            SDL_Log("gfx: every background pipeline maker has been busy for over 5 s: one more (%d)", bg_nthreads);
+        }
+    }
+}
+
 /* Keeps what the background made since the last call (render thread). */
 static void bg_collect(void)
 {
@@ -1839,6 +1939,7 @@ static void bg_collect(void)
     }
     bg_ndone = 0;
     SDL_UnlockMutex(bg_lock);
+    bg_watch();
 }
 
 static struct { uint32_t key; SDL_GPUSampler *s; } samplers[MAX_SAMPLERS];
@@ -2954,6 +3055,8 @@ static bool init_here(int width, int height)
 
     if (dev)
         return true;
+    /* main.c's build time changes only when main.c is compiled again */
+    SDL_Log("gfx: renderer built %s %s", __DATE__, __TIME__);
     if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) {
         SDL_Log("gfx: no video (%s)", SDL_GetError());
         return false;
@@ -3042,6 +3145,14 @@ static bool init_here(int width, int height)
         if (!e || !*e)
             e = prop;
         fs_wait = gvr_android_gpu_driver_custom();
+        {   /* Mali's driver never came back from the interpreters' pipelines
+             * (a Mali-G57 in Orta Recomp: draws left out for good), and made
+             * each program's compute pipeline in 0.4-1.1 s */
+            const char *gpu = SDL_GetStringProperty(SDL_GetGPUDeviceProperties(dev),
+                                                    SDL_PROP_GPU_DEVICE_NAME_STRING, "");
+            if (SDL_strcasestr(gpu, "mali"))
+                fs_wait = true;
+        }
 #endif
         if (slow_pipelines)
             fs_wait = true;
@@ -3133,6 +3244,26 @@ static bool init_here(int width, int height)
     fvf_vs = make_shader_sb(fvf_vert_spv, sizeof fvf_vert_spv, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1, 2);
     if (!fvf_vs)
         SDL_Log("gfx: no GPU fixed-function vertices (%s); they run on the CPU", SDL_GetError());
+    if (fvf_vs && vout_vs) {
+        SDL_GPUComputePipelineCreateInfo ci;
+        Uint64 t0 = SDL_GetTicksNS();
+        SDL_zero(ci);
+        ci.code = fvf_comp_spv;
+        ci.code_size = sizeof fvf_comp_spv;
+        ci.entrypoint = "main";
+        ci.format = SDL_GPU_SHADERFORMAT_SPIRV;
+        ci.num_readonly_storage_buffers = 1;
+        ci.num_readwrite_storage_buffers = 1;
+        ci.num_uniform_buffers = 1;
+        ci.threadcount_x = 64;
+        ci.threadcount_y = 1;
+        ci.threadcount_z = 1;
+        fvf_comp = SDL_CreateGPUComputePipeline(dev, &ci);
+        if (!fvf_comp)
+            SDL_Log("gfx: no fixed-function vertex pre-pass (%s)", SDL_GetError());
+        else
+            SDL_Log("gfx: fixed-function vertex pre-pass made in %.0f ms", (double)(SDL_GetTicksNS() - t0) / 1e6);
+    }
     if (!vs || !fs) {
         SDL_Log("gfx: shader creation failed (%s)", SDL_GetError());
         return false;
@@ -3833,6 +3964,33 @@ static bool vout_on(void)
     return on && vout_vs;
 }
 
+/* Fixed-function draws in the pre-pass too (fvf.vert's compute build):
+ * GVR_VOUT_FF=0 (Android: setprop debug.gvrecomp.vout_ff 0, read again
+ * every 5 s) draws them as before, each picture working out their
+ * vertices again. */
+static bool fvf_on(void)
+{
+    static bool on = true;
+    static Uint64 next;
+    Uint64 now = SDL_GetTicksNS();
+    if (now >= next) {
+        const char *e = SDL_getenv("GVR_VOUT_FF");
+        bool was = on;
+#ifdef __ANDROID__
+        static char prop[PROP_VALUE_MAX];
+        prop[0] = 0;
+        __system_property_get("debug.gvrecomp.vout_ff", prop);
+        if (!e || !*e)
+            e = prop;
+#endif
+        on = !(e && *e == '0');
+        next = now + 5000000000ull;
+        if (on != was)
+            SDL_Log("gfx: fixed-function vertices in the pre-pass %s", on ? "on" : "off (GVR_VOUT_FF=0)");
+    }
+    return on;
+}
+
 static int SDLCALL comp_main(void *unused)
 {
     (void)unused;
@@ -3936,7 +4094,7 @@ static SDL_GPUComputePipeline *comp_of(uint64_t vkey, const uint32_t *code, uint
 
 static void vout_prepass(SDL_GPUCommandBuffer *cmd)
 {
-    static struct { uint32_t cmd; SDL_GPUComputePipeline *p; bool alt; } *jobs;
+    static struct { uint32_t cmd; SDL_GPUComputePipeline *p; bool alt, ff; } *jobs;
     static uint32_t cap_jobs;
     uint32_t njobs = 0, total = 0;
     SDL_GPUComputePass *pass;
@@ -3950,6 +4108,22 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
         uint64_t vkey;
         SDL_GPUComputePipeline *p;
         int st;
+        /* Fixed-function vertices (not pre-transformed; GunValkyrie's
+         * level geometry and characters), one compute pipeline for all (fvf.vert built with
+         * GVR_FVF_COMPUTE). On the RP6 they were most of the scene's
+         * GPU time, the same at 1x and with every draw cut to one pixel. */
+        if (c->kind == CMD_DRAW && !c->vsh && c->fvf >= 0 && fvf_comp && fvf_on() && c->vout_n
+            && !(cpu_vsh && c->has_cpu) && !(F->fvf_us[c->fvf].layout0[2] & GVR_FVF_PRE)) {
+            jobs = grow(jobs, &cap_jobs, njobs + 1, sizeof *jobs);
+            jobs[njobs].cmd = i;
+            jobs[njobs].p = fvf_comp;
+            jobs[njobs].alt = false;
+            jobs[njobs].ff = true;
+            njobs++;
+            c->vout_base = (int32_t)total;
+            total += c->vout_n;
+            continue;
+        }
         if (c->kind != CMD_DRAW || !c->vsh || !c->vout_n || c->vu.info[0] < 0 || c->vu.info[2] < 0
             || (uint32_t)c->vu.info[2] + 192 > F->nvconsts)
             continue;
@@ -3966,6 +4140,7 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
         jobs[njobs].cmd = i;
         jobs[njobs].p = p;
         jobs[njobs].alt = false;
+        jobs[njobs].ff = false;
         njobs++;
         c->vout_base = (int32_t)total;
         total += c->vout_n;
@@ -3978,6 +4153,7 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
             jobs[njobs].cmd = i;
             jobs[njobs].p = p;
             jobs[njobs].alt = true;
+            jobs[njobs].ff = false;
             njobs++;
             c->vout_alt = (int32_t)total;
             total += c->vout_n;
@@ -4000,12 +4176,26 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
     }
     for (uint32_t k = 0; k < njobs; k++) {
         command *c = &F->cmds[jobs[k].cmd];
-        struct vsh_uniforms u = c->vu;
+        struct vsh_uniforms u;
         if (jobs[k].p != bound) {
             SDL_BindGPUComputePipeline(pass, jobs[k].p);
             SDL_BindGPUComputeStorageBuffers(pass, 0, &F->gblob, 1);
             bound = jobs[k].p;
         }
+        if (jobs[k].ff) {       /* this frame's alone: not blended, not tinted */
+            static gvr_fvf_uniforms fu;
+            fu = F->fvf_us[c->fvf];
+            fu.interp[0] = (int32_t)c->vout_n;
+            fu.interp[1] = c->vout_base;
+            fu.interp[2] = 0;
+            fu.blend_t[0] = 1.0f;
+            fu.blend_t[1] = depth_rev;
+            SDL_PushGPUComputeUniformData(cmd, 0, &fu, sizeof fu);
+            pushed = -2;        /* the programs' constants pushed again after */
+            SDL_DispatchGPUCompute(pass, (c->vout_n + 63) / 64, 1, 1);
+            continue;
+        }
+        u = c->vu;
         u.interp[0] = (int32_t)c->vout_n;
         u.interp[1] = jobs[k].alt ? c->vout_alt : c->vout_base;
         u.info[3] = depth_rev;
@@ -4417,8 +4607,7 @@ static void replay(SDL_GPUCommandBuffer *cmd)
         }
         F = f;
     }
-    uint32_t skipped0 = async_skipped;
-    pic_draws = pic_novert = pic_nopipe = 0;
+    pic_draws = pic_novert = pic_nopipe = pic_skipped = 0;
     for (uint32_t k = 0; k < F->ncmds; k++)
         pic_draws += F->cmds[k].kind == CMD_DRAW;
     upload_frame(cmd);
@@ -4495,7 +4684,7 @@ static void replay(SDL_GPUCommandBuffer *cmd)
             gpu = 1;
         else if (c->fvf >= 0 && !(cpu_vsh && c->has_cpu) && fvf_vs && F->gblob)
             gpu = 2;
-        if (gpu == 1 && c->vout_base >= 0 && F->gvout)
+        if ((gpu == 1 || gpu == 2) && c->vout_base >= 0 && F->gvout)
             gpu = 3;                /* its vertices from the vertex pre-pass */
         if ((c->vsh || c->fvf >= 0) && !gpu && !c->has_cpu) {
             pic_novert++;
@@ -4564,6 +4753,14 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                 ps.vsh_spec[1] = (uint32_t)(vkey >> 32);
                 ps.fs_spec[0] = (uint32_t)fkey;
                 ps.fs_spec[1] = (uint32_t)(fkey >> 32);
+                /* Fixed-function from the pre-pass: only with its pipeline
+                 * made (in the background); meanwhile as before. */
+                if (gpu == 3 && !c->vsh && !find_pipeline(&ps)) {
+                    if (!pipeline_failed(&ps) && (fkey || !fs_pending))
+                        bg_ask(&ps, NULL, sfs, true);
+                    gpu = 2;
+                    ps.gpu_vsh = 2;
+                }
                 /* A program without its own shader yet is drawn from the
                  * CPU's vertices below: no pipeline of the vertex interpreter
                  * with the setup's own shader (Turnip took 27 s over one). */
@@ -4612,7 +4809,8 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                     }
                 }
                 if (gpu == 3) {
-                    settle(c->vu.info[0], true);   /* the CPU need not make its vertices */
+                    if (c->vsh)
+                        settle(c->vu.info[0], true);   /* the CPU need not make its vertices */
                     vout_draws++;
                 }
                 if (gpu == 1) {
@@ -4632,6 +4830,7 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                  * a particle effect's ran the RP6 out of memory): a draw
                  * without the CPU's vertices waits for its program's own. */
                 async_skipped++;
+                pic_skipped++;
                 note_building();
                 continue;
             }
@@ -4640,6 +4839,7 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                 SDL_GPUShader *sf = NULL;
                 if (target_redrawn(cur_target)) {
                     async_skipped++;
+                    pic_skipped++;
                     note_building();
                     continue;               /* until its own setup's pipeline is made */
                 }
@@ -4659,6 +4859,7 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                     if (!pipeline_failed(&ps))
                         bg_ask_urgent(&ps);
                     async_skipped++;
+                    pic_skipped++;
                     note_building();
                     continue;               /* left out until its pipeline is made */
                 }
@@ -4784,6 +4985,29 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                 c->vu.info[3] = depth_rev;
                 SDL_PushGPUVertexUniformData(cmd, 0, &c->vu, sizeof c->vu);
                 push_consts(cmd, c, t);
+            } else if (gpu == 3 && !c->vsh) {
+                /* Fixed-function from the pre-pass: its partner's outputs
+                 * when paired. A stage's coordinates blend as fvf.vert
+                 * blends them: made from the blended position or normal,
+                 * or through a texture matrix that blends (interp2);
+                 * else this frame's (a flipbook's step). */
+                const gvr_fvf_uniforms *fu = &F->fvf_us[c->fvf];
+                const command *pc = P && t < 1.0f && !c->unpaired && fu->interp[0] >= 0
+                                    && c->pair_prev < P->ncmds && P->gvout ? &P->cmds[c->pair_prev] : NULL;
+                struct { int32_t base[4]; float t[4], pt[4]; } u;
+                int keep = 0;
+                for (int st = 0; st < 4; st++)
+                    if (!fu->stage_gen[st] && !((fu->stage_tt[st] & 0xFF) && ((fu->interp2[0] >> st) & 1)))
+                        keep |= 1 << st;
+                u.base[0] = c->vout_base;
+                u.base[1] = pc && !pc->vsh && pc->fvf >= 0 && pc->vout_base >= 0 ? pc->vout_base : -1;
+                u.base[2] = u.base[1] >= 0 ? (int32_t)pc->vout_n : 0;
+                u.base[3] = tint;
+                u.t[0] = t;
+                u.t[1] = u.t[2] = u.t[3] = 0.0f;
+                u.pt[0] = u.pt[1] = u.pt[3] = 0.0f;
+                u.pt[2] = (float)keep;
+                SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof u);
             } else if (gpu == 3) {
                 /* vout.vert's Draw: the outputs, and its partner's in the
                  * frame before when it blends (it was made there too) */
@@ -4831,7 +5055,7 @@ static void replay(SDL_GPUCommandBuffer *cmd)
     {   /* A picture that left out much of its frame (the owner's flashes:
          * a cyan frame, the scene as flat shapes, interpolating only):
          * how many draws, and why. */
-        uint32_t building = async_skipped - skipped0, out = building + pic_novert + pic_nopipe;
+        uint32_t building = pic_skipped, out = building + pic_novert + pic_nopipe;
         pic_building = building;
         static uint64_t win;
         static uint32_t logs;

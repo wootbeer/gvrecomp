@@ -340,6 +340,10 @@ static void read_port(int port, pad_state *s)
                 if (level > 128)
                     s->buttons |= XB_LTHUMB | XB_RTHUMB;
             } else if (i == GVR_IN_QTURN) {
+#ifdef __ANDROID__
+                if (port == 0 && gvr_touch_qturn())     /* the on-screen 180 */
+                    level = 255;
+#endif
                 quick_turn(port, level > 128);
             } else if (xb[i].ab >= 0) {
                 if (level > s->analog[xb[i].ab])
