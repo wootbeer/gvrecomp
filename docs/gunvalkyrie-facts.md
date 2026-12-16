@@ -42,6 +42,15 @@ default.xbe's (the only one recognised).
   from its object's +0x7A8 to IDirectSound_SetPosition every frame; 0,0,0
   on the menus). Each 3D buffer gets SetRolloffFactor 0.1 (its own, not
   the listener's); the player's shots are about 4 units from the camera.
+- Reverb: SetI3DL2Listener twice, at the title (room -1000, room HF -6000,
+  decay 0.17 s: next to none) and at the mission (room -1200, decay 1.65 s,
+  reflections -1363, reverb -1153). Only the 3D sounds (shots, enemies,
+  ambience) reach it: their buffers give no mixbins, so DirectSound's 3D
+  default applies (table 0x0019923C: XTLK 6, 8, 7, 9 and I3DL2 10, all at
+  0); I3DL2 source room 0. Music, voices, the ADX sound effects (three
+  stereo streams) and the 2D buffers (mixbins 0, 1) have none, as on the
+  Xbox. The reverb send takes the distance gain, so the rolloff bug made
+  the echo as quiet as the shots.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
