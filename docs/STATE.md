@@ -59,10 +59,11 @@ the project is set up, never built. Facts about the game:
 4. Compare the picture with the console (xemu or hardware).
 5. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
    on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).
-6. Android: the APK builds (checked in the cloud: SDK in /opt/android-sdk,
+6. Android plays on the RP6 (stock Qualcomm driver: 60 at 2x, interp 80
+   at 120 Hz, 4x about 27 fps, GPU-bound; Orta needed Turnip for 120). Next:
+   the owner's run with Turnip. Build in the cloud: SDK in /opt/android-sdk,
    `external/libadrenotools` submodule, `gunvalkyrie.desktopDir` in
-   `android/local.properties`). Try it on a phone; touch layout in
-   `src/android/touch_controls.c`, fast cores in `android_perf.c`.
+   `android/local.properties`. Touch layout `src/android/touch_controls.c`.
 7. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on
    big levels, terrain seams) is not brought over: pairing is never slow
    on the owner's PC. Take it if a level shows seams or slow pairing.

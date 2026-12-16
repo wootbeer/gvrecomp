@@ -4,10 +4,13 @@
 
 ### Added
 
-- **Android (not tried on a phone yet):** the app now builds, with on-screen
+- **Android (preview, tried on a Retroid Pocket 6):** the app now plays, with on-screen
   touch controls made for GunValkyrie: two sticks (move and aim), FIRE, JUMP,
   BOOST, the weapons, map, timer, special attack and 180 turn. Their size and
   opacity are in Options > Controls > Touch controls.
+- Android on Snapdragon: for high frame rates (Frame interp. at 120 Hz, 4x),
+  pick a Turnip driver in Options > Advanced > GPU driver. The phone's own
+  driver is much slower here.
 - Android: the game's busiest threads are kept on the phone's fast cores, so
   it holds 60 fps where it can (from Worms Armageddon Recomp).
 - Android: on Mali GPUs (most Samsung Exynos and MediaTek phones), draws no

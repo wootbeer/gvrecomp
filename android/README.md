@@ -65,8 +65,11 @@ forever to make.
 After a crash the next start offers to share the log; it can be shared any time by
 long-pressing the app icon, **Share log**.
 
-Not tried on a phone yet: the APK builds (the same code as the PC version), but nobody has
-played it yet. Lossless Scaling's frame generation is PC only.
+Played on a Retroid Pocket 6 (Snapdragon 8 Gen 2): 60 fps at 2x on the phone's own driver,
+but Frame interp. reaches only 60-80 on its 120 Hz screen and 4x drops to about 27 (Qualcomm's
+driver submits slowly). On Snapdragon, pick a Turnip zip in Options > Advanced > GPU driver:
+on the same device Orta Recomp holds 120 interpolating at 2x with it. Lossless Scaling's frame
+generation is PC only.
 
 ## Release build
 
