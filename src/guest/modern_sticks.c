@@ -48,7 +48,6 @@
 #define STICK_DEAD   0.25f          /* below this the left stick is let go */
 #define PI_F         3.14159265f
 
-
 static int   in_play;               /* pad reads left while the player's physics still counts */
 
 /* In play: the player moves (not a menu, the pause screen or a cutscene).

@@ -26,6 +26,9 @@
 
 ### Fixed
 
+- A short hitch, now and then, while the game's first scenes were still
+  being prepared for your graphics card: a counter went below zero and
+  held the picture back.
 - Shots and other sounds in the world are louder, as loud as the game
   meant (issue 11). The game asks for its 3D sounds to fade slowly with
   distance, and we ignored that: your own shots were about 9 dB too
