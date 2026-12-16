@@ -26,6 +26,10 @@
 
 ### Fixed
 
+- Shots and other sounds in the world are louder, as loud as the game
+  meant (issue 11). The game asks for its 3D sounds to fade slowly with
+  distance, and we ignored that: your own shots were about 9 dB too
+  quiet, sounds further away up to 20 dB.
 - Leaving the game at the title screen no longer ends on a black screen
   when you skipped the logos at start (issue 10). The logos that come
   back before the demo now play in full.

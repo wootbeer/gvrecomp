@@ -75,6 +75,7 @@ static struct {
 static struct {
     bool  used;
     float pos[3], min_dist, max_dist;
+    float rolloff;          /* its own rolloff factor (SetRolloffFactor); < 0: the listener's */
     uint32_t mode;
 } src3d[MAX_3D];
 
@@ -217,6 +218,7 @@ void sub_00191B9D(void)
     if (id < MAX_3D) {
         memset(&src3d[id], 0, sizeof src3d[id]);
         src3d[id].used = vd.positional;
+        src3d[id].rolloff = -1.0f;      /* the listener's until it has its own */
     }
     MEM32(obj + OBJ_VOICE) = (uint32_t)id;
     MEM32(obj + OBJ_REFS) = 1;
@@ -340,7 +342,8 @@ static void apply_3d(int id)
         float mn = src3d[id].min_dist > 0 ? src3d[id].min_dist : 1.0f;
         float mx = src3d[id].max_dist > mn ? src3d[id].max_dist : 1e9f;
         float dc = d < mn ? mn : d > mx ? mx : d;
-        g = mn / (mn + listener.rolloff * (dc - mn));
+        float ro = src3d[id].rolloff >= 0.0f ? src3d[id].rolloff : listener.rolloff;
+        g = mn / (mn + ro * (dc - mn));
     }
     gvr_voice_set_3d_distance(id, g);
     /* Right = top x front (D3D is left-handed); head-relative uses the
@@ -648,7 +651,23 @@ void sub_001911F8(void)
     RETURN(20, DS_OK);
 }
 void sub_0019122D(void) { RETURN(20, DS_OK); }  /* SetVelocity */
-void sub_00191262(void) { RETURN(12, DS_OK); }  /* SetRolloffFactor */
+/* IDirectSoundBuffer_SetRolloffFactor(pBuf, flRolloffFactor, dwApply): the
+ * buffer's own. GunValkyrie gives its 3D sounds 0.1 (the listener is the
+ * camera, the player's own shots about 4 units from it); taken as 1
+ * (before), they were 9 dB too quiet and far sounds 20 dB (issue 11). */
+void sub_00191262(void)
+{
+    int id = src_of(ARG(0));
+    if (id) {
+        float ro = fval(ARG(1));
+        if (ro >= 0.0f && ro != src3d[id].rolloff) {
+            TRACE("3D 0x%08x SetRolloffFactor %g", ARG(0), ro);
+            src3d[id].rolloff = ro;
+            apply_3d(id);
+        }
+    }
+    RETURN(12, DS_OK);
+}
 /* SetI3DL2Source(pBuf, pds3db, dwApply). DSI3DL2BUFFER: lDirect, lDirectHF,
  * lRoom, lRoomHF, flRoomRolloffFactor, Obstruction {lHFLevel, flLFRatio},
  * Occlusion {lHFLevel, flLFRatio}. */

@@ -38,6 +38,10 @@ default.xbe's (the only one recognised).
   CRI movies.
 - Music `bgm01.adx`-`bgm21.adx`, voices `VOICE_*.adx`, sound effects in
   `Media\SOUNDADX.BIN`, DSP image `dsstdfx.bin`.
+- 3D sound: the listener is the camera (0x0010CB30 sends the LookAt eye
+  from its object's +0x7A8 to IDirectSound_SetPosition every frame; 0,0,0
+  on the menus). Each 3D buffer gets SetRolloffFactor 0.1 (its own, not
+  the listener's); the player's shots are about 4 units from the camera.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
