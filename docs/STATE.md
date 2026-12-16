@@ -59,9 +59,13 @@ the project is set up, never built. Facts about the game:
 4. Compare the picture with the console (xemu or hardware).
 5. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
    on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).
-6. Android plays on the RP6 (stock Qualcomm driver: 60 at 2x, interp 80
-   at 120 Hz, 4x about 27 fps, GPU-bound; Orta needed Turnip for 120). Next:
-   the owner's run with Turnip. Build in the cloud: SDK in /opt/android-sdk,
+6. Android plays on the RP6. Turnip fixed a black player (stock driver)
+   but open areas still fell to 55-100 interpolating; the GPU profile
+   (setprop debug.gvrecomp.gpu_profile 1, then 4) showed vertex work: the
+   scene pass 5.6 ms at 1x, 5.5 cut to one pixel. Fixed-function draws now
+   go through the vertex pre-pass (fvf.vert's compute build;
+   GVR_VOUT_FF=0 / debug.gvrecomp.vout_ff 0 turns it off). Next: the
+   owner's numbers with it. Build in the cloud: SDK in /opt/android-sdk,
    `external/libadrenotools` submodule, `gunvalkyrie.desktopDir` in
    `android/local.properties`. Touch layout `src/android/touch_controls.c`.
 7. Mad Dash Recomp's interpolation work after 2026-11-29 (pairing cost on

@@ -65,6 +65,7 @@ static SDL_GPUTextureFormat depth_format;
 static int frame_w, frame_h;
 static uint64_t frames;
 static SDL_GPUShader *vs, *fs, *fs_ps, *vsh_vs, *fvf_vs, *vout_vs;
+static SDL_GPUComputePipeline *fvf_comp;  /* fixed-function vertices in the vertex pre-pass (vout_prepass) */
 
 /* Overlay settings in force: every render target is rscale times the game's
  * size (viewports and copies scaled to match), drawn with nsamples samples
@@ -815,6 +816,8 @@ bool gvr_gfx_draw_fvf(const gvr_draw *d, const gvr_gpu_fvf *g, uint32_t nv,
     c->fvf = (int32_t)F->nfvf_us++;
     c->id_src = (uintptr_t)g->data;
     c->id_nv = nv;
+    c->vout_base = c->vout_alt = -1;
+    c->vout_n = nv;
     F->indices = grow(F->indices, &F->cap_indices, F->nindices + ni, sizeof *F->indices);
     memcpy(F->indices + F->nindices, idx, ni * sizeof *idx);
     c->vsh_first_index = F->nindices;
@@ -3237,6 +3240,26 @@ static bool init_here(int width, int height)
     fvf_vs = make_shader_sb(fvf_vert_spv, sizeof fvf_vert_spv, SDL_GPU_SHADERSTAGE_VERTEX, 0, 1, 2);
     if (!fvf_vs)
         SDL_Log("gfx: no GPU fixed-function vertices (%s); they run on the CPU", SDL_GetError());
+    if (fvf_vs && vout_vs) {
+        SDL_GPUComputePipelineCreateInfo ci;
+        Uint64 t0 = SDL_GetTicksNS();
+        SDL_zero(ci);
+        ci.code = fvf_comp_spv;
+        ci.code_size = sizeof fvf_comp_spv;
+        ci.entrypoint = "main";
+        ci.format = SDL_GPU_SHADERFORMAT_SPIRV;
+        ci.num_readonly_storage_buffers = 1;
+        ci.num_readwrite_storage_buffers = 1;
+        ci.num_uniform_buffers = 1;
+        ci.threadcount_x = 64;
+        ci.threadcount_y = 1;
+        ci.threadcount_z = 1;
+        fvf_comp = SDL_CreateGPUComputePipeline(dev, &ci);
+        if (!fvf_comp)
+            SDL_Log("gfx: no fixed-function vertex pre-pass (%s)", SDL_GetError());
+        else
+            SDL_Log("gfx: fixed-function vertex pre-pass made in %.0f ms", (double)(SDL_GetTicksNS() - t0) / 1e6);
+    }
     if (!vs || !fs) {
         SDL_Log("gfx: shader creation failed (%s)", SDL_GetError());
         return false;
@@ -3937,6 +3960,33 @@ static bool vout_on(void)
     return on && vout_vs;
 }
 
+/* Fixed-function draws in the pre-pass too (fvf.vert's compute build):
+ * GVR_VOUT_FF=0 (Android: setprop debug.gvrecomp.vout_ff 0, read again
+ * every 5 s) draws them as before, each picture working out their
+ * vertices again. */
+static bool fvf_on(void)
+{
+    static bool on = true;
+    static Uint64 next;
+    Uint64 now = SDL_GetTicksNS();
+    if (now >= next) {
+        const char *e = SDL_getenv("GVR_VOUT_FF");
+        bool was = on;
+#ifdef __ANDROID__
+        static char prop[PROP_VALUE_MAX];
+        prop[0] = 0;
+        __system_property_get("debug.gvrecomp.vout_ff", prop);
+        if (!e || !*e)
+            e = prop;
+#endif
+        on = !(e && *e == '0');
+        next = now + 5000000000ull;
+        if (on != was)
+            SDL_Log("gfx: fixed-function vertices in the pre-pass %s", on ? "on" : "off (GVR_VOUT_FF=0)");
+    }
+    return on;
+}
+
 static int SDLCALL comp_main(void *unused)
 {
     (void)unused;
@@ -4040,7 +4090,7 @@ static SDL_GPUComputePipeline *comp_of(uint64_t vkey, const uint32_t *code, uint
 
 static void vout_prepass(SDL_GPUCommandBuffer *cmd)
 {
-    static struct { uint32_t cmd; SDL_GPUComputePipeline *p; bool alt; } *jobs;
+    static struct { uint32_t cmd; SDL_GPUComputePipeline *p; bool alt, ff; } *jobs;
     static uint32_t cap_jobs;
     uint32_t njobs = 0, total = 0;
     SDL_GPUComputePass *pass;
@@ -4054,6 +4104,22 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
         uint64_t vkey;
         SDL_GPUComputePipeline *p;
         int st;
+        /* Fixed-function vertices (not pre-transformed: the HUD's, few),
+         * one compute pipeline for all (fvf.vert built with
+         * GVR_FVF_COMPUTE). On the RP6 they were most of the scene's
+         * GPU time, the same at 1x and with every draw cut to one pixel. */
+        if (c->kind == CMD_DRAW && !c->vsh && c->fvf >= 0 && fvf_comp && fvf_on() && c->vout_n
+            && !(cpu_vsh && c->has_cpu) && !(F->fvf_us[c->fvf].layout0[2] & GVR_FVF_PRE)) {
+            jobs = grow(jobs, &cap_jobs, njobs + 1, sizeof *jobs);
+            jobs[njobs].cmd = i;
+            jobs[njobs].p = fvf_comp;
+            jobs[njobs].alt = false;
+            jobs[njobs].ff = true;
+            njobs++;
+            c->vout_base = (int32_t)total;
+            total += c->vout_n;
+            continue;
+        }
         if (c->kind != CMD_DRAW || !c->vsh || !c->vout_n || c->vu.info[0] < 0 || c->vu.info[2] < 0
             || (uint32_t)c->vu.info[2] + 192 > F->nvconsts)
             continue;
@@ -4070,6 +4136,7 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
         jobs[njobs].cmd = i;
         jobs[njobs].p = p;
         jobs[njobs].alt = false;
+        jobs[njobs].ff = false;
         njobs++;
         c->vout_base = (int32_t)total;
         total += c->vout_n;
@@ -4082,6 +4149,7 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
             jobs[njobs].cmd = i;
             jobs[njobs].p = p;
             jobs[njobs].alt = true;
+            jobs[njobs].ff = false;
             njobs++;
             c->vout_alt = (int32_t)total;
             total += c->vout_n;
@@ -4104,12 +4172,26 @@ static void vout_prepass(SDL_GPUCommandBuffer *cmd)
     }
     for (uint32_t k = 0; k < njobs; k++) {
         command *c = &F->cmds[jobs[k].cmd];
-        struct vsh_uniforms u = c->vu;
+        struct vsh_uniforms u;
         if (jobs[k].p != bound) {
             SDL_BindGPUComputePipeline(pass, jobs[k].p);
             SDL_BindGPUComputeStorageBuffers(pass, 0, &F->gblob, 1);
             bound = jobs[k].p;
         }
+        if (jobs[k].ff) {       /* this frame's alone: not blended, not tinted */
+            static gvr_fvf_uniforms fu;
+            fu = F->fvf_us[c->fvf];
+            fu.interp[0] = (int32_t)c->vout_n;
+            fu.interp[1] = c->vout_base;
+            fu.interp[2] = 0;
+            fu.blend_t[0] = 1.0f;
+            fu.blend_t[1] = depth_rev;
+            SDL_PushGPUComputeUniformData(cmd, 0, &fu, sizeof fu);
+            pushed = -2;        /* the programs' constants pushed again after */
+            SDL_DispatchGPUCompute(pass, (c->vout_n + 63) / 64, 1, 1);
+            continue;
+        }
+        u = c->vu;
         u.interp[0] = (int32_t)c->vout_n;
         u.interp[1] = jobs[k].alt ? c->vout_alt : c->vout_base;
         u.info[3] = depth_rev;
@@ -4599,7 +4681,7 @@ static void replay(SDL_GPUCommandBuffer *cmd)
             gpu = 1;
         else if (c->fvf >= 0 && !(cpu_vsh && c->has_cpu) && fvf_vs && F->gblob)
             gpu = 2;
-        if (gpu == 1 && c->vout_base >= 0 && F->gvout)
+        if ((gpu == 1 || gpu == 2) && c->vout_base >= 0 && F->gvout)
             gpu = 3;                /* its vertices from the vertex pre-pass */
         if ((c->vsh || c->fvf >= 0) && !gpu && !c->has_cpu) {
             pic_novert++;
@@ -4668,6 +4750,14 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                 ps.vsh_spec[1] = (uint32_t)(vkey >> 32);
                 ps.fs_spec[0] = (uint32_t)fkey;
                 ps.fs_spec[1] = (uint32_t)(fkey >> 32);
+                /* Fixed-function from the pre-pass: only with its pipeline
+                 * made (in the background); meanwhile as before. */
+                if (gpu == 3 && !c->vsh && !find_pipeline(&ps)) {
+                    if (!pipeline_failed(&ps) && (fkey || !fs_pending))
+                        bg_ask(&ps, NULL, sfs, true);
+                    gpu = 2;
+                    ps.gpu_vsh = 2;
+                }
                 /* A program without its own shader yet is drawn from the
                  * CPU's vertices below: no pipeline of the vertex interpreter
                  * with the setup's own shader (Turnip took 27 s over one). */
@@ -4716,7 +4806,8 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                     }
                 }
                 if (gpu == 3) {
-                    settle(c->vu.info[0], true);   /* the CPU need not make its vertices */
+                    if (c->vsh)
+                        settle(c->vu.info[0], true);   /* the CPU need not make its vertices */
                     vout_draws++;
                 }
                 if (gpu == 1) {
@@ -4888,6 +4979,29 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                 c->vu.info[3] = depth_rev;
                 SDL_PushGPUVertexUniformData(cmd, 0, &c->vu, sizeof c->vu);
                 push_consts(cmd, c, t);
+            } else if (gpu == 3 && !c->vsh) {
+                /* Fixed-function from the pre-pass: its partner's outputs
+                 * when paired. A stage's coordinates blend as fvf.vert
+                 * blends them: made from the blended position or normal,
+                 * or through a texture matrix that blends (interp2);
+                 * else this frame's (a flipbook's step). */
+                const gvr_fvf_uniforms *fu = &F->fvf_us[c->fvf];
+                const command *pc = P && t < 1.0f && !c->unpaired && fu->interp[0] >= 0
+                                    && c->pair_prev < P->ncmds && P->gvout ? &P->cmds[c->pair_prev] : NULL;
+                struct { int32_t base[4]; float t[4], pt[4]; } u;
+                int keep = 0;
+                for (int st = 0; st < 4; st++)
+                    if (!fu->stage_gen[st] && !((fu->stage_tt[st] & 0xFF) && ((fu->interp2[0] >> st) & 1)))
+                        keep |= 1 << st;
+                u.base[0] = c->vout_base;
+                u.base[1] = pc && !pc->vsh && pc->fvf >= 0 && pc->vout_base >= 0 ? pc->vout_base : -1;
+                u.base[2] = u.base[1] >= 0 ? (int32_t)pc->vout_n : 0;
+                u.base[3] = tint;
+                u.t[0] = t;
+                u.t[1] = u.t[2] = u.t[3] = 0.0f;
+                u.pt[0] = u.pt[1] = u.pt[3] = 0.0f;
+                u.pt[2] = (float)keep;
+                SDL_PushGPUVertexUniformData(cmd, 0, &u, sizeof u);
             } else if (gpu == 3) {
                 /* vout.vert's Draw: the outputs, and its partner's in the
                  * frame before when it blends (it was made there too) */

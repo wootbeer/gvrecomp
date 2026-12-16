@@ -7,8 +7,10 @@ import hashlib, os, subprocess, sys, tempfile
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src", "gfx", "shaders")
 OUT = os.path.join(ROOT, "src", "gfx", "shaders_spv.h")
-# Extra builds of a shader with preprocessor definitions: name -> [(identifier, [defines])].
-VARIANTS = {"ff.frag": [("ff_ps_frag", ["PIXEL_SHADER"])]}
+# Extra builds of a shader with preprocessor definitions: name -> [(identifier, [defines]
+# [, stage])], the stage when not the file's own (fvf.vert's pre-pass: a compute shader).
+VARIANTS = {"ff.frag": [("ff_ps_frag", ["PIXEL_SHADER"])],
+            "fvf.vert": [("fvf_comp", ["GVR_FVF_COMPUTE"], "comp")]}
 # Shaders also embedded as source, for building at run time: name -> identifier
 # (vsh.vert: src/gfx/vsh_spec.c adds each program's own run_spec; ff.frag: one draw setup
 # as constants).
@@ -25,10 +27,11 @@ def sources_hash():
             listing += f"{name}:{hashlib.sha256(text).hexdigest()}\n"
     return hashlib.sha256(listing.encode()).hexdigest()
 
-def compile_one(path, defines):
+def compile_one(path, defines, stage=None):
     with tempfile.TemporaryDirectory() as tmp:
         spv = os.path.join(tmp, "out.spv")
         subprocess.run(["glslangValidator", "-V", "--target-env", "vulkan1.0"]
+                       + (["-S", stage] if stage else [])
                        + ["-D" + d for d in defines] + ["-o", spv, path], check=True,
                        stdout=subprocess.DEVNULL)
         return open(spv, "rb").read()
@@ -57,8 +60,8 @@ def main():
             continue
         path = os.path.join(SRC, name)
         emit(lines, name.replace(".", "_"), compile_one(path, []))
-        for ident, defines in VARIANTS.get(name, []):
-            emit(lines, ident, compile_one(path, defines))
+        for ident, defines, *stage in VARIANTS.get(name, []):
+            emit(lines, ident, compile_one(path, defines, *stage))
         if name in SOURCES:
             emit_source(lines, SOURCES[name], open(path).read())
     open(OUT, "w").write("\n".join(lines))

@@ -17,6 +17,13 @@
   longer wait behind shader builds that Mali's driver may never finish (from
   Orta Recomp).
 
+### Changed
+
+- Faster on phones, mostly with Frame interp. on: the level geometry's
+  vertices are now worked out once per game frame instead of again for
+  every picture shown. On a Retroid Pocket 6 this was most of the
+  graphics time in open areas, even at 1x.
+
 ### Fixed
 
 - Leaving the game at the title screen no longer ends on a black screen
