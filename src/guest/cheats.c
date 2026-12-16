@@ -11,7 +11,9 @@
  * up to 500): the hit still lands (its stagger and vibration) but takes
  * nothing and cannot kill. Putting the health
  * back after the hit, as before, came too late for a hit bigger than what
- * was left (issue 10).
+ * was left (issue 10). Not in the attract demo, nor while one is recorded
+ * (the game state's +0x28, bits 2 and 1): a demo replays recorded presses,
+ * and changing what a hit does would change where it goes.
  */
 
 #include "recomp_types.h"
@@ -20,13 +22,21 @@
 #define PLAYER_MOTION 0x00263358u   /* the player's motion object (as modern_sticks.c) */
 #define MO_DAMAGE     0x188u        /* damage waiting to be taken */
 #define MO_HEALTH     0x194u
+#define GAME_STATE    0x00233D90u   /* pointer to the game's state */
+#define GS_DEMO       0x28u         /* bit 1: recording a demo, bit 2: playing one */
+
+static bool in_demo(void)
+{
+    uint32_t g = MEM32(GAME_STATE);
+    return g && (MEM8(g + GS_DEMO) & 3);
+}
 
 /* A character's hit (thiscall, ecx the character) */
 void sub_0001D740_enter(void)
 {
     uint32_t mo = MEM32(g_ecx + 8);
 
-    if (!gvr_settings_get()->god_mode || mo == 0 || mo != MEM32(PLAYER_MOTION))
+    if (!gvr_settings_get()->god_mode || in_demo() || mo == 0 || mo != MEM32(PLAYER_MOTION))
         return;
     int32_t dmg = (int32_t)MEM32(mo + MO_DAMAGE), hp = (int32_t)MEM32(mo + MO_HEALTH);
     if (dmg > 0 && hp > 0)

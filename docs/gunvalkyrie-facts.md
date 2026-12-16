@@ -340,6 +340,10 @@ default.xbe's (the only one recognised).
   in the same call, unless +0x280's +0xA0 has bit 31 (then: back to 500).
   With the character's +0x1C set, the hit leaves health at 500. Pickups
   (0x0001CD60, 0x000201B0) add 60 or 120, up to 500.
+- Attract demo: the game state's +0x28 has bit 2 while one plays (bit 1
+  while one is recorded); 0x0002ACD0 loads `reckey%02d.bin` for it. The
+  demo replays recorded presses: two runs give the player the same path
+  frame for frame, and Modern right stick or Invert Y don't change it.
 - GVP (the money for parts, "Your GVP will be used to buy parts") is not
   found yet: not in the game state's first 0x400 bytes at a mission's
   start.
