@@ -78,8 +78,8 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 9. Sound (issue 11): 3D buffers' own SetRolloffFactor (0.1) is honoured;
    the reverb reaches only the 3D sounds, as on the Xbox (facts). Orta
    Recomp shares the dsound code and likely the bug (prompt given to its
-   chat). Mad Dash's renderer miscounts left-out draws in its log the way
-   ours did before v0.1.3 (log only there).
+   chat). Mad Dash's renderer has the left-out draw count that wrapped
+   below 0 and held pictures back here before v0.1.3 (prompt given).
 
 ## Testing
 
