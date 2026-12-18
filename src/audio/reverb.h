@@ -46,8 +46,9 @@ bool gvr_reverb_image_ok(const uint32_t *state, int words);
 void gvr_reverb_image(const uint32_t *state);
 
 /* A new listener: `conv` holds state words GVR_REVERB_CONV_FIRST on, as
- * DirectSound's conversion left them (24 bits used). The room level is
- * applied to the send. */
+ * DirectSound's conversion left them (24 bits used; NULL: no change). The
+ * conversion has already added the room level to the reflections' and the
+ * reverb's levels. */
 void gvr_reverb_set(const gvr_i3dl2 *p, const uint32_t *conv);
 
 /* Run `frames` frames (48 kHz) of the send through the reverb and add the

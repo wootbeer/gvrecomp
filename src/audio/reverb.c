@@ -104,16 +104,18 @@ static struct reverb {
     float    pool[POOL];
 } r;
 
-/* The listener's room level, on the send (kept when the image loads). */
-static float room = 1.0f;
 
 static float frac(uint32_t w)
 {
     return (float)((int32_t)(w << 8) >> 8) / 8388608.0f;
 }
 
+/* A 24-bit store: limited to [-1, 1), and under half a step it is 0, so
+ * tails end as on the DSP instead of running on in denormals. */
 static float lim(float x)
 {
+    if (fabsf(x) < 1.0f / 16777216.0f)
+        return 0.0f;
     return x >= 1.0f ? 0.99999988f : x < -1.0f ? -1.0f : x;
 }
 
@@ -192,7 +194,7 @@ void gvr_reverb_image(const uint32_t *state)
 
 void gvr_reverb_set(const gvr_i3dl2 *p, const uint32_t *conv)
 {
-    room = p->room <= -10000 ? 0.0f : powf(10.0f, (float)p->room / 2000.0f);
+    (void)p;                        /* lRoom is in conv: the conversion adds it to both levels */
     if (!r.loaded || !conv)
         return;
     for (int i = 0; i < GVR_REVERB_CONV_WORDS; i++)
@@ -357,7 +359,7 @@ void gvr_reverb_process(const float *send, float *out4, int frames)
     if (!r.loaded || off)
         return;
     for (int i = 0; i < frames; i++) {
-        r.in[r.fill] = send[i] * room;
+        r.in[r.fill] = send[i];
         for (int c = 0; c < 4; c++)
             out4[i * 4 + c] += r.out[r.fill][c];
         if (++r.fill == 2 * FRAME) {

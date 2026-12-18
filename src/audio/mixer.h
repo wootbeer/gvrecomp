@@ -114,7 +114,7 @@ void gvr_voice_set_i3dl2(int id, int32_t direct, int32_t room);
  * checked with gvr_reverb_image_ok. */
 void gvr_mixer_reverb_image(const uint32_t *state);
 /* The listener's environment (SetI3DL2Listener) and the reverb's words
- * DirectSound's conversion gave for it (NULL: the room level only). */
+ * DirectSound's conversion gave for it (NULL: no change). */
 void gvr_mixer_set_i3dl2(const gvr_i3dl2 *env, const uint32_t *conv);
 
 uint32_t gvr_voice_block_align(int id);

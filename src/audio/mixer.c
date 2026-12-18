@@ -86,7 +86,7 @@ static SDL_AtomicInt pacer_quit;
 static SDL_IOStream *dump;
 static Uint64 dump_frames;
 static bool stats;
-static float stat_peak;
+static float stat_peak, stat_send, stat_room;  /* peaks: output, reverb in, reverb out */
 static Uint64 stat_clipped, stat_frames;
 
 /* ── Helpers ──────────────────────────────────────────────────────────── */
@@ -564,6 +564,12 @@ static void mix_block(float *out, int frames, int chs)
     for (int i = 0; i < frames; i++)
         send[i] = bins[i][SEND];
     gvr_reverb_process(send, room, frames);
+    if (stats)
+        for (int i = 0; i < frames; i++) {
+            if (fabsf(send[i]) > stat_send) stat_send = fabsf(send[i]);
+            for (int c = 0; c < 4; c++)
+                if (fabsf(room[i * 4 + c]) > stat_room) stat_room = fabsf(room[i * 4 + c]);
+        }
     for (int i = 0; i < frames; i++) {
         bins[i][GVR_BIN_FRONT_LEFT] += room[i * 4];
         bins[i][GVR_BIN_FRONT_RIGHT] += room[i * 4 + 1];
@@ -614,9 +620,12 @@ static void mix_block(float *out, int frames, int chs)
                     looping += voices[i].looping;
                 }
             SDL_UnlockMutex(lock);
-            SDL_Log("audio: peak %.2f dBFS, %llu clipped frames in the last second, %d voices playing (%d looping)",
+            SDL_Log("audio: peak %.2f dBFS, %llu clipped frames in the last second, %d voices playing (%d looping); "
+                    "reverb in %.1f dB, out %.1f dB",
                     stat_peak > 0 ? 20.0 * log10(stat_peak) : -120.0,
-                    (unsigned long long)stat_clipped, playing, looping);
+                    (unsigned long long)stat_clipped, playing, looping,
+                    stat_send > 0 ? 20.0 * log10(stat_send) : -120.0,
+                    stat_room > 0 ? 20.0 * log10(stat_room) : -120.0);
             if (getenv("GVR_AUDIO_VOICES")) {
                 SDL_LockMutex(lock);
                 for (int i = 0; i < MAX_VOICES; i++)
@@ -626,7 +635,7 @@ static void mix_block(float *out, int frames, int chs)
                 SDL_UnlockMutex(lock);
             }
             stat_frames = 0;
-            stat_peak = 0;
+            stat_peak = stat_send = stat_room = 0;
             stat_clipped = 0;
         }
     }

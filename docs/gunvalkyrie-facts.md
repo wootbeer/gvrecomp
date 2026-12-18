@@ -90,7 +90,9 @@ default.xbe's (the only one recognised).
   (0x00190C3C -> 0x00192D94) reads the reverb's state words 0-69 from the
   DSP, converts (0x001972EB with helpers 0x00196BDD-0x00197601, x87) and
   writes back words 70-135 and the flags word (bit 2: new settings). It
-  never reads lRoom or flRoomRolloffFactor: those act on the voices' sends.
+  adds lRoom to lReflections and to lReverb before turning each into a
+  gain (0x00196BDD), so the room level is in the reverb's own gains; it
+  never reads flRoomRolloffFactor.
   The delay lengths are turned from bytes into samples by 0x00196E2A, and
   0x00192D94 calls it once and then 0x001972EB calls it again, so the
   conversion works with lines a quarter of their real length: tap
