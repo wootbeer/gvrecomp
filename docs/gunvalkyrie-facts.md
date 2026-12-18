@@ -51,6 +51,19 @@ default.xbe's (the only one recognised).
   stereo streams) and the 2D buffers (mixbins 0, 1) have none, as on the
   Xbox. The reverb send takes the distance gain, so the rolloff bug made
   the echo as quiet as the shots.
+- The DSP effects image (`Media\dsstdfx.bin`, `tools/dsp_image.py`):
+  scrambled, unscrambled by DirectSound while downloading it (0x001924C9:
+  a 64-bit shift register 0x00195E9F, key 0x00195F18, cipher 0x00195F45).
+  20 effects. 0: an I3DL2 reverb (1211 words, 380 KB of scratch for its
+  delay lines) on bin 10, writing four channels at X 0xCC0-0xD20 (outputs
+  6-9; where they go next is not known yet). 16: the same reverb on bin 11
+  (FX send 0) straight to outputs 0, 1, 4, 5. 1-9: the crosstalk chain,
+  bins 6-9 to outputs 0-5. 10-15: effects on FX sends 12-23 (unused by
+  the game's buffers). 17: speaker bins 0-5 to the outputs; 18-19: front
+  left and right also to the back. The reverb's state: 4 delay lines of
+  5568-9904 samples (116-206 ms) through a 4x4 sign matrix, 4 of 2447-2879
+  (diffusion), 4 of 23999 and 2 of 95999 (pre-delay and reflections),
+  each with a coefficient pair written from the I3DL2 settings.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
