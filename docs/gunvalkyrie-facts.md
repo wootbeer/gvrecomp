@@ -54,16 +54,31 @@ default.xbe's (the only one recognised).
 - The DSP effects image (`Media\dsstdfx.bin`, `tools/dsp_image.py`):
   scrambled, unscrambled by DirectSound while downloading it (0x001924C9:
   a 64-bit shift register 0x00195E9F, key 0x00195F18, cipher 0x00195F45).
-  20 effects. 0: an I3DL2 reverb (1211 words, 380 KB of scratch for its
-  delay lines) on bin 10, writing four channels at X 0xCC0-0xD20 (outputs
-  6-9; where they go next is not known yet). 16: the same reverb on bin 11
-  (FX send 0) straight to outputs 0, 1, 4, 5. 1-9: the crosstalk chain,
-  bins 6-9 to outputs 0-5. 10-15: effects on FX sends 12-23 (unused by
-  the game's buffers). 17: speaker bins 0-5 to the outputs; 18-19: front
-  left and right also to the back. The reverb's state: 4 delay lines of
-  5568-9904 samples (116-206 ms) through a 4x4 sign matrix, 4 of 2447-2879
-  (diffusion), 4 of 23999 and 2 of 95999 (pre-delay and reflections),
-  each with a coefficient pair written from the I3DL2 settings.
+  20 effects, run in order each 32-sample frame. GP X memory 0xC00-0xFFF
+  is the mixbuffer again (X 0x1400-0x17FF), so an effect's "X 0xC00 +
+  0x20n" is mixbin n. 0: an I3DL2 reverb (1211 words, 380 KB of scratch
+  for its delay lines) on bin 10, adding four channels into bins 6-9 (the
+  crosstalk bins) at unity. 1: crosstalk, bins 6-9 through an 11-sample
+  feedback filter (gain about -46 dB as loaded, so close to a pass-through)
+  into temps. 2-5: each temp into its own speaker bin (0, 1, 4, 5) at 0.5,
+  and through 6-9 into centre and LFE. So 3D voices (dry, bins 6-9) and the
+  reverb both reach the speakers at -6 dB, as loaded; whether the library
+  changes these gains per speaker set-up is not checked. 10-15: effects on
+  FX sends 12-23 (unused by the game's buffers). 16: the same reverb on
+  bin 11 (FX send 0) straight into bins 0, 1, 4, 5. 17: a peak meter on
+  bins 0-5. 18-19: front left and right added to the backs. The reverb's
+  state: 4 delay lines of 5568-9904 samples (116-206 ms) through a 4x4
+  sign matrix, 4 of 2447-2879 (diffusion), 4 of 23999 and 2 of 95999
+  (pre-delay and reflections), each with a coefficient pair written from
+  the I3DL2 settings.
+- DirectSound's GP framework (0x5CC bytes of DSP code at 0x001994F8, copied
+  by 0x00192DD2): each frame it reads the host's 6 command words, loads
+  the image's code to P 0x171 and its states to X 0x80 on request, calls
+  the effects at P 0x171, then DMAs mixbins 0-5 (in AC-3 order L C R Ls
+  Rs LFE) to circular buffers in the scratch memory. DSP DMA facts (xemu):
+  DSP address < 0x1800 is X, 0x1800-0x1FFF Y, 0x2800-0x37FF P; buffer 0-3
+  the GP output FIFOs, 0xE circular scratch, 0xF scratch.
+  `tools/dsp56k_dis.py` disassembles both.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files

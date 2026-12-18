@@ -81,11 +81,12 @@ def decrypt(iv, data):
 
 
 def name(addr):
-    if 0x1400 <= addr < 0x1800 and addr % 0x20 == 0:
-        n = (addr - 0x1400) // 0x20
-        return f"bin {n}" + (f" ({BIN_NAMES[n]})" if n < len(BIN_NAMES) else " (FX send)")
-    if 0xC00 <= addr < 0xE00 and addr % 0x20 == 0:
-        return f"out {(addr - 0xC00) // 0x20}"
+    # X 0xC00-0xFFF is the mixbuffer again (X 0x1400-0x17FF): the image
+    # reads bins at 0x1400 and writes them at 0xC00 ("<-" below).
+    for base, mark in ((0x1400, ""), (0xC00, "<-")):
+        if base <= addr < base + 0x400 and addr % 0x20 == 0:
+            n = (addr - base) // 0x20
+            return f"{mark}bin {n}" + (f" ({BIN_NAMES[n]})" if n < len(BIN_NAMES) else " (FX send)")
     return f"{addr:#x}"
 
 
@@ -120,7 +121,7 @@ def main():
             if not (0x400 <= w < 0x1800):
                 break
             addrs.append(w)
-        io = [x for x in addrs if 0x1400 <= x < 0x1800 or 0xC00 <= x < 0xE00]
+        io = [x for x in addrs if 0xC00 <= x < 0x1000 or 0x1400 <= x < 0x1800]
         print(f"{i:2}: code {e[1] // 4:5} words, state {e[3] // 4:4}, scratch {st[1]:#7x} bytes; "
               + ", ".join(name(x) for x in io))
     if a.out:

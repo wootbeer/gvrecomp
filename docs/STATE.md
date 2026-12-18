@@ -83,9 +83,11 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 10. Reverb (issue 11 again: "still missing" next to Emusyne). Ours is
    I3DL2 as the spec reads (its tail ~25 dB under a shot here); the Xbox
    runs the image's own. `tools/dsp_image.py` decrypts the image and maps
-   it (facts). Next: where the reverb's outputs 6-9 go (the library's GP
-   output set-up), a DSP56300 disassembler, then the reverb in C, checked
-   against the owner's recordings. Shared with Orta, JSRF, Mad Dash.
+   it, `tools/dsp56k_dis.py` disassembles it (facts): the reverb adds
+   into the crosstalk bins 6-9, which reach the speakers at -6 dB, as the
+   3D voices' dry sound does. Next: read the reverb (effect 0) and the
+   library's I3DL2-to-coefficients code (0x0019153D), write it in C,
+   check against the owner's recordings. Shared with Orta, JSRF, Mad Dash.
 
 ## Testing
 
