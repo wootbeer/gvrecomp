@@ -127,6 +127,8 @@ def xy_move(w, ext):
             return '', False
         if (b & 0xe0) == 0x40:                   # 010MMRRR: U update
             return ea4(b & 0x1f), False
+        if (b & 0xe0) == 0x20:                   # 001uCCCC: IFcc(.U)
+            return 'if%s%s' % (CC[b & 15], '.u' if b & 0x10 else ''), False
     if (top & 0xfc00) == 0x2000:                 # 001000ee eeeddddd: R
         return '%s,%s' % (r5((top >> 5) & 0x1f), r5(top & 0x1f)), False
     if (top & 0xe000) == 0x2000:                 # 001ddddd iiiiiiii: I
@@ -491,10 +493,6 @@ def dis(words, i, pc=None):
                 text = (op + ' ' + mv[0]).strip() if op else \
                     ('move ' + mv[0] if mv[0] else 'nop')
                 return text, 1 + mv[1]
-            # IFcc forms: 0010 0000 001u CCCC aluop
-            if (w >> 13) == 0x101 and op:
-                return '%s if%s%s' % (op, CC[(w >> 8) & 15],
-                                      '.u' if w & 0x1000 else ''), 1
         else:
             r = nonpar(w, ext, ext2, pc)
             if r is not None:

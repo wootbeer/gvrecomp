@@ -70,7 +70,23 @@ default.xbe's (the only one recognised).
   state: 4 delay lines of 5568-9904 samples (116-206 ms) through a 4x4
   sign matrix, 4 of 2447-2879 (diffusion), 4 of 23999 and 2 of 95999
   (pre-delay and reflections), each with a coefficient pair written from
-  the I3DL2 settings.
+  the I3DL2 settings. (Those lengths are in bytes: the delay lines are
+  circular DMA buffers in the scratch memory, 4 bytes a sample, so 23999
+  is 6000 samples, 125 ms, and 95999 is 24000, 500 ms.)
+- SetI3DL2Listener (0x0019153D) only stores the 12 fields; the commit
+  (0x00190C3C -> 0x00192D94) reads the reverb's state words 0-69 from the
+  DSP, converts (0x001972EB with helpers 0x00196BDD-0x00197601, x87) and
+  writes back words 70-135 and the flags word (bit 2: new settings). It
+  never reads lRoom or flRoomRolloffFactor: those act on the voices' sends.
+  The delay lengths are turned from bytes into samples by 0x00196E2A, and
+  0x00192D94 calls it once and then 0x001972EB calls it again, so the
+  conversion works with lines a quarter of their real length: tap
+  positions come out a quarter as far, and the feedback gains are those of
+  lines 4x shorter. The reverb so decays 4x longer than asked. Measured on
+  effect 0's own code with GunValkyrie's play setting (decay 1.65 s): T20
+  6.6 s as the game runs it, 1.4-1.5 s with one conversion; energy about
+  -12 dB under the send, onset 8 ms (the reflections delay). Real hardware
+  and emulators that run the game's DirectSound do the same.
 - DirectSound's GP framework (0x5CC bytes of DSP code at 0x001994F8, copied
   by 0x00192432): each frame it reads the host's 6 command words, loads
   the image's code to P 0x171 and its states to X 0x80 on request, calls
