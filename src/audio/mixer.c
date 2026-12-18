@@ -1,8 +1,9 @@
 /*
  * Software voice mixer. See mixer.h.
  *
- * Output: stereo (the speaker bins folded to two), or 5.1, the bins as they
- * are: SDL's 5.1 order (FL, FR, FC, LFE, BL, BR) is the Xbox's bin order.
+ * Output: stereo or mono (the speaker bins folded as the Xbox's encoder
+ * DSP folds them), or 5.1, the bins as they are: SDL's 5.1 order (FL, FR,
+ * FC, LFE, BL, BR) is the Xbox's bin order.
  *
  * Debugging switches (environment):
  *   GVR_AUDIO_DUMP=file.wav   record exactly what is mixed (float, the output's channels)
@@ -80,6 +81,7 @@ static voice voices[MAX_VOICES];
 static SDL_Mutex *lock;
 static SDL_AudioStream *stream;
 static int out_channels = 2;        /* 2, or 6 for 5.1 */
+static bool out_mono;               /* 2 channels, both the mono fold */
 static SDL_Thread *pacer;
 static SDL_AtomicInt pacer_quit;
 
@@ -581,12 +583,19 @@ static void mix_block(float *out, int frames, int chs)
         for (int i = 0; i < frames; i++)
             memcpy(out + i * 6, bins[i], 6 * sizeof(float));
     } else {
-        /* Fold the speaker bins to stereo. LFE is not folded in, as a
-         * stereo receiver would drop it too. */
+        /* Fold the speaker bins as the Xbox does: its encoder DSP (EP)
+         * runs DirectSound's stereo or mono program (gunvalkyrie-facts.md)
+         * on the five main bins, LFE left out: L = FL + k C + k BL, R =
+         * FR + k C + k BR; mono, both channels (L + R) / 2. */
         for (int i = 0; i < frames; i++) {
             float *b = bins[i];
-            out[i * 2] = b[GVR_BIN_FRONT_LEFT] + k * b[GVR_BIN_FRONT_CENTER] + k * b[GVR_BIN_BACK_LEFT];
-            out[i * 2 + 1] = b[GVR_BIN_FRONT_RIGHT] + k * b[GVR_BIN_FRONT_CENTER] + k * b[GVR_BIN_BACK_RIGHT];
+            float l = b[GVR_BIN_FRONT_LEFT] + k * b[GVR_BIN_FRONT_CENTER] + k * b[GVR_BIN_BACK_LEFT];
+            float r = b[GVR_BIN_FRONT_RIGHT] + k * b[GVR_BIN_FRONT_CENTER] + k * b[GVR_BIN_BACK_RIGHT];
+
+            if (out_mono)
+                l = r = 0.5f * (l + r);
+            out[i * 2] = l;
+            out[i * 2 + 1] = r;
         }
     }
     SDL_UnlockMutex(lock);
@@ -710,7 +719,8 @@ static SDL_AudioStream *open_output(void)
                                   (void *)(intptr_t)out_channels);
     if (s) {
         SDL_ResumeAudioStreamDevice(s);
-        SDL_Log("audio: %s, 48 kHz %s", SDL_GetCurrentAudioDriver(), out_channels == 6 ? "5.1" : "stereo");
+        SDL_Log("audio: %s, 48 kHz %s", SDL_GetCurrentAudioDriver(),
+                out_channels == 6 ? "5.1" : out_mono ? "mono" : "stereo");
     }
     return s;
 }
@@ -719,6 +729,9 @@ void gvr_mixer_apply_output(void)
 {
     int want = gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND ? 6 : 2;
 
+    SDL_LockMutex(lock);
+    out_mono = gvr_settings_get()->audio_out == GVR_AUDIO_MONO;
+    SDL_UnlockMutex(lock);
     if (want == out_channels)
         return;
     /* The old stream's callback mixes no more once out_channels moves on;
@@ -747,6 +760,7 @@ bool gvr_mixer_init(void)
     lock = SDL_CreateMutex();
     stats = st && *st && *st != '0';
     out_channels = gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND ? 6 : 2;
+    out_mono = gvr_settings_get()->audio_out == GVR_AUDIO_MONO;
     if (path && *path) {
         dump = SDL_IOFromFile(path, "wb");
         if (dump)

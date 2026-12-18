@@ -35,7 +35,7 @@ Android has been tried on one device (a Retroid Pocket 6).
 - **Color correction:** brightness, contrast, gamma and saturation, a CRT
   look, optional TV softening, and bloom (Low or High).
 - **Sound:** 3D positional audio through HRTF filters on stereo speakers,
-  headphones or 5.1 surround, and a master volume.
+  headphones or 5.1 surround (or mono), and a master volume.
 - **Controls:** controllers with vibration, keyboard and mouse (the mouse
   aims; left click shoots, right click boosts), every button rebindable,
   inverted aiming (Invert Y), and the aim can stay where you leave it

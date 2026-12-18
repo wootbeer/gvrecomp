@@ -91,7 +91,7 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    channels go where bins 6-9 go. The conversion adds lRoom to both
    levels (we had applied it twice: 12 dB too quiet in missions, so on/off
    sounded the same). `GVR_AUDIO_STATS=1` logs the reverb's in and out.
-   Open: how the Xbox folds 4 channels to stereo.
+   The stereo fold is the Xbox encoder DSP's own (checked); Mono added.
    Shared with Orta, JSRF, Mad Dash.
 
 ## Testing

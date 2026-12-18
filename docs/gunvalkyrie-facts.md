@@ -120,7 +120,20 @@ default.xbe's (the only one recognised).
   on the encoder (EP) set-up: Dolby Digital sets it up for AC-3
   (0x00196410); stereo or mono writes a channel count, 2 or 1, into its
   parameters (0x0019633A-0x0019636A), so the fold of the speaker bins to
-  stereo is the EP's work. The voices' mixing and the GP effects do not
+  stereo is the EP's work.
+- The EP's program (0x00197FFF builds its image, plain DSP56300 words):
+  a loader at P 0 (0x0028D980), a DMA routine at P 0x180 (0x0028DCA0) and
+  six overlays loaded at P 0x300 on demand, the AC-3 encoder's stages
+  (0x0028E220, 0x0028ECF0, 0x00290E00, 0x00292748), mono (0x00294298,
+  0x7D words) and stereo (0x00294490, 0x8A words); then a parameter block
+  (0x002946B8, at X 0xBC0). The loader reads its words 1-3: AC-3 stages
+  when 1 and 2 are set (Dolby Digital and surround), else word 3 picks
+  mono (1) or stereo (2). Both read the GP's five main outputs (L C R Ls
+  Rs; LFE is left out) 256 samples at a time and write two channels:
+  stereo L = L + 0.7071 C + 0.7071 Ls, R = R + 0.7071 C + 0.7071 Rs;
+  mono, to both, 0.5 L + 0.7071 C + 0.5 R + 0.3536 (Ls + Rs), i.e.
+  (L + R) / 2 of the stereo fold. Word 16, if set, scales the
+  coefficients by word 17 (0.794, -2 dB); DirectSound leaves it 0. The voices' mixing and the GP effects do not
   change with it. The game never asks for the setting: the DirectSound
   functions its code calls (29, all replaced by our hooks) include no
   GetSpeakerConfig, and only DirectSound's constructor calls

@@ -448,7 +448,8 @@ static void apply_3d(int id)
     }
     /* Headphones (a model head) and 5.1 (around four speakers), the output
      * setting: both need ahead or behind too (from Orta Recomp). */
-    if (gvr_settings_get()->audio_out != GVR_AUDIO_STEREO) {
+    if (gvr_settings_get()->audio_out == GVR_AUDIO_HEADPHONES ||
+        gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND) {
         float fz = 0.0f;
         const float fr[3] = { 0.0f, 0.0f, 1.0f };
         const float *ff = src3d[id].mode == DS3DMODE_HEADRELATIVE ? fr : f;

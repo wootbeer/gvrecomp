@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- **Mono sound output** (Settings, Sound, Output), for one speaker. It
+  mixes the sound to one channel the same way the Xbox did when set to
+  mono.
+
 ### Changed
 
 - **The echo (reverb) is now the Xbox's own** (issue 11). It used to be our
@@ -10,6 +16,8 @@
   sounds the same as the Xbox down to the sample. It rings longer, about
   4 times longer than the game asks for, because the Xbox's sound library
   did that too.
+- We checked how the Xbox turns surround sound into stereo: its sound chip
+  mixes it the same way we already did, so stereo was already right.
 
 ## v0.1.3 (alpha)
 

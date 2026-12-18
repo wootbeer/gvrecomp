@@ -68,7 +68,7 @@ typedef struct gvr_settings {
     int  pic_contrast;      /* 50..150 % */
     int  pic_gamma;         /* 50..200: 100 as is, more brightens the midtones */
     int  pic_saturation;    /* 0..200 % */
-    int  audio_out;         /* GVR_AUDIO_*: stereo; headphones (with hrtf off, a model head);
+    int  audio_out;         /* GVR_AUDIO_*: stereo; mono; headphones (with hrtf off, a model head);
                                or 5.1, 3D sounds around four speakers (mixer.c) */
     bool hrtf;              /* 3D sounds through the Xbox's HRTF filters (on 5.1 shared front and
                                back), else a pan, the model head or the corners (dsound_hle.c) */
@@ -76,7 +76,7 @@ typedef struct gvr_settings {
 
 /* 21:9 is the game's widescreen mode made wider (2.37:1, 64:27). */
 enum { GVR_ASPECT_4_3, GVR_ASPECT_16_9, GVR_ASPECT_21_9, GVR_ASPECT_COUNT };
-enum { GVR_AUDIO_STEREO, GVR_AUDIO_HEADPHONES, GVR_AUDIO_SURROUND, GVR_AUDIO_COUNT };
+enum { GVR_AUDIO_STEREO, GVR_AUDIO_MONO, GVR_AUDIO_HEADPHONES, GVR_AUDIO_SURROUND, GVR_AUDIO_COUNT };
 /* Android's on-screen controls: hidden while a gamepad is connected, always shown, or never. */
 enum { GVR_TOUCH_AUTO, GVR_TOUCH_ALWAYS, GVR_TOUCH_OFF, GVR_TOUCH_COUNT };
 /* The whole picture with bars; stretched to the window; zoomed to fill it,

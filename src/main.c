@@ -94,7 +94,7 @@ static const char help_text[] =
     "  --gpu-vertex 0|1           --gpu-fixed 0|1\n"
     "  --picture-crt 0|1          --picture-brightness -50..50\n"
     "  --picture-contrast 50..150 --picture-gamma 50..200  --picture-saturation 0..200\n"
-    "  --output stereo|headphones|surround   --audio-hrtf 0|1   --volume 0-100\n"
+    "  --output stereo|mono|headphones|surround   --audio-hrtf 0|1   --volume 0-100\n"
     "  --mouse-aim 0|1            --mouse-speed 10-400   --rumble 0-100\n"
     "  --modern-left 0|1  --modern-right 0|1  --invert-aim 0|1  --look-spring 0|1\n"
     "  --skip-logos 0|1|2 (2 auto) --skip-launcher 0|1 --start-mission 0-25\n"
