@@ -72,13 +72,21 @@ default.xbe's (the only one recognised).
   (pre-delay and reflections), each with a coefficient pair written from
   the I3DL2 settings.
 - DirectSound's GP framework (0x5CC bytes of DSP code at 0x001994F8, copied
-  by 0x00192DD2): each frame it reads the host's 6 command words, loads
+  by 0x00192432): each frame it reads the host's 6 command words, loads
   the image's code to P 0x171 and its states to X 0x80 on request, calls
   the effects at P 0x171, then DMAs mixbins 0-5 (in AC-3 order L C R Ls
   Rs LFE) to circular buffers in the scratch memory. DSP DMA facts (xemu):
   DSP address < 0x1800 is X, 0x1800-0x1FFF Y, 0x2800-0x37FF P; buffer 0-3
   the GP output FIFOs, 0xE circular scratch, 0xF scratch.
   `tools/dsp56k_dis.py` disassembles both.
+- Speaker set-up: DirectSound's constructor (0x00191290 area) stores the
+  speaker config at +8: the title's override (0x001994A0) if it set one,
+  else XAPI's XGetAudioFlags (0x0013AC35: the dashboard's audio setting,
+  setting 9, checked against the AV cable at the kernel's AvPack). Low word
+  0 stereo, 1 mono, 2 surround; 0x10000 Dolby Digital, 0x20000 DTS. The
+  APU set-up (0x00193504) raises a flag for surround or Dolby Digital;
+  what reads it is not found yet. Nothing seen rewrites the image's
+  effect gains per setting.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
