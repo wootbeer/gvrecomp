@@ -38,6 +38,7 @@
 
 #include <math.h>
 #include <stddef.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define FRAME   16                  /* DSP samples a frame (24 kHz) */
@@ -347,7 +348,13 @@ static void run_frame(const float *in48, float out48[][4])
 
 void gvr_reverb_process(const float *send, float *out4, int frames)
 {
-    if (!r.loaded)
+    static int off = -1;
+
+    if (off < 0) {                  /* GVR_REVERB=0: none, to hear what it adds */
+        const char *e = getenv("GVR_REVERB");
+        off = e && atoi(e) == 0;
+    }
+    if (!r.loaded || off)
         return;
     for (int i = 0; i < frames; i++) {
         r.in[r.fill] = send[i] * room;

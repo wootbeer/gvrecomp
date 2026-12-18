@@ -110,3 +110,4 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   `windows.h` defines `far`, `near` and other words as macros.
 - Windows: build from a Developer PowerShell; `--log run.log`, not
   PowerShell redirection. F12 captures a frame, Ctrl+F11 dumps threads.
+  `$env:GVR_REVERB=0` turns the reverb off for a run.
