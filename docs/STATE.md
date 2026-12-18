@@ -88,7 +88,8 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    3D voices' dry sound does. The library converts the I3DL2 settings
    with the delay lengths divided by 4 twice, so the Xbox's reverb decays
    4x longer than asked (6.6 s for the game's 1.65 s; ours: 1.65 s).
-   Next: the reverb and the conversion in C, checked sample by sample.
+   Next: the reverb and the conversion in C, checked sample by sample
+   against `tools/dsp_reverb_ir.py`.
    Shared with Orta, JSRF, Mad Dash.
 
 ## Testing

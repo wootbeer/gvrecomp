@@ -83,6 +83,9 @@ repositories, never build them here.
 - `tools/recomp.py`: XBE/ISO -> `gen/` (xboxrecomp pipeline)
 - `tools/dsp_image.py`: decrypt and map the DSP effects image (dsstdfx.bin)
 - `tools/dsp56k_dis.py`: DSP56300 disassembler for the image and the GP framework
+- `tools/dsp56k_sim.py`, `tools/dsp_reverb_ir.py`: offline only, never in the
+  game: a DSP56300 interpreter, and the Xbox reverb's impulse response from
+  the game's own DSP code and DirectSound conversion (to check ours against)
 - `src/`: launcher, game-file picker, XISO reader, XBE identification
 - `src/hle/`: Direct3D, input, DirectSound and CRI in place of the Xbox's
 - `src/guest/`: bring-up of the recompiled title and GunValkyrie's own hooks;

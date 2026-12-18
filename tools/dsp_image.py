@@ -90,16 +90,13 @@ def name(addr):
     return f"{addr:#x}"
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("xbe", help="the game's default.xbe (for the key's seed)")
-    ap.add_argument("image")
-    ap.add_argument("--out", help="write the decrypted image here")
-    a = ap.parse_args()
-
+def load(xbe, image):
+    """Returns (decrypted image, effect table): each entry is code offset,
+    code size, state offset, state size, Y offset, Y size, scratch offset,
+    scratch size, in bytes."""
     global SEED
-    SEED = find_seed(open(a.xbe, "rb").read())
-    d = bytearray(open(a.image, "rb").read())
+    SEED = find_seed(xbe)
+    d = bytearray(image)
     code_w, state_w = struct.unpack_from("<I", d, 0x804)[0], struct.unpack_from("<I", d, 0x80C)[0]
     tab = 0x818 + (code_w + state_w) * 4
     n = struct.unpack_from("<I", d, tab)[0]
@@ -110,6 +107,19 @@ def main():
     for i, e in enumerate(effects):
         d[pos:pos + e[1]] = decrypt(ivs[8 * i:8 * i + 8], bytes(d[pos:pos + e[1]]))
         pos += e[1]
+    return d, effects
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("xbe", help="the game's default.xbe (for the key's seed)")
+    ap.add_argument("image")
+    ap.add_argument("--out", help="write the decrypted image here")
+    a = ap.parse_args()
+
+    d, effects = load(open(a.xbe, "rb").read(), open(a.image, "rb").read())
+    code_w, state_w = struct.unpack_from("<I", d, 0x804)[0], struct.unpack_from("<I", d, 0x80C)[0]
+    n = len(effects)
     words = struct.unpack_from(f"<{code_w}I", d, 0x818)
     bad = sum(1 for w in words if w >> 24)
     print(f"{n} effects, {code_w} code words, {state_w} state words; "
