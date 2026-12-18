@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- **The echo (reverb) is now the Xbox's own** (issue 11). It used to be our
+  own reverb built from the standard's description. Now it is the reverb the
+  Xbox's sound chip ran, rebuilt from the game's own sound files, and it
+  sounds the same as the Xbox down to the sample. It rings longer, about
+  4 times longer than the game asks for, because the Xbox's sound library
+  did that too.
+
 ## v0.1.3 (alpha)
 
 ### Added

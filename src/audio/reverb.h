@@ -1,14 +1,23 @@
 #ifndef GVR_REVERB_H
 #define GVR_REVERB_H
 
+#include <stdbool.h>
+#include <stdint.h>
+
 /*
- * I3DL2 environmental reverb: what the Xbox DSP's standard effects image
- * ran on the I3DL2 send, driven by IDirectSound_SetI3DL2Listener.
+ * The Xbox's I3DL2 reverb: effect 0 of the DSP effects image the game
+ * downloads (Media/dsstdfx.bin), on the I3DL2 send (mixbin 10), into the
+ * four corner channels (mixbins 6-9).
  *
- * The parameters are the I3DL2 listener's, in its own units: levels in
- * hundredths of a dB, times in seconds, diffusion and density in percent.
+ * Its structure is written here from the effect's DSP code; every number it
+ * runs on comes from the player's own files at run time: the effect's state
+ * words from the image (gvr_reverb_image), and the words DirectSound writes
+ * into that state when the game sets a listener, computed by the game's own
+ * recompiled conversion (src/hle/dsound_hle.c). See docs/gunvalkyrie-facts.md.
  */
 
+/* The I3DL2 listener, in its own units: levels in hundredths of a dB, times
+ * in seconds, diffusion and density in percent. */
 typedef struct gvr_i3dl2 {
     int   room, room_hf;            /* -10000..0 */
     float room_rolloff;
@@ -22,11 +31,27 @@ typedef struct gvr_i3dl2 {
     float hf_reference;             /* 20..20000 Hz */
 } gvr_i3dl2;
 
-/* Not thread-safe on its own: the mixer calls both under its lock. */
-void gvr_reverb_set(const gvr_i3dl2 *p);
+/* The effect's state words, as long as the image says (GVR_REVERB_STATE_WORDS),
+ * and the part DirectSound rewrites for a listener. */
+#define GVR_REVERB_STATE_WORDS 554
+#define GVR_REVERB_CONV_FIRST  0x46
+#define GVR_REVERB_CONV_WORDS  66
 
-/* Run `frames` frames of the mono send through the reverb and add the
- * result to the stereo pairs in out. */
-void gvr_reverb_process(const float *send, float *out, int frames, int rate);
+/* Whether `state` (words of the image's effect 0) is the reverb this code
+ * was written from. */
+bool gvr_reverb_image_ok(const uint32_t *state, int words);
+
+/* Load the effect, as the DSP's first frame does. Until then the reverb is
+ * silent. Not thread-safe on its own: the mixer calls these under its lock. */
+void gvr_reverb_image(const uint32_t *state);
+
+/* A new listener: `conv` holds state words GVR_REVERB_CONV_FIRST on, as
+ * DirectSound's conversion left them (24 bits used). The room level is
+ * applied to the send. */
+void gvr_reverb_set(const gvr_i3dl2 *p, const uint32_t *conv);
+
+/* Run `frames` frames (48 kHz) of the send through the reverb and add the
+ * four channels (front left, front right, back left, back right) to out4. */
+void gvr_reverb_process(const float *send, float *out4, int frames);
 
 #endif

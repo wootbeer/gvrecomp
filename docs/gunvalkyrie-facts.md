@@ -66,13 +66,26 @@ default.xbe's (the only one recognised).
   changes these gains per speaker set-up is not checked. 10-15: effects on
   FX sends 12-23 (unused by the game's buffers). 16: the same reverb on
   bin 11 (FX send 0) straight into bins 0, 1, 4, 5. 17: a peak meter on
-  bins 0-5. 18-19: front left and right added to the backs. The reverb's
-  state: 4 delay lines of 5568-9904 samples (116-206 ms) through a 4x4
-  sign matrix, 4 of 2447-2879 (diffusion), 4 of 23999 and 2 of 95999
-  (pre-delay and reflections), each with a coefficient pair written from
-  the I3DL2 settings. (Those lengths are in bytes: the delay lines are
-  circular DMA buffers in the scratch memory, 4 bytes a sample, so 23999
-  is 6000 samples, 125 ms, and 95999 is 24000, 500 ms.)
+  bins 0-5. 18-19: front left and right added to the backs. The reverb
+  (effect 0; written in C in src/audio/reverb.c): the send halved, a
+  one-pole filter, then every other sample, so it runs at 24 kHz, 16
+  samples a frame, and its output is each sample twice (no filters either
+  way). 14 delay lines, circular DMA buffers in scratch memory (4 bytes a
+  sample; the state's sizes and tap lengths are in bytes): A, the input,
+  6000 samples, 15 taps (0-4 reflections, 5-12 into the late network in
+  signed pairs, 13-14 into the chain); B, C, D, 6000 each, a chain (A's
+  tap 14 into B, B's second tap into C, C's into D, each through a
+  one-pole filter), whose 8 taps are summed in two halves; E-H (680-720),
+  feedback combs (gains -0.4, 0.4, -0.4, -0.4) on reflection taps 1-4,
+  tap 0 added to each; I-L (1392-2476, the delay is the whole line), a
+  4x4 network through I - J/2, fed by A's taps 5-12 and a fifth of the
+  chain's sum, a one-pole filter per line; M, N (24000), a loop on
+  itself and the chain's halves (x0 as loaded). Each corner: 128 x
+  (comb x gain + network line x gain + M or N x half that gain); state
+  words 0x46-0x87 hold what DirectSound writes. A change moves the chain's
+  and network's taps at once and the others one at a time (each faded out
+  over 128 samples, moved, faded in: 17 frames), and eases the six output
+  gains (x0.971 a frame).
 - SetI3DL2Listener (0x0019153D) only stores the 12 fields; the commit
   (0x00190C3C -> 0x00192D94) reads the reverb's state words 0-69 from the
   DSP, converts (0x001972EB with helpers 0x00196BDD-0x00197601, x87) and

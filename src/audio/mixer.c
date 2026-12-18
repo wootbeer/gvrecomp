@@ -530,7 +530,7 @@ static void mix_block(float *out, int frames, int chs)
 {
     static float bins[BLOCK_FRAMES][COLUMNS];
     static float send[BLOCK_FRAMES];
-    static float room[BLOCK_FRAMES * 2];
+    static float room[BLOCK_FRAMES * 4];
     const float k = 0.70710678f;
 
     memset(bins, 0, sizeof(bins[0]) * (size_t)frames);
@@ -557,31 +557,31 @@ static void mix_block(float *out, int frames, int chs)
         for (int c = 0; c < COLUMNS; c++)
             bins[i][c] *= 0.5f;
 
+    /* The reverb: the Xbox's adds its four channels into the crosstalk
+     * bins 6-9, which reach the corner speakers as a 3D voice's dry sound
+     * in those bins does (speaker_of). */
+    memset(room, 0, sizeof(float) * 4 * (size_t)frames);
+    for (int i = 0; i < frames; i++)
+        send[i] = bins[i][SEND];
+    gvr_reverb_process(send, room, frames);
+    for (int i = 0; i < frames; i++) {
+        bins[i][GVR_BIN_FRONT_LEFT] += room[i * 4];
+        bins[i][GVR_BIN_FRONT_RIGHT] += room[i * 4 + 1];
+        bins[i][GVR_BIN_BACK_LEFT] += room[i * 4 + 2];
+        bins[i][GVR_BIN_BACK_RIGHT] += room[i * 4 + 3];
+    }
+
     if (chs == 6) {
-        /* 5.1: the speaker bins as they are, the reverb's two channels
-         * around the room (front and back, each -3 dB). */
-        memset(room, 0, sizeof(float) * 2 * (size_t)frames);
-        for (int i = 0; i < frames; i++) {
+        for (int i = 0; i < frames; i++)
             memcpy(out + i * 6, bins[i], 6 * sizeof(float));
-            send[i] = bins[i][SEND];
-        }
-        gvr_reverb_process(send, room, frames, GVR_MIX_RATE);
-        for (int i = 0; i < frames; i++) {
-            out[i * 6 + GVR_BIN_FRONT_LEFT] += k * room[i * 2];
-            out[i * 6 + GVR_BIN_FRONT_RIGHT] += k * room[i * 2 + 1];
-            out[i * 6 + GVR_BIN_BACK_LEFT] += k * room[i * 2];
-            out[i * 6 + GVR_BIN_BACK_RIGHT] += k * room[i * 2 + 1];
-        }
     } else {
         /* Fold the speaker bins to stereo. LFE is not folded in, as a
-         * stereo receiver would drop it too. Then the reverb on the send. */
+         * stereo receiver would drop it too. */
         for (int i = 0; i < frames; i++) {
             float *b = bins[i];
             out[i * 2] = b[GVR_BIN_FRONT_LEFT] + k * b[GVR_BIN_FRONT_CENTER] + k * b[GVR_BIN_BACK_LEFT];
             out[i * 2 + 1] = b[GVR_BIN_FRONT_RIGHT] + k * b[GVR_BIN_FRONT_CENTER] + k * b[GVR_BIN_BACK_RIGHT];
-            send[i] = b[SEND];
         }
-        gvr_reverb_process(send, out, frames, GVR_MIX_RATE);
     }
     SDL_UnlockMutex(lock);
 
@@ -981,10 +981,17 @@ void gvr_voice_set_i3dl2(int id, int32_t direct, int32_t room)
     WITH_VOICE(id, v->direct = db100_to_gain(direct); v->room = db100_to_gain(room); update_gains(v));
 }
 
-void gvr_mixer_set_i3dl2(const gvr_i3dl2 *env)
+void gvr_mixer_reverb_image(const uint32_t *state)
 {
     SDL_LockMutex(lock);
-    gvr_reverb_set(env);
+    gvr_reverb_image(state);
+    SDL_UnlockMutex(lock);
+}
+
+void gvr_mixer_set_i3dl2(const gvr_i3dl2 *env, const uint32_t *conv)
+{
+    SDL_LockMutex(lock);
+    gvr_reverb_set(env, conv);
     SDL_UnlockMutex(lock);
 }
 
