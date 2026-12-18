@@ -372,26 +372,17 @@ static bool convert_i3dl2(uint32_t params, uint32_t *conv)
     return true;
 }
 
-static uint32_t fx_state(uint32_t index, uint32_t offset, uint32_t size)
-{
-    uint32_t map;
-    if (!fx_desc || index >= FX_COUNT || offset > FX_STATE_BYTES || size > FX_STATE_BYTES - offset)
-        return 0;
-    map = fx_desc + 8 + index * 32;
-    return MEM32(map + 8) + offset;
-}
-
 
 
 /* ── 3D sound ─────────────────────────────────────────────────────────
  * DSBCAPS_CTRL3D buffers are placed relative to the listener: DirectSound's
  * distance model (full volume up to the minimum distance, then
  * min / (min + rolloff * (d - min)), held from the maximum distance on) and
- * an equal-power left/right pan from the listener's orientation. No HRTF,
- * cones or Doppler. Deferred settings apply at once. Orta gives positions
- * relative to the camera with the listener at the origin; enemy gunfire
- * (looping 3D buffers, stopped when the enemy stops) is near enough to
- * stay at full volume, panned. */
+ * an equal-power left/right pan from the listener's orientation (or the
+ * HRTF, the model head or the corners, by the settings). No cones or
+ * Doppler. Deferred settings apply at once, a commit early (the game sets
+ * its I3DL2 listener deferred, and only when its environment changed: a
+ * flag at +0x7FC, 0x0010CC35). */
 
 
 static float fget(uint32_t va)
