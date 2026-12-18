@@ -51,6 +51,93 @@ default.xbe's (the only one recognised).
   stereo streams) and the 2D buffers (mixbins 0, 1) have none, as on the
   Xbox. The reverb send takes the distance gain, so the rolloff bug made
   the echo as quiet as the shots.
+- The DSP effects image (`Media\dsstdfx.bin`, `tools/dsp_image.py`):
+  scrambled, unscrambled by DirectSound while downloading it (0x001924C9:
+  a 64-bit shift register 0x00195E9F, key 0x00195F18, cipher 0x00195F45).
+  20 effects, run in order each 32-sample frame. GP X memory 0xC00-0xFFF
+  is the mixbuffer again (X 0x1400-0x17FF), so an effect's "X 0xC00 +
+  0x20n" is mixbin n. 0: an I3DL2 reverb (1211 words, 380 KB of scratch
+  for its delay lines) on bin 10, adding four channels into bins 6-9 (the
+  crosstalk bins) at unity. 1: crosstalk, bins 6-9 through an 11-sample
+  feedback filter (gain about -46 dB as loaded, so close to a pass-through)
+  into temps. 2-5: each temp into its own speaker bin (0, 1, 4, 5) at 0.5,
+  and through 6-9 into centre and LFE. So 3D voices (dry, bins 6-9) and the
+  reverb both reach the speakers at -6 dB, as loaded; whether the library
+  changes these gains per speaker set-up is not checked. 10-15: effects on
+  FX sends 12-23 (unused by the game's buffers). 16: the same reverb on
+  bin 11 (FX send 0) straight into bins 0, 1, 4, 5. 17: a peak meter on
+  bins 0-5. 18-19: front left and right added to the backs. The reverb
+  (effect 0; written in C in src/audio/reverb.c): the send halved, a
+  one-pole filter, then every other sample, so it runs at 24 kHz, 16
+  samples a frame, and its output is each sample twice (no filters either
+  way). 14 delay lines, circular DMA buffers in scratch memory (4 bytes a
+  sample; the state's sizes and tap lengths are in bytes): A, the input,
+  6000 samples, 15 taps (0-4 reflections, 5-12 into the late network in
+  signed pairs, 13-14 into the chain); B, C, D, 6000 each, a chain (A's
+  tap 14 into B, B's second tap into C, C's into D, each through a
+  one-pole filter), whose 8 taps are summed in two halves; E-H (680-720),
+  feedback combs (gains -0.4, 0.4, -0.4, -0.4) on reflection taps 1-4,
+  tap 0 added to each; I-L (1392-2476, the delay is the whole line), a
+  4x4 network through I - J/2, fed by A's taps 5-12 and a fifth of the
+  chain's sum, a one-pole filter per line; M, N (24000), a loop on
+  itself and the chain's halves (x0 as loaded). Each corner: 128 x
+  (comb x gain + network line x gain + M or N x half that gain); state
+  words 0x46-0x87 hold what DirectSound writes. A change moves the chain's
+  and network's taps at once and the others one at a time (each faded out
+  over 128 samples, moved, faded in: 17 frames), and eases the six output
+  gains (x0.971 a frame).
+- SetI3DL2Listener (0x0019153D) only stores the 12 fields; the commit
+  (0x00190C3C -> 0x00192D94) reads the reverb's state words 0-69 from the
+  DSP, converts (0x001972EB with helpers 0x00196BDD-0x00197601, x87) and
+  writes back words 70-135 and the flags word (bit 2: new settings). It
+  adds lRoom to lReflections and to lReverb before turning each into a
+  gain (0x00196BDD), so the room level is in the reverb's own gains; it
+  never reads flRoomRolloffFactor.
+  The delay lengths are turned from bytes into samples by 0x00196E2A, and
+  0x00192D94 calls it once and then 0x001972EB calls it again, so the
+  conversion works with lines a quarter of their real length: tap
+  positions come out a quarter as far, and the feedback gains are those of
+  lines 4x shorter. The reverb so decays 4x longer than asked. Measured on
+  effect 0's own code with GunValkyrie's play setting (decay 1.65 s): T20
+  6.6 s as the game runs it, 1.4-1.5 s with one conversion; energy about
+  -12 dB under the send, onset 8 ms (the reflections delay). Real hardware
+  and emulators that run the game's DirectSound do the same.
+- DirectSound's GP framework (0x5CC bytes of DSP code at 0x001994F8, copied
+  by 0x00192432): each frame it reads the host's 6 command words, loads
+  the image's code to P 0x171 and its states to X 0x80 on request, calls
+  the effects at P 0x171, then DMAs mixbins 0-5 (in AC-3 order L C R Ls
+  Rs LFE) to circular buffers in the scratch memory. DSP DMA facts (xemu):
+  DSP address < 0x1800 is X, 0x1800-0x1FFF Y, 0x2800-0x37FF P; buffer 0-3
+  the GP output FIFOs, 0xE circular scratch, 0xF scratch.
+  `tools/dsp56k_dis.py` disassembles both.
+- Speaker set-up: DirectSound's constructor (0x00191290 area) stores the
+  speaker config at +8: the title's override (0x001994A0) if it set one,
+  else XAPI's XGetAudioFlags (0x0013AC35: the dashboard's audio setting,
+  setting 9, checked against the AV cable at the kernel's AvPack). Low word
+  0 stereo, 1 mono, 2 surround; 0x10000 Dolby Digital, 0x20000 DTS. The
+  APU set-up (0x00193504) raises a flag (byte +0x68) for surround or
+  Dolby Digital that nothing in DirectSound reads. The setting acts only
+  on the encoder (EP) set-up: Dolby Digital sets it up for AC-3
+  (0x00196410); stereo or mono writes a channel count, 2 or 1, into its
+  parameters (0x0019633A-0x0019636A), so the fold of the speaker bins to
+  stereo is the EP's work.
+- The EP's program (0x00197FFF builds its image, plain DSP56300 words):
+  a loader at P 0 (0x0028D980), a DMA routine at P 0x180 (0x0028DCA0) and
+  six overlays loaded at P 0x300 on demand, the AC-3 encoder's stages
+  (0x0028E220, 0x0028ECF0, 0x00290E00, 0x00292748), mono (0x00294298,
+  0x7D words) and stereo (0x00294490, 0x8A words); then a parameter block
+  (0x002946B8, at X 0xBC0). The loader reads its words 1-3: AC-3 stages
+  when 1 and 2 are set (Dolby Digital and surround), else word 3 picks
+  mono (1) or stereo (2). Both read the GP's five main outputs (L C R Ls
+  Rs; LFE is left out) 256 samples at a time and write two channels:
+  stereo L = L + 0.7071 C + 0.7071 Ls, R = R + 0.7071 C + 0.7071 Rs;
+  mono, to both, 0.5 L + 0.7071 C + 0.5 R + 0.3536 (Ls + Rs), i.e.
+  (L + R) / 2 of the stereo fold. Word 16, if set, scales the
+  coefficients by word 17 (0.794, -2 dB); DirectSound leaves it 0. The voices' mixing and the GP effects do not
+  change with it. The game never asks for the setting: the DirectSound
+  functions its code calls (29, all replaced by our hooks) include no
+  GetSpeakerConfig, and only DirectSound's constructor calls
+  XGetAudioFlags.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files

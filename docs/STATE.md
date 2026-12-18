@@ -23,7 +23,7 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   `tools/xbe_match.py` against JSRF's XBE gave the addresses, each
   `ret N` checked): `d3d_hle.c` (the draw path, vertex programs, render
   targets, widescreen 2D and HUD Edges), `dsound_hle.c` (29 entry points
-  on our mixer; I3DL2 reverb through SetI3DL2Listener), `input_hle.c`
+  on our mixer; the Xbox's I3DL2 reverb from the image), `input_hle.c`
   (controllers, keyboard, the mouse as the right stick, rumble, the test
   script), `cri_hle.c` (LOCK/UNLOCK keep only the count: their kernel
   calls let a stream handle be destroyed under a vblank pass, a divide by
@@ -78,8 +78,21 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 9. Sound (issue 11): 3D buffers' own SetRolloffFactor (0.1) is honoured;
    the reverb reaches only the 3D sounds, as on the Xbox (facts). Orta
    Recomp shares the dsound code and likely the bug (prompt given to its
-   chat). Mad Dash's renderer miscounts left-out draws in its log the way
-   ours did before v0.1.3 (log only there).
+   chat). Mad Dash's renderer has the left-out draw count that wrapped
+   below 0 and held pictures back here before v0.1.3 (prompt given).
+10. Reverb (issue 11): now the Xbox's own. `src/audio/reverb.c` is
+   the DSP image's effect 0 written in C, running on the image's own state
+   words (read from the image the game downloads) and on DirectSound's own
+   conversion (the recompiled 0x00196E2A and 0x001972EB, called from
+   SetI3DL2Listener; double length conversion included, so it decays 4x
+   longer than asked, as on the Xbox). Matches `tools/dsp_reverb_ir.py`
+   within the DSP's 24-bit rounding for both of the game's presets; the
+   in-game conversion gives the Unicorn run's words exactly. Its four
+   channels go where bins 6-9 go. The conversion adds lRoom to both
+   levels (we had applied it twice: 12 dB too quiet in missions, so on/off
+   sounded the same). `GVR_AUDIO_STATS=1` logs the reverb's in and out.
+   The stereo fold is the Xbox encoder DSP's own (checked); Mono added.
+   Shared with Orta, JSRF, Mad Dash.
 
 ## Testing
 
@@ -99,3 +112,4 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   `windows.h` defines `far`, `near` and other words as macros.
 - Windows: build from a Developer PowerShell; `--log run.log`, not
   PowerShell redirection. F12 captures a frame, Ctrl+F11 dumps threads.
+  `$env:GVR_REVERB=0` turns the reverb off for a run.

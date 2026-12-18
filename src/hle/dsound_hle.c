@@ -27,8 +27,8 @@
  *
  * Not implemented yet, accepted and recorded: envelopes (SetEG), LFOs,
  * filters, I3DL2 source HF levels, obstruction and occlusion, and the DSP
- * image's own effects (its I3DL2 reverb is ours, in src/audio/reverb.c). GVR_DSOUND_TRACE=1
- * logs every call.
+ * image's effects other than its I3DL2 reverb (src/audio/reverb.c, which
+ * runs on the image's own numbers). GVR_DSOUND_TRACE=1 logs every call.
  */
 
 #include "recomp_types.h"
@@ -262,14 +262,60 @@ void sub_001911C4(void) { RETURN(4, DS_OK); }
 #define FX_STATE_BYTES 4096
 static uint32_t fx_desc;
 
+/* Effect 0's state words, as the DSP's first frame leaves them (the
+ * part DirectSound's conversion reads: words 0-0x45), or none. */
+static uint32_t fx0_state[GVR_REVERB_STATE_WORDS];
+static bool fx0_loaded;
+
+/* The reverb's state from the image: plain words in the file (only the
+ * code is scrambled). Layout: 0x804 the code's size in words, 0x80C the
+ * states', code from 0x818 and the states after it, then the effect table
+ * (a count, a word, 32 bytes an effect: code offset and size, state offset
+ * and size, in bytes). */
+static void load_reverb(uint32_t image, uint32_t bytes)
+{
+    uint32_t code_w, state_w, tab, off, size;
+
+    if (!image || bytes < 0x818)
+        return;
+    code_w = MEM32(image + 0x804);
+    state_w = MEM32(image + 0x80C);
+    if (code_w > bytes / 4 || state_w > bytes / 4)
+        return;
+    tab = 0x818 + (code_w + state_w) * 4;
+    if (tab + 8 + 32 > bytes || MEM32(image + tab) == 0)
+        return;
+    off = MEM32(image + tab + 8 + 8);
+    size = MEM32(image + tab + 8 + 12);
+    if (size != sizeof fx0_state || off > bytes || size > bytes - off)
+        return;
+    for (int i = 0; i < GVR_REVERB_STATE_WORDS; i++)
+        fx0_state[i] = MEM32(image + off + 4 * (uint32_t)i);
+    if (!gvr_reverb_image_ok(fx0_state, GVR_REVERB_STATE_WORDS)) {
+        SDL_Log("dsound: the DSP image's effect 0 is not the reverb this build knows: no reverb");
+        return;
+    }
+    gvr_mixer_reverb_image(fx0_state);
+    /* What the effect's first frame writes before DirectSound reads it
+     * back: its 31 buffer addresses (0x10 apart) and its 14 delay lines'
+     * scratch bases, each after the last. */
+    for (int i = 1; i < 31; i++)
+        fx0_state[0x0b + i] = fx0_state[0x0b] + 0x10 * (uint32_t)i;
+    fx0_state[0x2a] = fx0_state[0];
+    for (int i = 1; i < 14; i++)
+        fx0_state[0x2a + 2 * i] = fx0_state[0x28 + 2 * i] + fx0_state[0x29 + 2 * i] + 1;
+    fx0_loaded = true;
+    SDL_Log("dsound: the Xbox reverb loaded from the game's DSP image");
+}
+
 /* IDirectSound_DownloadEffectsImage(pDS, pvImage, dwSize, pImageLoc, ppDesc) */
 void sub_00190A99(void)
 {
     uint32_t pp = ARG(4);
 
-    note_once("the game loads a DSP effects image (not run: its room reverb comes through "
-              "SetI3DL2Listener, played by our reverb)");
     TRACE("DownloadEffectsImage %u bytes at 0x%08x, image loc 0x%08x", ARG(2), ARG(1), ARG(3));
+    if (!fx0_loaded)
+        load_reverb(ARG(1), ARG(2));
     if (!fx_desc) {
         fx_desc = guest_alloc(8 + FX_COUNT * 32);
         if (!fx_desc)
@@ -286,13 +332,44 @@ void sub_00190A99(void)
     RETURN(20, DS_OK);
 }
 
-static uint32_t fx_state(uint32_t index, uint32_t offset, uint32_t size)
+/* A guest __thiscall function with no arguments. */
+static bool call_guest_this(uint32_t fn_va, uint32_t self)
 {
-    uint32_t map;
-    if (!fx_desc || index >= FX_COUNT || offset > FX_STATE_BYTES || size > FX_STATE_BYTES - offset)
-        return 0;
-    map = fx_desc + 8 + index * 32;
-    return MEM32(map + 8) + offset;
+    recomp_func_t fn = recomp_lookup_manual(fn_va);
+
+    if (!fn)
+        fn = recomp_lookup(fn_va);
+    if (!fn)
+        return false;
+    g_ecx = self;
+    g_esp -= 4;
+    MEM32(g_esp) = 0;   /* return address; the callee pops it */
+    fn();
+    return true;
+}
+
+/* The reverb's words for a listener, by DirectSound's own conversion run
+ * as the library runs it on a commit (0x00192D94): on an object holding a
+ * pointer to the listener's fields and the effect's state, first the delay
+ * line sizes' conversion (0x00196E2A), then the whole conversion
+ * (0x001972EB), which converts those sizes a second time. Its words 0x46
+ * on go to the DSP. */
+static bool convert_i3dl2(uint32_t params, uint32_t *conv)
+{
+    static uint32_t obj;
+
+    if (!fx0_loaded)
+        return false;
+    if (!obj && !(obj = guest_alloc(4 + sizeof fx0_state)))
+        return false;
+    MEM32(obj) = params;
+    for (int i = 0; i < GVR_REVERB_STATE_WORDS; i++)
+        MEM32(obj + 4 + 4 * (uint32_t)i) = fx0_state[i];
+    if (!call_guest_this(0x00196E2A, obj) || !call_guest_this(0x001972EB, obj))
+        return false;
+    for (int i = 0; i < GVR_REVERB_CONV_WORDS; i++)
+        conv[i] = MEM32(obj + 4 + 4 * (uint32_t)(GVR_REVERB_CONV_FIRST + i)) & 0xffffff;
+    return true;
 }
 
 
@@ -301,11 +378,11 @@ static uint32_t fx_state(uint32_t index, uint32_t offset, uint32_t size)
  * DSBCAPS_CTRL3D buffers are placed relative to the listener: DirectSound's
  * distance model (full volume up to the minimum distance, then
  * min / (min + rolloff * (d - min)), held from the maximum distance on) and
- * an equal-power left/right pan from the listener's orientation. No HRTF,
- * cones or Doppler. Deferred settings apply at once. Orta gives positions
- * relative to the camera with the listener at the origin; enemy gunfire
- * (looping 3D buffers, stopped when the enemy stops) is near enough to
- * stay at full volume, panned. */
+ * an equal-power left/right pan from the listener's orientation (or the
+ * HRTF, the model head or the corners, by the settings). No cones or
+ * Doppler. Deferred settings apply at once, a commit early (the game sets
+ * its I3DL2 listener deferred, and only when its environment changed: a
+ * flag at +0x7FC, 0x0010CC35). */
 
 
 static float fget(uint32_t va)
@@ -362,7 +439,8 @@ static void apply_3d(int id)
     }
     /* Headphones (a model head) and 5.1 (around four speakers), the output
      * setting: both need ahead or behind too (from Orta Recomp). */
-    if (gvr_settings_get()->audio_out != GVR_AUDIO_STEREO) {
+    if (gvr_settings_get()->audio_out == GVR_AUDIO_HEADPHONES ||
+        gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND) {
         float fz = 0.0f;
         const float fr[3] = { 0.0f, 0.0f, 1.0f };
         const float *ff = src3d[id].mode == DS3DMODE_HEADRELATIVE ? fr : f;
@@ -428,7 +506,8 @@ void sub_00191919(void)
             .reverb_delay = fval(MEM32(p + 32)), .diffusion = fval(MEM32(p + 36)),
             .density = fval(MEM32(p + 40)), .hf_reference = fval(MEM32(p + 44)),
         };
-        gvr_mixer_set_i3dl2(&env);
+        uint32_t conv[GVR_REVERB_CONV_WORDS];
+        gvr_mixer_set_i3dl2(&env, convert_i3dl2(p, conv) ? conv : NULL);
     }
     if (p)
         TRACE("SetI3DL2Listener room %d hf %d rolloff %.2f decay %.2f s hf ratio %.2f "

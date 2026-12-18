@@ -110,8 +110,12 @@ void gvr_voice_set_3d_surround(int id, float gain, float lateral, float front);
  * path's and the reverb send's. A 3D voice sends to the reverb at `room`
  * unless its mixbins say otherwise, as on the Xbox. */
 void gvr_voice_set_i3dl2(int id, int32_t direct, int32_t room);
-/* The listener's environment (SetI3DL2Listener). */
-void gvr_mixer_set_i3dl2(const gvr_i3dl2 *env);
+/* The reverb's state words from the game's DSP image (DownloadEffectsImage),
+ * checked with gvr_reverb_image_ok. */
+void gvr_mixer_reverb_image(const uint32_t *state);
+/* The listener's environment (SetI3DL2Listener) and the reverb's words
+ * DirectSound's conversion gave for it (NULL: no change). */
+void gvr_mixer_set_i3dl2(const gvr_i3dl2 *env, const uint32_t *conv);
 
 uint32_t gvr_voice_block_align(int id);
 
