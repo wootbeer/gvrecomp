@@ -115,9 +115,16 @@ default.xbe's (the only one recognised).
   else XAPI's XGetAudioFlags (0x0013AC35: the dashboard's audio setting,
   setting 9, checked against the AV cable at the kernel's AvPack). Low word
   0 stereo, 1 mono, 2 surround; 0x10000 Dolby Digital, 0x20000 DTS. The
-  APU set-up (0x00193504) raises a flag for surround or Dolby Digital;
-  what reads it is not found yet. Nothing seen rewrites the image's
-  effect gains per setting.
+  APU set-up (0x00193504) raises a flag (byte +0x68) for surround or
+  Dolby Digital that nothing in DirectSound reads. The setting acts only
+  on the encoder (EP) set-up: Dolby Digital sets it up for AC-3
+  (0x00196410); stereo or mono writes a channel count, 2 or 1, into its
+  parameters (0x0019633A-0x0019636A), so the fold of the speaker bins to
+  stereo is the EP's work. The voices' mixing and the GP effects do not
+  change with it. The game never asks for the setting: the DirectSound
+  functions its code calls (29, all replaced by our hooks) include no
+  GetSpeakerConfig, and only DirectSound's constructor calls
+  XGetAudioFlags.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
