@@ -93,7 +93,16 @@ default.xbe's (the only one recognised).
   An earlier fit of / 1024 measured against menu music 5 dB too loud. The
   Ninja Gaiden Black native port first matched a console at / 1024, then
   went back to / 2048: its DSP program's effects 0-3 double the 3D bins,
-  which GunValkyrie's does not. GunValkyrie links no SetMixBinHeadroom:
+  which GunValkyrie's does not.
+  A later run of ours against the same Emusyne recording: title and menu
+  music within 0.1 dB, the loudest shots equal, the mission's 50 ms levels
+  within 0.4 dB, its spectrum within about 1.5 dB up to 12 kHz. Above that
+  Emusyne has much less, in the music too: the stage menu's music (a 48 kHz
+  mono ADPCM sound, which the voice processor plays sample for sample) is
+  15-21 dB under ours at 14-18 kHz. Nothing on the measured chip filters
+  that voice; Emusyne's audio core (Xemu-Symphony) adds its own processing
+  (binaural and reverb models, its own resampler), so we keep the chip's
+  path. A console recording of the stage menu would settle it. GunValkyrie links no SetMixBinHeadroom:
   the start-up's 1 on bins 0-30 (0x001934CE calls 0x0019301C per bin)
   stays. The table holds no other filter (0x00199348 is the
   straight-ahead pair again, for one mode).
