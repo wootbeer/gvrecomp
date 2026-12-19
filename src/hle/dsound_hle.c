@@ -448,18 +448,20 @@ static float share_gain(float share)
  * tap is a minifloat, sign, 3 bits of exponent and 4 of mantissa, m or
  * (16 + m) << (e - 1) in 2048ths (0x7F = 31/32), as measured on retail
  * hardware (Ryzee119's xbox-apu-hrtf, the probes behind hakuX-lr; facts).
- * The level: / 512 here, 4 times the measured format. The effects chain
- * passes the 3D bins at half level (mixer.c chain()); a capture of a
- * console (the Ninja Gaiden Black native port) matched / 1024 with the 3D
- * bins at full level, and Orta Recomp's listening test came out between
- * (facts). GVR_HRTF=n divides by n instead, GVR_HRTF=0 turns the filters
- * off. */
+ * The level: / 1024, twice the measured format. Against the stage menu's
+ * music, the start of Valley 1 in two Emusyne recordings (an emulator a
+ * player found matches console footage there) and ours at / 1024 agree
+ * within about half a decibel on the shots (90th and 99th percentiles of
+ * 50 ms levels, the loudest 50 ms, the peak); / 512 was 6-7 dB over. A
+ * console capture of another game (the Ninja Gaiden Black native port)
+ * also matched / 1024 (facts). GVR_HRTF=n divides by n instead,
+ * GVR_HRTF=0 turns the filters off. */
 static float hrtf_scale(void)
 {
     static float scale = -1.0f;
     if (scale < 0.0f) {
         const char *e = getenv("GVR_HRTF");
-        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 512.0f;
+        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 1024.0f;
         if (e)
             SDL_Log("dsound: GVR_HRTF: %s %g", scale > 0.0f ? "HRTF taps /" : "off,", scale);
     }

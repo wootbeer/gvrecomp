@@ -72,12 +72,17 @@ default.xbe's (the only one recognised).
   table is a head: the near ear louder in every band, 2-4 dB more below
   500 Hz and up to 25 dB above 8 kHz at 90 degrees, the treble falling
   behind (8-20 kHz 15 dB lower at 180 than ahead). Read as plain sign and
-  magnitude the near ear had less bass than the far one. Level: that port
-  matched a capture of a console with taps / 1024 and the 3D bins at full
-  level (the format's / 2048 was 7 dB short); our chain gives the 3D bins
-  half (dsp_chain.py: bin 6 -> FL 0.5, C 0.5, LFE 0.5, BL 0.25), so / 512
-  here. Orta Recomp's listening test (/ 512 linear, full level) is about
-  6 dB under that, the same side. GunValkyrie links no SetMixBinHeadroom:
+  magnitude the near ear had less bass than the far one. Level / 1024:
+  measured against the stage menu's music in the same recording, the
+  start of Valley 1 in two Emusyne recordings (an emulator the issue 11
+  reporter found matches console footage there) gives shots at +4.1/+4.8
+  (90th percentile of 50 ms levels), +5.7/+7.0 (99th), +7.1/+8.2 (loudest
+  50 ms), peaks +16.7/+17.5 dB; ours at / 1024 +4.0, +6.4, +8.0, +16.3, at
+  / 512 +11.0, +13.6, +14.2, +23.2. The Ninja Gaiden Black native port
+  matched a capture of a console at / 1024 too (the format's / 2048 was
+  7 dB short), though there the 3D bins reach the speakers at full level
+  and here at half (dsp_chain.py: bin 6 -> FL 0.5, C 0.5, LFE 0.5,
+  BL 0.25); why both land on / 1024 is open. GunValkyrie links no SetMixBinHeadroom:
   the start-up's 1 on bins 0-30 (0x001934CE calls 0x0019301C per bin)
   stays. The table holds no other filter (0x00199348 is the
   straight-ahead pair again, for one mode).
