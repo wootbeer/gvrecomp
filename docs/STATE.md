@@ -100,8 +100,8 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    120 Hz; its ROM coefficients unknown, `tools/lfe_filter.py`).
    3D: the game's own full HRTF (XDK 4134: azimuth only, filters at
    0x001981F8, its own distance curve; facts), Orta's mixer path; taps
-   in the chip's minifloat format (measured), / 1024 (matches Emusyne's
-   shots against the menu music, facts). The chip's 8-point resampler,
+   in the chip's minifloat format (measured), / 2048 (the format's own;
+   Emusyne within 1.1 dB, facts). The chip's 8-point resampler,
    32-sample gain and HRTF glides, attenuation curve and pitch rounding
    (measured); DirectSound's 600 mB default headroom on 2D buffers.
    Shared with Orta, JSRF, Mad Dash.

@@ -72,17 +72,20 @@ default.xbe's (the only one recognised).
   table is a head: the near ear louder in every band, 2-4 dB more below
   500 Hz and up to 25 dB above 8 kHz at 90 degrees, the treble falling
   behind (8-20 kHz 15 dB lower at 180 than ahead). Read as plain sign and
-  magnitude the near ear had less bass than the far one. Level / 1024:
-  measured against the stage menu's music in the same recording, the
-  start of Valley 1 in two Emusyne recordings (an emulator the issue 11
-  reporter found matches console footage there) gives shots at +4.1/+4.8
-  (90th percentile of 50 ms levels), +5.7/+7.0 (99th), +7.1/+8.2 (loudest
-  50 ms), peaks +16.7/+17.5 dB; ours at / 1024 +4.0, +6.4, +8.0, +16.3, at
-  / 512 +11.0, +13.6, +14.2, +23.2. The Ninja Gaiden Black native port
-  matched a capture of a console at / 1024 too (the format's / 2048 was
-  7 dB short), though there the 3D bins reach the speakers at full level
-  and here at half (dsp_chain.py: bin 6 -> FL 0.5, C 0.5, LFE 0.5,
-  BL 0.25); why both land on / 1024 is open. GunValkyrie links no SetMixBinHeadroom:
+  magnitude the near ear had less bass than the far one. Level / 2048,
+  the format's own: the 3D bins reach the speakers at half level here
+  (dsp_chain.py: bin 6 -> FL 0.5, C 0.5, LFE 0.5, BL 0.25) and nothing else
+  scales them. Against Emusyne (an emulator the issue 11 reporter found
+  matches console footage of Valley 1), aligned on the stage menu's music
+  (ours within 0.1 dB of it once 2D sounds got their default headroom),
+  the player's shots at the start of Valley 1 were 4.9 dB over at / 1024
+  (50, 200 and 400 ms windows alike; each recording's shots within about
+  0.5 dB of each other), the mission's opening about 5 dB: / 2048 is 1.1 dB
+  under, inside the 1.7 dB two Emusyne recordings' menu music differs by.
+  An earlier fit of / 1024 measured against menu music 5 dB too loud. The
+  Ninja Gaiden Black native port first matched a console at / 1024, then
+  went back to / 2048: its DSP program's effects 0-3 double the 3D bins,
+  which GunValkyrie's does not. GunValkyrie links no SetMixBinHeadroom:
   the start-up's 1 on bins 0-30 (0x001934CE calls 0x0019301C per bin)
   stays. The table holds no other filter (0x00199348 is the
   straight-ahead pair again, for one mode).

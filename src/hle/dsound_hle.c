@@ -454,20 +454,24 @@ static float share_gain(float share)
  * tap is a minifloat, sign, 3 bits of exponent and 4 of mantissa, m or
  * (16 + m) << (e - 1) in 2048ths (0x7F = 31/32), as measured on retail
  * hardware (Ryzee119's xbox-apu-hrtf, the probes behind hakuX-lr; facts).
- * The level: / 1024, twice the measured format. Against the stage menu's
- * music, the start of Valley 1 in two Emusyne recordings (an emulator a
- * player found matches console footage there) and ours at / 1024 agree
- * within about half a decibel on the shots (90th and 99th percentiles of
- * 50 ms levels, the loudest 50 ms, the peak); / 512 was 6-7 dB over. A
- * console capture of another game (the Ninja Gaiden Black native port)
- * also matched / 1024 (facts). GVR_HRTF=n divides by n instead,
+ * The level: / 2048, the format's own, with nothing added: GunValkyrie's
+ * effects chain sends the 3D bins to the speakers at half level (facts,
+ * dsp_chain.py), which the mixer does. Checked against Emusyne (an
+ * emulator a player found matches console footage of Valley 1): with the
+ * menu music matched to 0.1 dB, the player's shots were 4.9 dB over at
+ * / 1024, so / 2048 is 1.1 dB under, inside the 1.7 dB two Emusyne
+ * recordings differ by. (An earlier / 1024 fit was against menu music 5 dB
+ * too loud: it is a 2D sound and lacked DirectSound's 600 mB headroom.
+ * The Ninja Gaiden Black native port went back to / 2048 too: there the
+ * 6 dB it had missed is that game's DSP program doubling the 3D bins.)
+ * GVR_HRTF=n divides by n instead,
  * GVR_HRTF=0 turns the filters off. */
 static float hrtf_scale(void)
 {
     static float scale = -1.0f;
     if (scale < 0.0f) {
         const char *e = getenv("GVR_HRTF");
-        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 1024.0f;
+        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 2048.0f;
         if (e)
             SDL_Log("dsound: GVR_HRTF: %s %g", scale > 0.0f ? "HRTF taps /" : "off,", scale);
     }
