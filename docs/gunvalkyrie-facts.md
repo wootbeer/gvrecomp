@@ -95,6 +95,18 @@ default.xbe's (the only one recognised).
   100), 0xFFF), and the chip's curve is straight lines between whole
   decibels through round(4095 * 10^(-k / 20)) in 1/16384, from 48 dB a
   line to silence at 63 dB. All three are in mixer.c.
+- A voice's pitch: XAudioCalculatePitch (0x00190215 -> 0x001935C1) is
+  round(4096 * log2(hz * (1 / 48000.0f))), and the chip steps a 16.16
+  cursor by 2^(pitch / 4096): ours rounds the rate the same way. The
+  HRTF taps and delay glide over the 32-sample frame like the gains.
+- A buffer's default headroom (0x00191671, from the set-up 0x00191999):
+  0 with flags 0x10 (3D) or 0x82000, else 600 mB, taken off the volume.
+  The game sets 0 after making each of its stereo streams (flags
+  0x400a0), so only its 79 mono 2D sounds keep the 600 (6 dB down).
+- The per-voice I3DL2 filter (0x00193EFA mode 3, coefficients from
+  0x00196F43) is a first-order low-pass from the HF levels and is off
+  when they are 0: in GunValkyrie the mission's room HF and every
+  SetI3DL2Source are 0, so no voice is filtered.
 - Reverb: SetI3DL2Listener twice, at the title (room -1000, room HF -6000,
   decay 0.17 s: next to none) and at the mission (room -1200, decay 1.65 s,
   reflections -1363, reverb -1153). Only the 3D sounds (shots, enemies,

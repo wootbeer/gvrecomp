@@ -64,6 +64,11 @@ typedef struct voice {
     bool           hrtf;
     float          hrtf_front, hrtf_back;            /* 5.1: the front and back pairs' gains */
     float          hrtf_h[2][GVR_HRTF_TAPS];
+    /* As the chip does, latched at each 32-sample frame and glided across
+     * it like the gains: the taps and the delays. */
+    float          hrtf_from[2][GVR_HRTF_TAPS], hrtf_to[2][GVR_HRTF_TAPS];
+    float          delay_from[2], delay_to[2];
+    float          ramp_t;                           /* this sample's place in the glide */
     float          hrtf_x[2][GVR_HRTF_TAPS];         /* each ear's input, newest first */
     float          direct, room;        /* I3DL2 source levels, linear */
     float          dist;                /* 3D distance gain, linear */
@@ -156,12 +161,19 @@ static void ramp_frame(voice *v)
     }
     memcpy(v->from, v->to, sizeof v->from);
     memcpy(v->to, v->target, sizeof v->to);
+    if (v->hrtf) {
+        memcpy(v->hrtf_from, v->hrtf_to, sizeof v->hrtf_from);
+        memcpy(v->hrtf_to, v->hrtf_h, sizeof v->hrtf_to);
+        memcpy(v->delay_from, v->delay_to, sizeof v->delay_from);
+        memcpy(v->delay_to, v->ear_delay, sizeof v->delay_to);
+    }
 }
 
 /* The routes' gains at a sample n (0..31) of the frame. */
 static void ramp_gains(voice *v, uint32_t n, float rg[2][COLUMNS])
 {
     float t = (float)(n + 1) / 32.0f;
+    v->ramp_t = t;
     for (int ch = 0; ch < v->desc.channels; ch++)
         for (int b = 0; b < COLUMNS; b++)
             rg[ch][b] = v->from[ch][b] + (v->to[ch][b] - v->from[ch][b]) * t;
@@ -236,9 +248,24 @@ static uint32_t frames_to_bytes(const voice *v, uint32_t frames)
     return frames * frame_bytes(v);
 }
 
+/* A rate in Hz as the chip plays it: DirectSound's XAudioCalculatePitch
+ * (0x00190215, 0x001935C1) makes it a pitch in 4096ths of an octave,
+ * 4096 log2(hz * (1 / 48000.0f)) rounded to nearest (0 at 48 kHz), and the
+ * voice processor steps 2^(pitch / 4096) frames a sample on a 16.16
+ * cursor. */
 static void update_step(voice *v, uint32_t hz)
 {
-    v->step = (double)(hz ? hz : v->desc.sample_rate) / GVR_MIX_RATE;
+    uint32_t rate = hz ? hz : v->desc.sample_rate;
+    double pitch;
+
+    if (rate == 48000 || !rate) {
+        v->step = rate ? 1.0 : 0.0;
+        return;
+    }
+    pitch = nearbyint(4096.0 * log2((double)rate * (double)(1.0f / 48000.0f)));
+    if (pitch > 8191.0) pitch = 8191.0;
+    if (pitch < -32767.0) pitch = -32767.0;
+    v->step = nearbyint(exp2(pitch / 4096.0) * 65536.0) / 65536.0;
 }
 
 /* ── Headphones: a spherical head ─────────────────────────────────────
@@ -275,19 +302,22 @@ static void ears_process(voice *v, float s, float e[2])
         float d = v->ear_delay_now[ear], t = v->ear_delay[ear], x, y;
         uint32_t i;
         float f;
-        /* Glide to a new delay (a jump clicks): under 0.1 sample a sample. */
-        d += t - d > 0.05f ? 0.05f : t - d < -0.05f ? -0.05f : t - d;
+        if (v->hrtf)        /* the chip's: across the 32-sample frame */
+            d = v->delay_from[ear] + (v->delay_to[ear] - v->delay_from[ear]) * v->ramp_t;
+        else                /* the model head: under 0.1 sample a sample (a jump clicks) */
+            d += t - d > 0.05f ? 0.05f : t - d < -0.05f ? -0.05f : t - d;
         v->ear_delay_now[ear] = d;
         i = (uint32_t)d;
         f = d - (float)i;
         x = v->ear_line[(v->ear_pos - i) & 63];
         x += (v->ear_line[(v->ear_pos - i - 1) & 63] - x) * f;
         if (v->hrtf) {
-            float *h = v->hrtf_h[ear], *in = v->hrtf_x[ear], acc = 0.0f;
+            const float *h0 = v->hrtf_from[ear], *h1 = v->hrtf_to[ear];
+            float *in = v->hrtf_x[ear], acc = 0.0f, rt = v->ramp_t;
             memmove(in + 1, in, sizeof(float) * (GVR_HRTF_TAPS - 1));
             in[0] = x;
             for (int k = 0; k < GVR_HRTF_TAPS; k++)
-                acc += h[k] * in[k];
+                acc += (h0[k] + (h1[k] - h0[k]) * rt) * in[k];
             e[ear] = acc;
             continue;
         }
@@ -1224,9 +1254,13 @@ static void set_hrtf(voice *v, float gain, float h[2][GVR_HRTF_TAPS], const floa
         update_gains(v);
         return;
     }
-    if (!v->ears || !v->hrtf) {     /* start at the delays, not gliding from 0 */
+    if (!v->ears || !v->hrtf) {     /* start at the filters and delays, not gliding from 0 */
         v->ear_delay_now[0] = delay[0];
         v->ear_delay_now[1] = delay[1];
+        memcpy(v->delay_from, delay, sizeof v->delay_from);
+        memcpy(v->delay_to, delay, sizeof v->delay_to);
+        memcpy(v->hrtf_from, h, sizeof v->hrtf_from);
+        memcpy(v->hrtf_to, h, sizeof v->hrtf_to);
     }
     v->ears = v->hrtf = true;
     v->ear_delay[0] = delay[0];

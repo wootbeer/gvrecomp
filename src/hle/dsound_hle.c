@@ -223,6 +223,12 @@ void sub_00191B9D(void)
     obj = guest_alloc(OBJ_SIZE);
     if (!id || !obj)
         RETURN(16, DSERR_OUTOFMEMORY);
+    /* DirectSound's default headroom (0x00191671, from the buffer set-up
+     * 0x00191999): 0 for a 3D buffer (0x10) or flags 0x82000, else 600 mB.
+     * The game sets 0 on its stereo streams itself; its mono 2D sounds
+     * keep the 600, 6 dB under their volume. */
+    if (!(flags & 0x82000) && !(flags & 0x10))
+        gvr_voice_set_headroom(id, 600);
     MEM32(obj + OBJ_TAG) = TAG_BUFFER;
     if (id < MAX_3D) {
         memset(&src3d[id], 0, sizeof src3d[id]);

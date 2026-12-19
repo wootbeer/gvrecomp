@@ -101,8 +101,10 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    3D: the game's own full HRTF (XDK 4134: azimuth only, filters at
    0x001981F8, its own distance curve; facts), Orta's mixer path; taps
    in the chip's minifloat format (measured), / 1024 (matches Emusyne's
-   shots against the menu music, facts). The chip's 8-point resampler, 32-sample gain glides and
-   attenuation curve (measured). Shared with Orta, JSRF, Mad Dash.
+   shots against the menu music, facts). The chip's 8-point resampler,
+   32-sample gain and HRTF glides, attenuation curve and pitch rounding
+   (measured); DirectSound's 600 mB default headroom on 2D buffers.
+   Shared with Orta, JSRF, Mad Dash.
 
 ## Testing
 

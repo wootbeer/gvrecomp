@@ -27,6 +27,9 @@
   volume changes, it now fades to the new level over a fraction of a
   millisecond, as the Xbox's sound chip does, instead of jumping, and
   very quiet sounds fade out the way the chip's own volume curve does.
+- **Menu and other non-3D sound effects are at the Xbox's level.** The
+  Xbox's sound library plays these 6 dB under their set volume unless the
+  game says otherwise; they were too loud here before. Music is unchanged.
 - **The echo (reverb) is now the Xbox's own** (issue 11). It used to be our
   own reverb built from the standard's description. Now it is the reverb the
   Xbox's sound chip ran, rebuilt from the game's own sound files, and it
