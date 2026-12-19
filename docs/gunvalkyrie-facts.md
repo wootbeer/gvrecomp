@@ -166,6 +166,12 @@ default.xbe's (the only one recognised).
   given), both on the front pair, and mono 3D sounds on the 3D default;
   SetMixBinVolumes only ever names the bins a buffer feeds. No 4- or
   6-channel buffers, no effect sends.
+  IDirectSoundBuffer_Stop (0x00190B38) cuts a voice at once:
+  CMcpxBuffer_Stop (0x00195093) with no flags skips the envelope path and
+  0x00194510 writes the APU's VOICE_OFF (0xFE820128), not VOICE_RELEASE.
+  The CRI player stops the intro's music stream mid-level when the title
+  screen comes up and starts the title music on the same buffer about a
+  frame later: a click and ~10 ms of silence, from the game.
 - The EP's program (0x00197FFF builds its image, plain DSP56300 words):
   a loader at P 0 (0x0028D980), a DMA routine at P 0x180 (0x0028DCA0) and
   six overlays loaded at P 0x300 on demand, the AC-3 encoder's stages
