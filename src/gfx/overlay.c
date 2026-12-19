@@ -1257,7 +1257,7 @@ static const char *help_of(int item)
     }
     case ITEM_HRTF:
         if (gvr_settings_get()->hrtf)
-            return "3D Filter";
+            return "The Xbox's own 3D sound filters.";
         return gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND ? "Panned around the speakers." : "A plain left/right pan.";
     case ITEM_VSH:    return "GPU is faster.";
     case ITEM_FVF:    return "GPU is faster.";

@@ -295,9 +295,10 @@ static void update_gains(voice *v)
             float g = db100_to_gain(v->desc.bins[i].volume) * side_gain(v, bin) * v->direct;
             v->gain[ch][bin] = g * v->hrtf_front;
             v->gain[ch][bin == GVR_BIN_FRONT_LEFT ? GVR_BIN_BACK_LEFT : GVR_BIN_BACK_RIGHT] = g * v->hrtf_back;
-        } else if (bin < GVR_BIN_SPEAKERS && v->hrtf && v->hrtf_back > 0.0f && corners &&
+        } else if (bin < GVR_BIN_SPEAKERS && v->hrtf && corners &&
                    (bin == GVR_BIN_BACK_LEFT || bin == GVR_BIN_BACK_RIGHT)) {
-            /* HRTF on 5.1: the back corners are fed by the front ones (above) */
+            /* HRTF: the back corners take the back share, through the
+             * front ones (above); none when it is all front */
         } else if (bin < GVR_BIN_SPEAKERS && fronts && bin != GVR_BIN_FRONT_LEFT && bin != GVR_BIN_FRONT_RIGHT) {
             /* stereo: the front pair only (above) */
         } else if (bin < GVR_BIN_SPEAKERS)

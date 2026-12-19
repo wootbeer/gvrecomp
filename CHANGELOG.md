@@ -10,6 +10,15 @@
 
 ### Changed
 
+- **3D sound now uses the Xbox's own filters** (Settings, Sound, 3D sound,
+  on by default). Before, that setting did nothing here and 3D sounds
+  were only panned left and right. Now each enemy, shot and explosion
+  goes through the same direction filters the Xbox used, read from the
+  game itself, so you can hear where sounds come from, in front or
+  behind. On 5.1 they also move between the front and back speakers as
+  on the Xbox. How quickly sounds fade with distance now follows the
+  game's own sound library too: close sounds stay at full volume a
+  little longer.
 - **The echo (reverb) is now the Xbox's own** (issue 11). It used to be our
   own reverb built from the standard's description. Now it is the reverb the
   Xbox's sound chip ran, rebuilt from the game's own sound files, and it

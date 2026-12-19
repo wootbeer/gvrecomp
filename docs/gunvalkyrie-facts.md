@@ -42,6 +42,26 @@ default.xbe's (the only one recognised).
   from its object's +0x7A8 to IDirectSound_SetPosition every frame; 0,0,0
   on the menus). Each 3D buffer gets SetRolloffFactor 0.1 (its own, not
   the listener's); the player's shots are about 4 units from the camera.
+  It never sets velocities (none in a run to a mission) and links no
+  SetMin/MaxDistance, SetMode, cone or distance/Doppler factor functions.
+- 3D algorithm: DirectSoundUseFullHRTF (0x001901F6, at sound start-up)
+  installs XDK 4134's full HRTF functions (CHRTFSource_SetFullHRTF5Channel
+  0x00190127 fills the table at 0x001994D8): position less the listener's
+  (0x001920AA; head-relative as it is, but still on the listener's axes);
+  azimuth (0x001920F6) from the distances ahead f and right x, 45|x|/|f|
+  when |f| > |x| else 90 - 45|f|/|x|, 180 less it behind, negative left
+  (no elevation: it is set 0); distance volume (0x001921C7, rolloff the
+  listener's times the buffer's): 0 within min, between min and max
+  -2000 log10 (d / min x rolloff) (0 while under 1), from max on
+  -2000 log10 ((max / min - 1) rolloff + 1); 5.1 only (listener byte
+  +0x10), the back pair's power share |az| / 90 - 0.5 held to 0..1,
+  towards 0.5 by half the distance under half a unit (0x0019223C, 1000
+  log10 of each share; else front 0, back -10000); Doppler (0x001922FB,
+  342 units/s). The filter pair (0x00192399): |az| + 1.5 truncated, down
+  to a multiple of 3, on 5.1 folded to the front above 90; 61 pairs of
+  32-byte entries at 0x001981F8, 180 degrees first; 31 sign-magnitude taps
+  and, in the first entry (the far ear, by the azimuth's sign), the delay
+  in samples at byte 31 (Orta's layout, without its elevation index).
 - Reverb: SetI3DL2Listener twice, at the title (room -1000, room HF -6000,
   decay 0.17 s: next to none) and at the mission (room -1200, decay 1.65 s,
   reflections -1363, reverb -1153). Only the 3D sounds (shots, enemies,
