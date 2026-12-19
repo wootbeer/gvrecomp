@@ -441,22 +441,25 @@ static float share_gain(float share)
  * pairs of 32-byte entries at 0x001981F8, by 3 degrees from 180 (first)
  * to 0. |az| + 1.5 truncated, then to a multiple of 3 below; on 5.1 a
  * sound behind is folded onto the front (the speaker pairs place it). An
- * entry is 31 sign-magnitude taps, newest sample first; the pair's first
- * entry is the ear away from the sound, its byte 31 the delay in 48 kHz
- * samples (the same layout as Orta's). DirectSound (0x00193DFD) sends the
- * bytes to the APU as they are (methods 0x400-0x43C), so they are the
- * chip's own format; its scale is not in the game. / 256: the pairs are
- * power-normalized to about 256 / sqrt 2 per ear at every azimuth, an
- * equal-power pan at that scale, and Orta Recomp's listening test against
- * a console chose / 512 with its 3D voices on the speaker bins, without
- * the half level the effects chain gives the 3D bins here (facts).
- * GVR_HRTF=n divides by n instead, GVR_HRTF=0 turns the filters off. */
+ * entry is 31 taps, newest sample first; the pair's first entry is the ear
+ * away from the sound, its byte 31 the delay in 48 kHz samples (the same
+ * layout as Orta's). DirectSound (0x00193DFD) sends the bytes to the APU
+ * as they are (methods 0x400-0x43C), so they are the chip's own format: a
+ * tap is a minifloat, sign, 3 bits of exponent and 4 of mantissa, m or
+ * (16 + m) << (e - 1) in 2048ths (0x7F = 31/32), as measured on retail
+ * hardware (Ryzee119's xbox-apu-hrtf, the probes behind hakuX-lr; facts).
+ * The level: / 512 here, 4 times the measured format. The effects chain
+ * passes the 3D bins at half level (mixer.c chain()); a capture of a
+ * console (the Ninja Gaiden Black native port) matched / 1024 with the 3D
+ * bins at full level, and Orta Recomp's listening test came out between
+ * (facts). GVR_HRTF=n divides by n instead, GVR_HRTF=0 turns the filters
+ * off. */
 static float hrtf_scale(void)
 {
     static float scale = -1.0f;
     if (scale < 0.0f) {
         const char *e = getenv("GVR_HRTF");
-        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 256.0f;
+        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 512.0f;
         if (e)
             SDL_Log("dsound: GVR_HRTF: %s %g", scale > 0.0f ? "HRTF taps /" : "off,", scale);
     }
@@ -479,7 +482,9 @@ static void hrtf_filters(float az, bool surround, float scale, float h[2][GVR_HR
         uint32_t ent = pair + 32u * (uint32_t)k;
         for (int i = 0; i < GVR_HRTF_TAPS; i++) {
             uint8_t b = MEM8(ent + (uint32_t)i);
-            h[ear][i] = (float)(b & 0x80 ? -(int)(b & 0x7F) : (int)b) / scale;
+            int e = (b >> 4) & 7, m = b & 15;
+            float v = (float)(e ? (16 + m) << (e - 1) : m) / scale;
+            h[ear][i] = b & 0x80 ? -v : v;
         }
         delay[ear] = k == 0 ? (float)(MEM8(pair + 31u) & 0x7F) : 0.0f;
     }

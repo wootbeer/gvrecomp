@@ -26,6 +26,7 @@
 #define BLOCK_FRAMES   256
 #define XADPCM_BLOCK   36      /* bytes per channel per block */
 #define MAX_PACKETS    64
+#define RING           32      /* the interpolator's window, frames (a power of 2) */
 /* Mixing columns: mixbins 0-10, the speaker bins, the 3D bins and the
  * reverb send. */
 #define SEND           GVR_BIN_I3DL2
@@ -70,7 +71,18 @@ typedef struct voice {
     float          gain[2][COLUMNS];
     /* ADPCM: the last decoded block, both channels */
     int32_t        cached_block;
+    uint32_t       cached_data;
     int16_t        cache[2][72];
+    /* The interpolator's window: the voice's frames in the order it plays
+     * them (loop laps and packets joined), numbered from abase = frame 0 of
+     * the buffer's current lap or the head packet. Frames [rlo, ra) are in
+     * the ring; the reader is at frame rd_f of the buffer, or of packet
+     * rd_q after the head. */
+    float          ring[2][RING];
+    int64_t        abase, rlo, ra;
+    uint32_t       rd_f;
+    int            rd_q;
+    bool           rd_reset;
     /* Packet queue (streams): the head packet is desc.data/desc.bytes. */
     bool           queued;
     packet         q[MAX_PACKETS];
@@ -80,6 +92,14 @@ typedef struct voice {
 } voice;
 
 static voice voices[MAX_VOICES];
+
+/* The voice processor's resampler: an eight-point Lagrange interpolator,
+ * frames -3..+4 around a 16.16 cursor, its weights tabled for 256 steps of
+ * the fraction and rounded to 1/65536, blended between adjacent steps; a
+ * whole frame is taken as it is. Measured on retail hardware (the probes
+ * behind hakuX-lr's resample.c and xemu pull request 3105, as summed up by
+ * the Ninja Gaiden Black native port; facts only). */
+static float lagrange[257][8];
 static SDL_Mutex *lock;
 static SDL_AudioStream *stream;
 static int out_channels = 2;        /* 2, or 6 for 5.1 */
@@ -124,13 +144,16 @@ static uint32_t frame_bytes(const voice *v)
     return (v->desc.format == GVR_FMT_PCM8 ? 1 : 2) * (uint32_t)v->desc.channels;
 }
 
+static uint32_t frames_of(const voice *v, uint32_t bytes)
+{
+    if (v->desc.format == GVR_FMT_XADPCM)
+        return bytes / (XADPCM_BLOCK * (uint32_t)v->desc.channels) * spb(v);
+    return bytes / frame_bytes(v);
+}
+
 static uint32_t total_frames(const voice *v)
 {
-    if (!v->desc.data)
-        return 0;
-    if (v->desc.format == GVR_FMT_XADPCM)
-        return v->desc.bytes / (XADPCM_BLOCK * (uint32_t)v->desc.channels) * spb(v);
-    return v->desc.bytes / frame_bytes(v);
+    return v->desc.data ? frames_of(v, v->desc.bytes) : 0;
 }
 
 static uint32_t bytes_to_frames(const voice *v, uint32_t bytes)
@@ -349,10 +372,10 @@ static const int16_t ima_steps[89] = {
 };
 static const int8_t ima_index[16] = { -1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8 };
 
-static void decode_block(voice *v, uint32_t block)
+static void decode_block(voice *v, uint32_t data, uint32_t block)
 {
     int chs = v->desc.channels;
-    const uint8_t *b = guest(v->desc.data + block * XADPCM_BLOCK * (uint32_t)chs);
+    const uint8_t *b = guest(data + block * XADPCM_BLOCK * (uint32_t)chs);
     uint32_t n = spb(v);
 
     for (int ch = 0; ch < chs; ch++) {
@@ -384,25 +407,107 @@ static void decode_block(voice *v, uint32_t block)
         }
     }
     v->cached_block = (int32_t)block;
+    v->cached_data = data;
 }
 
-static float sample_at(voice *v, int ch, uint32_t frame)
+static float sample_at(voice *v, uint32_t data, int ch, uint32_t frame)
 {
     switch (v->desc.format) {
     case GVR_FMT_PCM8:
-        return ((float)guest(v->desc.data)[frame * v->desc.channels + ch] - 128.0f) / 128.0f;
+        return ((float)guest(data)[frame * v->desc.channels + ch] - 128.0f) / 128.0f;
     case GVR_FMT_PCM16: {
-        const uint8_t *p = guest(v->desc.data) + (frame * v->desc.channels + ch) * 2;
+        const uint8_t *p = guest(data) + (frame * v->desc.channels + ch) * 2;
         return (float)(int16_t)(p[0] | p[1] << 8) / 32768.0f;
     }
     case GVR_FMT_XADPCM: {
         uint32_t block = frame / spb(v);
-        if ((int32_t)block != v->cached_block)
-            decode_block(v, block);
+        if ((int32_t)block != v->cached_block || data != v->cached_data)
+            decode_block(v, data, block);
         return (float)v->cache[ch][frame % spb(v)] / 32768.0f;
     }
     }
     return 0.0f;
+}
+
+/* The next frame the voice plays after the reader's: false at the end of
+ * a buffer that does not loop, or of the packets queued so far. */
+static bool read_frame(voice *v, float f[2])
+{
+    uint32_t data, n;
+
+    if (v->queued) {
+        for (;;) {
+            const packet *p;
+            if (v->rd_q >= v->q_count)
+                return false;
+            p = &v->q[(v->q_head + v->rd_q) % MAX_PACKETS];
+            n = frames_of(v, p->bytes);
+            if (v->rd_f < n) {
+                data = p->addr;
+                break;
+            }
+            v->rd_q++;
+            v->rd_f = 0;
+        }
+    } else {
+        uint32_t total = total_frames(v), ls, le;
+        ls = v->looping ? v->loop_start : 0;
+        le = (v->looping && v->loop_len) ? v->loop_start + v->loop_len : total;
+        if (le > total) le = total;
+        if (ls >= le) ls = 0;
+        if (v->rd_f >= le) {
+            if (!v->looping || ls >= le)
+                return false;
+            v->rd_f = ls;
+        }
+        data = v->desc.data;
+    }
+    for (int ch = 0; ch < v->desc.channels; ch++)
+        f[ch] = sample_at(v, data, ch, v->rd_f);
+    v->rd_f++;
+    return true;
+}
+
+static float ring_at(const voice *v, int ch, int64_t a)
+{
+    return a >= v->rlo && a < v->ra ? v->ring[ch][a & (RING - 1)] : 0.0f;
+}
+
+/* The voice's channel ch at its cursor (frame pos of the buffer's lap or
+ * the head packet), through the interpolator. */
+static float interp(voice *v, int ch, double pos)
+{
+    uint32_t f0 = (uint32_t)pos;
+    uint32_t frac = (uint32_t)((pos - (double)f0) * 65536.0);
+    int64_t a = v->abase + f0;
+    const float *w0, *w1;
+    float t, acc = 0.0f;
+
+    if (v->rd_reset) {      /* a new start: no frames before it */
+        v->abase = 0;
+        v->rlo = v->ra = a = f0;
+        v->rd_f = f0;
+        v->rd_q = 0;
+        v->rd_reset = false;
+    }
+    while (v->ra <= a + 4) {
+        float f[2];
+        if (!read_frame(v, f))
+            break;
+        for (int c = 0; c < v->desc.channels; c++)
+            v->ring[c][v->ra & (RING - 1)] = f[c];
+        v->ra++;
+        if (v->ra - v->rlo > RING)
+            v->rlo = v->ra - RING;
+    }
+    if (!frac)
+        return ring_at(v, ch, a);
+    w0 = lagrange[frac >> 8];
+    w1 = lagrange[(frac >> 8) + 1];
+    t = (float)(frac & 255) / 256.0f;
+    for (int k = 0; k < 8; k++)
+        acc += (w0[k] + (w1[k] - w0[k]) * t) * ring_at(v, ch, a + k - 3);
+    return acc;
 }
 
 /* ── Mixing ───────────────────────────────────────────────────────────── */
@@ -424,6 +529,11 @@ static void pop_head(voice *v, bool flushed)
 {
     packet p = v->q[v->q_head];
 
+    v->abase += frames_of(v, p.bytes);
+    if (v->rd_q > 0)
+        v->rd_q--;
+    else
+        v->rd_reset = true;
     v->q_head = (v->q_head + 1) % MAX_PACKETS;
     v->q_count--;
     load_head(v);
@@ -432,15 +542,14 @@ static void pop_head(voice *v, bool flushed)
 }
 
 /* A packet-queue voice: play the head packet, moving to the next one at its
- * end without a gap (the fraction of a frame carries over). Interpolation
- * does not look across a packet boundary. */
+ * end without a gap (the fraction of a frame carries over); the
+ * interpolator reads on into the packets queued after it. */
 static void mix_queue(voice *v, float bins[][COLUMNS], int frames)
 {
     float g = v->volume * v->headroom;
 
     for (int i = 0; i < frames; i++) {
-        uint32_t total, f0, f1;
-        float t;
+        uint32_t total;
 
         while (v->q_count && v->pos >= (total = total_frames(v))) {
             v->pos -= total;
@@ -448,16 +557,11 @@ static void mix_queue(voice *v, float bins[][COLUMNS], int frames)
         }
         if (!v->q_count) {
             v->pos = 0;
+            v->rd_reset = true;
             return;
         }
-        total = total_frames(v);
-        f0 = (uint32_t)v->pos;
-        f1 = f0 + 1 < total ? f0 + 1 : f0;
-        t = (float)(v->pos - f0);
         for (int ch = 0; ch < v->desc.channels; ch++) {
-            float s = sample_at(v, ch, f0);
-            s += (sample_at(v, ch, f1) - s) * t;
-            s *= g;
+            float s = interp(v, ch, v->pos) * g;
             if (v->ears) {          /* headphones: through the head; the reverb send as is */
                 float e[2];
                 ears_process(v, s, e);
@@ -487,9 +591,6 @@ static void mix_voice(voice *v, float bins[][COLUMNS], int frames)
     if (ls >= le) ls = 0;
 
     for (int i = 0; i < frames; i++) {
-        uint32_t f0, f1;
-        float t;
-
         /* Wrap before taking this frame's sample, not instead of it:
          * skipping the frame left one silent output sample per lap of a
          * looping buffer, a click ~2.7 times a second under streamed music
@@ -500,18 +601,15 @@ static void mix_voice(voice *v, float bins[][COLUMNS], int frames)
                 return;
             }
             v->pos -= (le - ls);
-            if (v->pos < ls) v->pos = ls;
+            v->abase += le - ls;
+            if (v->pos < ls) {
+                v->pos = ls;
+                v->rd_reset = true;
+            }
         }
-        f0 = (uint32_t)v->pos;
-        f1 = f0 + 1;
-        t = (float)(v->pos - f0);
-        if (f1 >= le)
-            f1 = v->looping ? ls : f0;
 
         for (int ch = 0; ch < v->desc.channels; ch++) {
-            float s = sample_at(v, ch, f0);
-            s += (sample_at(v, ch, f1) - s) * t;
-            s *= g;
+            float s = interp(v, ch, v->pos) * g;
             if (v->ears) {          /* headphones: through the head; the reverb send as is */
                 float e[2];
                 ears_process(v, s, e);
@@ -634,11 +732,11 @@ static void mix_block(float *out, int frames, int chs)
                 mix_voice(&voices[i], bins, frames);
         }
 
-    /* The mixbins' headroom. DirectSound's start-up (0x002C3B2A fills the
-     * table, 0x002C67C6 writes it to the APU, 0x002C6304 per bin) gives
-     * mixbins 0-30 a headroom of 1, a shift right by one: every bin we mix
-     * (speakers 0-5, the I3DL2 send 10) is halved, -6.02 dB, before the
-     * reverb and the output. Orta never changes it. Missing, the whole mix
+    /* The mixbins' headroom. DirectSound's start-up (0x001934CE, through
+     * 0x0019301C per bin to APU method 0x200 + 4 * bin) gives mixbins 0-30
+     * a headroom of 1, a shift right by one: every bin we mix is halved,
+     * -6.02 dB, the HRTF's sends too (measured), before the reverb and the
+     * output. GunValkyrie links no SetMixBinHeadroom. Missing, the whole mix
      * was 6 dB hot and dense gunfire clipped hard. */
     for (int i = 0; i < frames; i++)
         for (int c = 0; c < COLUMNS; c++)
@@ -843,6 +941,14 @@ bool gvr_mixer_init(void)
     if (lock)
         return true;
     lock = SDL_CreateMutex();
+    for (int r = 0; r <= 256; r++)
+        for (int k = -3; k <= 4; k++) {
+            double w = 1.0;
+            for (int j = -3; j <= 4; j++)
+                if (j != k)
+                    w *= (r / 256.0 - j) / (double)(k - j);
+            lagrange[r][k + 3] = (float)(floor(w * 65536.0 + 0.5) / 65536.0);
+        }
     stats = st && *st && *st != '0';
     out_channels = gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND ? 6 : 2;
     out_mono = gvr_settings_get()->audio_out == GVR_AUDIO_MONO;
@@ -896,6 +1002,7 @@ int gvr_voice_create(const gvr_voice_desc *desc)
             v->direct = v->room = 1.0f;
             v->dist = 1.0f;
             v->cached_block = -1;
+            v->rd_reset = true;
             update_step(v, 0);
             update_gains(v);
             id = i + 1;
@@ -935,12 +1042,12 @@ void gvr_mixer_drop_voices(void)
 
 void gvr_voice_set_data(int id, uint32_t addr, uint32_t bytes)
 {
-    WITH_VOICE(id, v->desc.data = addr; v->desc.bytes = bytes; v->pos = 0; v->cached_block = -1);
+    WITH_VOICE(id, v->desc.data = addr; v->desc.bytes = bytes; v->pos = 0; v->cached_block = -1; v->rd_reset = true);
 }
 
 void gvr_voice_play(int id, bool looping)
 {
-    WITH_VOICE(id, v->playing = true; v->looping = looping; v->paused = false);
+    WITH_VOICE(id, if (!v->playing) v->rd_reset = true; v->playing = true; v->looping = looping; v->paused = false);
 }
 
 void gvr_voice_stop(int id)
@@ -964,7 +1071,7 @@ bool gvr_voice_playing(int id, bool *looping)
 
 void gvr_voice_set_position(int id, uint32_t byte_offset)
 {
-    WITH_VOICE(id, v->pos = bytes_to_frames(v, byte_offset));
+    WITH_VOICE(id, v->pos = bytes_to_frames(v, byte_offset); v->rd_reset = true);
 }
 
 uint32_t gvr_voice_position(int id)
@@ -976,7 +1083,7 @@ uint32_t gvr_voice_position(int id)
 
 void gvr_voice_set_loop_region(int id, uint32_t start, uint32_t length)
 {
-    WITH_VOICE(id, v->loop_start = bytes_to_frames(v, start); v->loop_len = bytes_to_frames(v, length));
+    WITH_VOICE(id, v->loop_start = bytes_to_frames(v, start); v->loop_len = bytes_to_frames(v, length); v->rd_reset = true);
 }
 
 void gvr_voice_set_3d_distance(int id, float gain)
@@ -1155,6 +1262,7 @@ bool gvr_voice_queue(int id, uint32_t addr, uint32_t bytes, uint32_t tag)
         v->queued = true;
         if (v->q_count++ == 0) {
             v->pos = 0;
+            v->rd_reset = true;
             load_head(v);
         }
         ok = true;
@@ -1172,5 +1280,5 @@ int gvr_voice_queued(int id)
 
 void gvr_voice_flush(int id)
 {
-    WITH_VOICE(id, while (v->q_count) pop_head(v, true); v->pos = 0);
+    WITH_VOICE(id, while (v->q_count) pop_head(v, true); v->pos = 0; v->rd_reset = true);
 }

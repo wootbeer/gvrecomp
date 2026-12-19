@@ -64,16 +64,30 @@ default.xbe's (the only one recognised).
   in samples at byte 31 (Orta's layout, without its elevation index).
   DirectSound (0x00193DFD) writes the pair's bytes to the APU unchanged
   (methods 0x400-0x438 two taps per ear each, 0x43C tap 30 and the delay
-  as 6.9 fixed point, negated for the other side), so sign and magnitude
-  is the chip's own format: read so, the far ear is a smooth low-pass and
-  the taps change smoothly from one azimuth to the next (2.4 times less
-  than read as two's complement). The chip's scale is not in the game.
-  Every pair carries about the same power, sqrt of the two ears' summed
-  squares 264 on average (160-206 per ear): at / 256 an equal-power pan.
-  Orta Recomp chose / 512 against a console by ear with its 3D voices on
-  the speaker bins at full level; here they pass the chain's half level,
-  so the same loudness is / 256. We use / 256. The table holds no other
-  filter (0x00199348 is the straight-ahead pair again, for one mode).
+  as fixed point with 9 fraction bits, negated for the other side), so the
+  bytes are the chip's own format: a minifloat, sign, 3 bits of exponent
+  and 4 of mantissa, m or (16 + m) << (e - 1) in 2048ths, measured on
+  retail hardware (Ryzee119's xbox-apu-hrtf, and the probes behind
+  hakuX-lr cited by the Ninja Gaiden Black native port). Read so, the
+  table is a head: the near ear louder in every band, 2-4 dB more below
+  500 Hz and up to 25 dB above 8 kHz at 90 degrees, the treble falling
+  behind (8-20 kHz 15 dB lower at 180 than ahead). Read as plain sign and
+  magnitude the near ear had less bass than the far one. Level: that port
+  matched a capture of a console with taps / 1024 and the 3D bins at full
+  level (the format's / 2048 was 7 dB short); our chain gives the 3D bins
+  half (dsp_chain.py: bin 6 -> FL 0.5, C 0.5, LFE 0.5, BL 0.25), so / 512
+  here. Orta Recomp's listening test (/ 512 linear, full level) is about
+  6 dB under that, the same side. GunValkyrie links no SetMixBinHeadroom:
+  the start-up's 1 on bins 0-30 (0x001934CE calls 0x0019301C per bin)
+  stays. The table holds no other filter (0x00199348 is the
+  straight-ahead pair again, for one mode).
+- The voice processor's resampler (measured, same sources; xemu pull
+  request 3105): eight points, frames -3..+4 around a 16.16 cursor,
+  Lagrange weights for 256 steps of the fraction rounded to 1/65536,
+  blended between steps. Not yet ours: each route's gain glides over 32
+  samples to a new value (from 0 for a voice that starts), and the
+  measured attenuation curve (1/64 dB steps, straight lines between whole
+  decibels, -48 to -63 dB a line to silence).
 - Reverb: SetI3DL2Listener twice, at the title (room -1000, room HF -6000,
   decay 0.17 s: next to none) and at the mission (room -1200, decay 1.65 s,
   reflections -1363, reverb -1153). Only the 3D sounds (shots, enemies,

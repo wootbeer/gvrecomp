@@ -100,9 +100,9 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    120 Hz; its ROM coefficients unknown, `tools/lfe_filter.py`).
    3D: the game's own full HRTF (XDK 4134: azimuth only, filters at
    0x001981F8, its own distance curve; facts), Orta's mixer path; taps
-   / 256 (the chip's scale is not in the game: the filters' power and
-   Orta's test against a console both give it). Shared with Orta, JSRF,
-   Mad Dash.
+   in the chip's minifloat format (measured), / 512 from a console capture
+   (facts). Resampling: the chip's 8-point Lagrange. Left: gain glides
+   (32 samples) and the attenuation curve. Shared with Orta, JSRF, Mad Dash.
 
 ## Testing
 

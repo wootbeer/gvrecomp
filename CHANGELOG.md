@@ -19,6 +19,10 @@
   on the Xbox. How quickly sounds fade with distance now follows the
   game's own sound library too: close sounds stay at full volume a
   little longer.
+- **Sounds played at a different pitch are smoother** (most sound effects
+  and the music). Changing a sound's pitch now uses the same method as
+  the Xbox's sound chip, measured on real consoles, instead of a simpler
+  one that dulled the treble a little.
 - **The echo (reverb) is now the Xbox's own** (issue 11). It used to be our
   own reverb built from the standard's description. Now it is the reverb the
   Xbox's sound chip ran, rebuilt from the game's own sound files, and it
