@@ -122,6 +122,9 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   `x86_64-w64-mingw32-gcc -fsyntax-only` on the changed files (package
   gcc-mingw-w64-x86-64, the include paths from `build/dev/build.ninja`).
   `windows.h` defines `far`, `near` and other words as macros.
+- A patch edited in place (as 0023 was for v0.1.4) fails an existing
+  checkout at configure: reset it with `git -C external/xboxrecomp
+  checkout -- .` and `clean -fd`. Say so in the test or release steps.
 - Windows: build from a Developer PowerShell; `--log run.log`, not
   PowerShell redirection. F12 captures a frame, Ctrl+F11 dumps threads.
   `$env:GVR_REVERB=0` turns the reverb off for a run.
