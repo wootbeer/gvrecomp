@@ -102,7 +102,23 @@ default.xbe's (the only one recognised).
   15-21 dB under ours at 14-18 kHz. Nothing on the measured chip filters
   that voice; Emusyne's audio core (Xemu-Symphony) adds its own processing
   (binaural and reverb models, its own resampler), so we keep the chip's
-  path. A console recording of the stage menu would settle it. GunValkyrie links no SetMixBinHeadroom:
+  path. A console recording of the stage menu would settle it.
+  Xemu-Symphony itself (read for facts only) agrees on the minifloat
+  / 2048, the resampler and a 120 Hz 8th-order LFE filter (its own design
+  from the AC-3 standard, not the ROM's words). Its HRTF glide is a
+  one-pole guess (marked FIXME), its attenuation a smooth curve, and its
+  output stage skips the GP's own routing: 3D corners straight to the
+  speakers at a tuned 0.65, no back copy of the front pair. GunValkyrie's
+  image does copy it (dsp_chain.py, rechecked: bin 0 -> FL 1, BL 0.5), so
+  2D sounds fold to stereo 2.6 dB higher than there; Emusyne is no
+  reference for that or for 3D against 2D.
+  Rechecked against the recompiled DirectSound: distance (0x001921C7,
+  0x00191F28: -2000 log10, truncated), shares (0x0019223C, 0x00191F57:
+  1000 log10, -10000 at 0) and the filter fold (0x00192399) match ours;
+  the shares and the fold are both gated on one listener byte (+0x10),
+  which our surround setting stands for. A mission run kept at most 11 buffers alive (2
+  of them 3D): the chip's 256 voices (64 3D) never run out.
+  GunValkyrie links no SetMixBinHeadroom:
   the start-up's 1 on bins 0-30 (0x001934CE calls 0x0019301C per bin)
   stays. The table holds no other filter (0x00199348 is the
   straight-ahead pair again, for one mode).
