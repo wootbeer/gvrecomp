@@ -42,8 +42,10 @@ default.xbe's (the only one recognised).
   from its object's +0x7A8 to IDirectSound_SetPosition every frame; 0,0,0
   on the menus). Each 3D buffer gets SetRolloffFactor 0.1 (its own, not
   the listener's); the player's shots are about 4 units from the camera.
-  It never sets velocities (none in a run to a mission) and links no
-  SetMin/MaxDistance, SetMode, cone or distance/Doppler factor functions.
+  It sets the listener's and each 3D buffer's velocity every frame, always
+  0, 0, 0 (8,838 and 639 calls in a run to a mission), so the Doppler
+  term is always 0; it links no SetMin/MaxDistance, SetMode, cone or
+  distance/Doppler factor functions.
 - 3D algorithm: DirectSoundUseFullHRTF (0x001901F6, at sound start-up)
   installs XDK 4134's full HRTF functions (CHRTFSource_SetFullHRTF5Channel
   0x00190127 fills the table at 0x001994D8): position less the listener's
@@ -59,9 +61,15 @@ default.xbe's (the only one recognised).
   log10 of each share; else front 0, back -10000); Doppler (0x001922FB,
   342 units/s). The filter pair (0x00192399): |az| + 1.5 truncated, down
   to a multiple of 3, on 5.1 folded to the front above 90; 61 pairs of
-  32-byte entries at 0x001981F8, 180 degrees first; 31 sign-magnitude taps
+  32-byte entries at 0x001981F8, 180 degrees first; 31 taps (minifloats, below)
   and, in the first entry (the far ear, by the azimuth's sign), the delay
-  in samples at byte 31 (Orta's layout, without its elevation index).
+  in samples at byte 31 (Orta's layout, without its elevation index). From those, the per-bin volumes (0x001938E5, unless the mode is
+  disabled): with dist the distance term plus the next one (its function,
+  0x00192239, is empty here), the 3D front bins 6-7 get the front share + the I3DL2 direct
+  level + dist, the back bins 8-9 the back share + direct + dist, the I3DL2
+  bin 10 the room level + dist, any other bin dist; each such sum held to
+  at most 0, added to the bin's volume and the buffer's volume less its
+  headroom, then (mB * 64) / 100 into the 1/64 dB register, at most 0xFFF.
   DirectSound (0x00193DFD) writes the pair's bytes to the APU unchanged
   (methods 0x400-0x438 two taps per ear each, 0x43C tap 30 and the delay
   as fixed point with 9 fraction bits, negated for the other side), so the

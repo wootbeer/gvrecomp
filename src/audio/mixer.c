@@ -357,9 +357,10 @@ static float side_gain(const voice *v, uint32_t bin)
 }
 
 /* The reverb send of a 3D voice takes its distance gain but not its pan:
- * DirectSound's per-bin volumes (Orta's 0x002C6E40) give the I3DL2 bin the
+ * DirectSound's per-bin volumes (0x001938E5) give the I3DL2 bin the
  * voice's distance attenuation plus its I3DL2 room level. (The room path's
- * own extra rolloff, flRoomRolloffFactor, is 0 wherever Orta sets it.) */
+ * own extra rolloff, flRoomRolloffFactor, is 0 in both of GunValkyrie's
+ * listener settings.) */
 /* A 3D voice's default mixbins are the 3D bins (6-9), each a corner of the
  * room: its pan, model head or HRTF works out a gain for each corner as for
  * the corner speaker, and the voice then feeds the 3D bin in its place, for
