@@ -26,6 +26,10 @@
   - 3D sounds (enemies, explosions) and the echo play partly from the
     center too, so on stereo they are less hard left or right than
     before. On 5.1 the subwoofer gets them as well.
+- **5.1: the subwoofer now only gets the deep bass**, below about 120 Hz,
+  as on the Xbox. The Xbox's 5.1 always went through its Dolby Digital
+  encoder, which filters the subwoofer channel this way; we now use the
+  same kind of filter.
 
 ## v0.1.3 (alpha)
 

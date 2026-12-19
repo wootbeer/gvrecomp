@@ -96,6 +96,8 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    mixer.c, `tools/dsp_chain.py`): 3D voices default to bins 6-9 as in
    DirectSound, which reach the speakers at half level (front pair into
    C too, all into LFE), and each back speaker takes half its front.
+   5.1's LFE is low-passed as the AC-3 encoder does (8th-order elliptic,
+   120 Hz; its ROM coefficients unknown, `tools/lfe_filter.py`).
    Shared with Orta, JSRF, Mad Dash.
 
 ## Testing

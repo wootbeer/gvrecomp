@@ -2,8 +2,9 @@
  * Software voice mixer. See mixer.h.
  *
  * Output: stereo or mono (the speaker bins folded as the Xbox's encoder
- * DSP folds them), or 5.1, the bins as they are: SDL's 5.1 order (FL, FR,
- * FC, LFE, BL, BR) is the Xbox's bin order.
+ * DSP folds them), or 5.1, the bins as they are (LFE low-passed as the
+ * Xbox's AC-3 encoder does): SDL's 5.1 order (FL, FR, FC, LFE, BL, BR) is
+ * the Xbox's bin order.
  *
  * Debugging switches (environment):
  *   GVR_AUDIO_DUMP=file.wav   record exactly what is mixed (float, the output's channels)
@@ -547,6 +548,42 @@ static void write_dump_header(void)
     SDL_SeekIO(dump, 0, SDL_IO_SEEK_END);
 }
 
+/* 5.1 on the Xbox is Dolby Digital only, and its AC-3 encoder (the EP
+ * DSP) low-passes the LFE channel before coding it: four cascaded
+ * direct-form-I biquads, switched on by DirectSound's parameter block
+ * (gunvalkyrie-facts.md). That is the AC-3 standard's encoder note, an 8th
+ * order elliptic filter at 120 Hz. Its coefficients are in the chip's ROM,
+ * not in the game, so the ripple and stop band are tools/lfe_filter.py's
+ * choice (0.1 dB, 80 dB): gain never above 0 dB. Double precision, as the
+ * EP keeps its own error feedback for this filter. */
+static const double lfe_sos[4][5] = {   /* b0, b1, b2, a1, a2 */
+    { 9.8971985107260412e-05, -0.00019703295573479039, 9.8971985107260439e-05, -1.9881104554205733, 0.98816170647140378 },
+    { 1, -1.9987465017111001, 1.0000000000000002, -1.9914324896130544, 0.99156229491165926 },
+    { 1, -1.9993629710349323, 1, -1.9953190989152105, 0.99553253533959918 },
+    { 1, -1.9995009059696862, 1.0000000000000002, -1.9984012638472823, 0.9986599224031254 },
+};
+static double lfe_state[4][4];          /* x1, x2, y1, y2 per section */
+
+static float lfe_lowpass(float in)
+{
+    double x = in;
+
+    for (int s = 0; s < 4; s++) {
+        const double *c = lfe_sos[s];
+        double *z = lfe_state[s];
+        double y = c[0] * x + c[1] * z[0] + c[2] * z[1] - c[3] * z[2] - c[4] * z[3];
+
+        if (fabs(y) < 1e-25)            /* -500 dB: never slow denormals in silence */
+            y = 0.0;
+        z[1] = z[0];
+        z[0] = x;
+        z[3] = z[2];
+        z[2] = y;
+        x = y;
+    }
+    return (float)x;
+}
+
 /* The rest of the DSP effects image, which the Xbox runs on the mixbins
  * every frame after the reverb: what it does to the speaker bins, measured
  * on its own code (tools/dsp_chain.py; gunvalkyrie-facts.md). The 3D bins
@@ -622,8 +659,10 @@ static void mix_block(float *out, int frames, int chs)
     chain(bins, frames);
 
     if (chs == 6) {
-        for (int i = 0; i < frames; i++)
+        for (int i = 0; i < frames; i++) {
             memcpy(out + i * 6, bins[i], 6 * sizeof(float));
+            out[i * 6 + GVR_BIN_LOW_FREQUENCY] = lfe_lowpass(bins[i][GVR_BIN_LOW_FREQUENCY]);
+        }
     } else {
         /* Fold the speaker bins as the Xbox does: its encoder DSP (EP)
          * runs DirectSound's stereo or mono program (gunvalkyrie-facts.md)
@@ -780,6 +819,7 @@ void gvr_mixer_apply_output(void)
      * the pacer (no device) just mixes in the new layout. */
     SDL_LockMutex(lock);
     out_channels = want;
+    memset(lfe_state, 0, sizeof lfe_state);
     for (int i = 0; i < MAX_VOICES; i++)
         if (voices[i].used)
             update_gains(&voices[i]);

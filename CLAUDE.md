@@ -88,6 +88,8 @@ repositories, never build them here.
   the game's own DSP code and DirectSound conversion (to check ours against);
   `tools/dsp_chain.py` the same way: where the whole effects chain sends
   each mixbin
+- `tools/lfe_filter.py`: designs the 5.1 output's LFE low-pass (the Xbox
+  AC-3 encoder's filter) and prints its coefficients for the mixer
 - `src/`: launcher, game-file picker, XISO reader, XBE identification
 - `src/hle/`: Direct3D, input, DirectSound and CRI in place of the Xbox's
 - `src/guest/`: bring-up of the recompiled title and GunValkyrie's own hooks;

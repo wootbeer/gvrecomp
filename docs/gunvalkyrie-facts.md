@@ -158,6 +158,20 @@ default.xbe's (the only one recognised).
   functions its code calls (29, all replaced by our hooks) include no
   GetSpeakerConfig, and only DirectSound's constructor calls
   XGetAudioFlags.
+- The AC-3 encoder's LFE: stage 1 (0x0028ECF0) runs it, before the
+  transform, through four cascaded direct-form-I biquads (P 0x4BF; 5
+  coefficients a section, a1 and b1 halved; with first-order error
+  feedback), 256 samples a block, coefficients at Y 0x800, then codes 7
+  transform coefficients for it. A flag switches the filter (x:$23E, bit 10
+  of the word stage 1 builds at X 0x935 from parameter word 10, which is 1);
+  word 9 would switch a 3-biquad band limit on the main channels (Y 0x814 by
+  word 8), and is 0. The main channels also go through the transient
+  detector's 2-biquad high-pass (Y 0x8A2). These match the AC-3 standard's
+  encoder notes (A/52 8.2.1.3, 8.2.2): the LFE "8th order elliptic filter
+  with a cutoff frequency of 120 Hz", the transient detector's "cascaded
+  biquad direct form I" 8 kHz high-pass. Y 0x800 and above is never loaded
+  by the image (the EP's Y RAM is 2K words; the chip's ROM there), so the
+  exact ripple and stop band are not in the game.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
