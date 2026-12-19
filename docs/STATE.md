@@ -88,10 +88,14 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    longer than asked, as on the Xbox). Matches `tools/dsp_reverb_ir.py`
    within the DSP's 24-bit rounding for both of the game's presets; the
    in-game conversion gives the Unicorn run's words exactly. Its four
-   channels go where bins 6-9 go. The conversion adds lRoom to both
+   channels go into the 3D bins 6-9. The conversion adds lRoom to both
    levels (we had applied it twice: 12 dB too quiet in missions, so on/off
    sounded the same). `GVR_AUDIO_STATS=1` logs the reverb's in and out.
    The stereo fold is the Xbox encoder DSP's own (checked); Mono added.
+   The rest of the effects chain is mixed as measured (`chain()` in
+   mixer.c, `tools/dsp_chain.py`): 3D voices default to bins 6-9 as in
+   DirectSound, which reach the speakers at half level (front pair into
+   C too, all into LFE), and each back speaker takes half its front.
    Shared with Orta, JSRF, Mad Dash.
 
 ## Testing

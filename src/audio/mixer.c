@@ -25,9 +25,10 @@
 #define BLOCK_FRAMES   256
 #define XADPCM_BLOCK   36      /* bytes per channel per block */
 #define MAX_PACKETS    64
-/* Mixing columns: the speaker bins, then the reverb send. */
-#define SEND           GVR_BIN_SPEAKERS
-#define COLUMNS        (GVR_BIN_SPEAKERS + 1)
+/* Mixing columns: mixbins 0-10, the speaker bins, the 3D bins and the
+ * reverb send. */
+#define SEND           GVR_BIN_I3DL2
+#define COLUMNS        (GVR_BIN_I3DL2 + 1)
 
 typedef struct packet {
     uint32_t addr, bytes, tag;
@@ -214,9 +215,11 @@ static void ears_process(voice *v, float s, float e[2])
  * right, the centre and LFE both. */
 static float ear_mix(uint32_t bin, const float e[2])
 {
-    if (bin == GVR_BIN_FRONT_LEFT || bin == GVR_BIN_BACK_LEFT)
+    if (bin == GVR_BIN_FRONT_LEFT || bin == GVR_BIN_BACK_LEFT ||
+        bin == GVR_BIN_3D_FRONT_LEFT || bin == GVR_BIN_3D_BACK_LEFT)
         return e[0];
-    if (bin == GVR_BIN_FRONT_RIGHT || bin == GVR_BIN_BACK_RIGHT)
+    if (bin == GVR_BIN_FRONT_RIGHT || bin == GVR_BIN_BACK_RIGHT ||
+        bin == GVR_BIN_3D_FRONT_RIGHT || bin == GVR_BIN_3D_BACK_RIGHT)
         return e[1];
     return 0.5f * (e[0] + e[1]);
 }
@@ -237,10 +240,10 @@ static float side_gain(const voice *v, uint32_t bin)
  * DirectSound's per-bin volumes (0x002C6E40) give the I3DL2 bin the voice's
  * distance attenuation plus its I3DL2 room level. (The room path's own
  * extra rolloff, flRoomRolloffFactor, is 0 wherever Orta sets it.) */
-/* DirectSound 3936 sends a 3D voice to the crosstalk mixbins, XTLK_FL,
- * XTLK_FR, XTLK_BL, XTLK_BR (6-9), which the DSP's crosstalk stage puts on
- * the four corner speakers. Taken here as those speakers. Unmixed, every 3D
- * sound of Mad Dash's (most of its effects) was heard only in the reverb. */
+/* A 3D voice's default mixbins are the 3D bins (6-9), each a corner of the
+ * room: its pan, model head or HRTF works out a gain for each corner as for
+ * the corner speaker, and the voice then feeds the 3D bin in its place, for
+ * the effects chain to take to the speakers (chain()). */
 static uint32_t speaker_of(uint32_t bin)
 {
     static const uint8_t corner[4] = { GVR_BIN_FRONT_LEFT, GVR_BIN_FRONT_RIGHT,
@@ -250,7 +253,7 @@ static uint32_t speaker_of(uint32_t bin)
 
 static void update_gains(voice *v)
 {
-    bool sends = false, fronts = false;
+    bool sends = false, fronts = false, corners = false, speakers = false;
     float dist = v->desc.positional ? v->dist : 1.0f;
     int fl = 0, fr = 0;
 
@@ -260,9 +263,13 @@ static void update_gains(voice *v)
      * side as well put the same signal in three times, 7.7 dB over a stereo
      * voice at the same level (the menus' water over their music). */
     for (int i = 0; i < v->desc.bin_count; i++) {
-        fl |= speaker_of(v->desc.bins[i].bin) == GVR_BIN_FRONT_LEFT;
-        fr |= speaker_of(v->desc.bins[i].bin) == GVR_BIN_FRONT_RIGHT;
+        uint32_t b = v->desc.bins[i].bin;
+        fl |= speaker_of(b) == GVR_BIN_FRONT_LEFT;
+        fr |= speaker_of(b) == GVR_BIN_FRONT_RIGHT;
+        corners |= b >= GVR_BIN_3D_FRONT_LEFT && b <= GVR_BIN_3D_BACK_RIGHT;
+        speakers |= b < GVR_BIN_SPEAKERS;
     }
+    corners = corners && !speakers;
     fronts = out_channels == 2 && fl && fr && !v->pan6;
 
     memset(v->gain, 0, sizeof v->gain);
@@ -285,6 +292,9 @@ static void update_gains(voice *v)
             float g = db100_to_gain(v->desc.bins[i].volume) * side_gain(v, bin) * v->direct;
             v->gain[ch][bin] = g * v->hrtf_front;
             v->gain[ch][bin == GVR_BIN_FRONT_LEFT ? GVR_BIN_BACK_LEFT : GVR_BIN_BACK_RIGHT] = g * v->hrtf_back;
+        } else if (bin < GVR_BIN_SPEAKERS && v->hrtf && v->hrtf_back > 0.0f && corners &&
+                   (bin == GVR_BIN_BACK_LEFT || bin == GVR_BIN_BACK_RIGHT)) {
+            /* HRTF on 5.1: the back corners are fed by the front ones (above) */
         } else if (bin < GVR_BIN_SPEAKERS && fronts && bin != GVR_BIN_FRONT_LEFT && bin != GVR_BIN_FRONT_RIGHT) {
             /* stereo: the front pair only (above) */
         } else if (bin < GVR_BIN_SPEAKERS)
@@ -301,10 +311,20 @@ static void update_gains(voice *v)
             }
         }
     }
-    /* A 3D voice given no mixbins of its own feeds the reverb too. */
+    /* A 3D voice whose mixbins name no reverb send feeds it all the same. */
     if (v->desc.positional && !sends)
         for (int ch = 0; ch < v->desc.channels; ch++)
             v->gain[ch][SEND] = v->room * dist / (float)v->desc.channels;
+    /* Fed the 3D bins: the corner speakers' gains go to them instead. */
+    if (corners)
+        for (int ch = 0; ch < 2; ch++) {
+            static const uint8_t corner[4] = { GVR_BIN_FRONT_LEFT, GVR_BIN_FRONT_RIGHT,
+                                               GVR_BIN_BACK_LEFT, GVR_BIN_BACK_RIGHT };
+            for (int k = 0; k < 4; k++) {
+                v->gain[ch][GVR_BIN_3D_FRONT_LEFT + k] = v->gain[ch][corner[k]];
+                v->gain[ch][corner[k]] = 0.0f;
+            }
+        }
 }
 
 /* ── Xbox ADPCM ───────────────────────────────────────────────────────────
@@ -527,6 +547,31 @@ static void write_dump_header(void)
     SDL_SeekIO(dump, 0, SDL_IO_SEEK_END);
 }
 
+/* The rest of the DSP effects image, which the Xbox runs on the mixbins
+ * every frame after the reverb: what it does to the speaker bins, measured
+ * on its own code (tools/dsp_chain.py; gunvalkyrie-facts.md). The 3D bins
+ * reach the speakers at half level, the front pair into the centre too
+ * and all four into LFE (the crosstalk effect, on the image's settings, is
+ * a -74 dB tail, left out); last, each back speaker takes half its front
+ * one. Gains 0.49996-0.5 in the image; the FX sends (11-23) are not mixed. */
+static void chain(float bins[][COLUMNS], int frames)
+{
+    const float h = 0.5f;
+
+    for (int i = 0; i < frames; i++) {
+        float *b = bins[i];
+        float fl = b[GVR_BIN_3D_FRONT_LEFT], fr = b[GVR_BIN_3D_FRONT_RIGHT];
+        float bl = b[GVR_BIN_3D_BACK_LEFT], br = b[GVR_BIN_3D_BACK_RIGHT];
+
+        b[GVR_BIN_FRONT_LEFT] += h * fl;
+        b[GVR_BIN_FRONT_RIGHT] += h * fr;
+        b[GVR_BIN_FRONT_CENTER] += h * (fl + fr);
+        b[GVR_BIN_LOW_FREQUENCY] += h * (fl + fr + bl + br);
+        b[GVR_BIN_BACK_LEFT] += h * bl + h * b[GVR_BIN_FRONT_LEFT];
+        b[GVR_BIN_BACK_RIGHT] += h * br + h * b[GVR_BIN_FRONT_RIGHT];
+    }
+}
+
 /* frames of chs floats (2 or 6). */
 static void mix_block(float *out, int frames, int chs)
 {
@@ -559,9 +604,8 @@ static void mix_block(float *out, int frames, int chs)
         for (int c = 0; c < COLUMNS; c++)
             bins[i][c] *= 0.5f;
 
-    /* The reverb: the Xbox's adds its four channels into the crosstalk
-     * bins 6-9, which reach the corner speakers as a 3D voice's dry sound
-     * in those bins does (speaker_of). */
+    /* The reverb: the Xbox's adds its four channels into the 3D bins 6-9,
+     * with the 3D voices. */
     memset(room, 0, sizeof(float) * 4 * (size_t)frames);
     for (int i = 0; i < frames; i++)
         send[i] = bins[i][SEND];
@@ -572,12 +616,10 @@ static void mix_block(float *out, int frames, int chs)
             for (int c = 0; c < 4; c++)
                 if (fabsf(room[i * 4 + c]) > stat_room) stat_room = fabsf(room[i * 4 + c]);
         }
-    for (int i = 0; i < frames; i++) {
-        bins[i][GVR_BIN_FRONT_LEFT] += room[i * 4];
-        bins[i][GVR_BIN_FRONT_RIGHT] += room[i * 4 + 1];
-        bins[i][GVR_BIN_BACK_LEFT] += room[i * 4 + 2];
-        bins[i][GVR_BIN_BACK_RIGHT] += room[i * 4 + 3];
-    }
+    for (int i = 0; i < frames; i++)
+        for (int c = 0; c < 4; c++)
+            bins[i][GVR_BIN_3D_FRONT_LEFT + c] += room[i * 4 + c];
+    chain(bins, frames);
 
     if (chs == 6) {
         for (int i = 0; i < frames; i++)
@@ -1033,12 +1075,14 @@ void gvr_voice_set_frequency(int id, uint32_t hz)
     WITH_VOICE(id, update_step(v, hz));
 }
 
-void gvr_voice_set_bins(int id, const gvr_voice_bin *bins, int count)
+void gvr_voice_set_bin_volumes(int id, const gvr_voice_bin *bins, int count)
 {
-    if (count > GVR_MAX_VOICE_BINS)
-        count = GVR_MAX_VOICE_BINS;
-    WITH_VOICE(id, memcpy(v->desc.bins, bins, sizeof(*bins) * (size_t)count);
-               v->desc.bin_count = count; update_gains(v));
+    WITH_VOICE(id,
+        for (int i = 0; i < count; i++)
+            for (int j = 0; j < v->desc.bin_count; j++)
+                if (v->desc.bins[j].bin == bins[i].bin)
+                    v->desc.bins[j].volume = bins[i].volume;
+        update_gains(v));
 }
 
 uint32_t gvr_voice_block_align(int id)

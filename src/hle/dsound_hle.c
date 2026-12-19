@@ -194,9 +194,18 @@ void sub_00191B9D(void)
             vd.bins[vd.bin_count].volume = (int32_t)MEM32(pairs + i * 8 + 4);
             vd.bin_count++;
         }
+    } else if (vd.positional) {
+        /* DirectSound's default for a 3D buffer (0x0019923C): the 3D bins
+         * (front left, back left, front right, back right) and the reverb
+         * send. */
+        static const uint32_t d3[5] = { GVR_BIN_3D_FRONT_LEFT, GVR_BIN_3D_BACK_LEFT, GVR_BIN_3D_FRONT_RIGHT,
+                                        GVR_BIN_3D_BACK_RIGHT, GVR_BIN_I3DL2 };
+        for (int i = 0; i < 5; i++)
+            vd.bins[i].bin = d3[i];
+        vd.bin_count = 5;
     } else {
-        /* The default routing: a mono buffer to both front speakers, a stereo
-         * one left to left and right to right. */
+        /* The default otherwise (0x0019813C): a mono buffer to both front
+         * speakers, a stereo one left to left and right to right. */
         vd.bins[0].bin = GVR_BIN_FRONT_LEFT;
         vd.bins[1].bin = GVR_BIN_FRONT_RIGHT;
         vd.bin_count = 2;
@@ -671,8 +680,8 @@ void sub_00190ADC(void)
 }
 
 /* IDirectSoundBuffer_SetMixBinVolumes(pBuf, pMixBins): new volumes for the
- * listed bins. Our voices hold only the bins they route to, so this sets
- * the same list (the game passes the whole set). */
+ * listed bins; DirectSound keeps a volume per bin, and only the bins the
+ * buffer feeds are heard. */
 void sub_00190AF8(void)
 {
     int id = voice_of(ARG(0));
@@ -686,7 +695,7 @@ void sub_00190AF8(void)
             bins[n].bin = MEM32(pairs + i * 8);
             bins[n].volume = (int32_t)MEM32(pairs + i * 8 + 4);
         }
-        gvr_voice_set_bins(id, bins, n);
+        gvr_voice_set_bin_volumes(id, bins, n);
     }
     for (int i = 0; i < n; i++)
         TRACE("  0x%08x bin %u volume %d", ARG(0), bins[i].bin, bins[i].volume);

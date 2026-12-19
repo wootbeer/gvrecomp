@@ -18,6 +18,14 @@
   did that too.
 - We checked how the Xbox turns surround sound into stereo: its sound chip
   mixes it the same way we already did, so stereo was already right.
+- **Sounds now go to the speakers the way the Xbox sends them.** The
+  Xbox's sound chip runs a chain of effects on every sound, and we now do
+  the same mixing it does:
+  - The front speakers' sound also plays from the back speakers at half
+    volume. On stereo, front sounds are a little louder than before.
+  - 3D sounds (enemies, explosions) and the echo play partly from the
+    center too, so on stereo they are less hard left or right than
+    before. On 5.1 the subwoofer gets them as well.
 
 ## v0.1.3 (alpha)
 
