@@ -118,6 +118,10 @@ default.xbe's (the only one recognised).
   the shares and the fold are both gated on one listener byte (+0x10),
   which our surround setting stands for. A mission run kept at most 11 buffers alive (2
   of them 3D): the chip's 256 voices (64 3D) never run out.
+  Every call the game's own code makes into the DSOUND section (30
+  targets) is hooked but one: 0x00193203, a deleting destructor reached
+  only through an adjustor thunk (0x0014B4D0) on the library's own
+  objects, which the game never gets from our hooks.
   GunValkyrie links no SetMixBinHeadroom:
   the start-up's 1 on bins 0-30 (0x001934CE calls 0x0019301C per bin)
   stays. The table holds no other filter (0x00199348 is the
