@@ -1,6 +1,6 @@
 # Current state
 
-v0.1.3 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
+v0.1.4 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
 functions, 0 failed) and plays on Windows from the start through the
 first stages, with sound, widescreen, frame interpolation and the F1
 menu; nobody has played it through yet. Linux builds and runs (every
@@ -88,10 +88,22 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    longer than asked, as on the Xbox). Matches `tools/dsp_reverb_ir.py`
    within the DSP's 24-bit rounding for both of the game's presets; the
    in-game conversion gives the Unicorn run's words exactly. Its four
-   channels go where bins 6-9 go. The conversion adds lRoom to both
+   channels go into the 3D bins 6-9. The conversion adds lRoom to both
    levels (we had applied it twice: 12 dB too quiet in missions, so on/off
    sounded the same). `GVR_AUDIO_STATS=1` logs the reverb's in and out.
    The stereo fold is the Xbox encoder DSP's own (checked); Mono added.
+   The rest of the effects chain is mixed as measured (`chain()` in
+   mixer.c, `tools/dsp_chain.py`): 3D voices default to bins 6-9 as in
+   DirectSound, which reach the speakers at half level (front pair into
+   C too, all into LFE), and each back speaker takes half its front.
+   5.1's LFE is low-passed as the AC-3 encoder does (8th-order elliptic,
+   120 Hz; its ROM coefficients unknown, `tools/lfe_filter.py`).
+   3D: the game's own full HRTF (XDK 4134: azimuth only, filters at
+   0x001981F8, its own distance curve; facts), Orta's mixer path; taps
+   in the chip's minifloat format (measured), / 2048 (the format's own;
+   Emusyne within 1.1 dB, facts). The chip's 8-point resampler,
+   32-sample gain and HRTF glides, attenuation curve and pitch rounding
+   (measured); DirectSound's 600 mB default headroom on 2D buffers.
    Shared with Orta, JSRF, Mad Dash.
 
 ## Testing

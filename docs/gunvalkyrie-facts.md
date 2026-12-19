@@ -42,6 +42,108 @@ default.xbe's (the only one recognised).
   from its object's +0x7A8 to IDirectSound_SetPosition every frame; 0,0,0
   on the menus). Each 3D buffer gets SetRolloffFactor 0.1 (its own, not
   the listener's); the player's shots are about 4 units from the camera.
+  It sets the listener's and each 3D buffer's velocity every frame, always
+  0, 0, 0 (8,838 and 639 calls in a run to a mission), so the Doppler
+  term is always 0; it links no SetMin/MaxDistance, SetMode, cone or
+  distance/Doppler factor functions.
+- 3D algorithm: DirectSoundUseFullHRTF (0x001901F6, at sound start-up)
+  installs XDK 4134's full HRTF functions (CHRTFSource_SetFullHRTF5Channel
+  0x00190127 fills the table at 0x001994D8): position less the listener's
+  (0x001920AA; head-relative as it is, but still on the listener's axes);
+  azimuth (0x001920F6) from the distances ahead f and right x, 45|x|/|f|
+  when |f| > |x| else 90 - 45|f|/|x|, 180 less it behind, negative left
+  (no elevation: it is set 0); distance volume (0x001921C7, rolloff the
+  listener's times the buffer's): 0 within min, between min and max
+  -2000 log10 (d / min x rolloff) (0 while under 1), from max on
+  -2000 log10 ((max / min - 1) rolloff + 1); 5.1 only (listener byte
+  +0x10), the back pair's power share |az| / 90 - 0.5 held to 0..1,
+  towards 0.5 by half the distance under half a unit (0x0019223C, 1000
+  log10 of each share; else front 0, back -10000); Doppler (0x001922FB,
+  342 units/s). The filter pair (0x00192399): |az| + 1.5 truncated, down
+  to a multiple of 3, on 5.1 folded to the front above 90; 61 pairs of
+  32-byte entries at 0x001981F8, 180 degrees first; 31 taps (minifloats, below)
+  and, in the first entry (the far ear, by the azimuth's sign), the delay
+  in samples at byte 31 (Orta's layout, without its elevation index). From those, the per-bin volumes (0x001938E5, unless the mode is
+  disabled): with dist the distance term plus the next one (its function,
+  0x00192239, is empty here), the 3D front bins 6-7 get the front share + the I3DL2 direct
+  level + dist, the back bins 8-9 the back share + direct + dist, the I3DL2
+  bin 10 the room level + dist, any other bin dist; each such sum held to
+  at most 0, added to the bin's volume and the buffer's volume less its
+  headroom, then (mB * 64) / 100 into the 1/64 dB register, at most 0xFFF.
+  DirectSound (0x00193DFD) writes the pair's bytes to the APU unchanged
+  (methods 0x400-0x438 two taps per ear each, 0x43C tap 30 and the delay
+  as fixed point with 9 fraction bits, negated for the other side), so the
+  bytes are the chip's own format: a minifloat, sign, 3 bits of exponent
+  and 4 of mantissa, m or (16 + m) << (e - 1) in 2048ths, measured on
+  retail hardware (Ryzee119's xbox-apu-hrtf, and the probes behind
+  hakuX-lr cited by the Ninja Gaiden Black native port). Read so, the
+  table is a head: the near ear louder in every band, 2-4 dB more below
+  500 Hz and up to 25 dB above 8 kHz at 90 degrees, the treble falling
+  behind (8-20 kHz 15 dB lower at 180 than ahead). Read as plain sign and
+  magnitude the near ear had less bass than the far one. Level / 2048,
+  the format's own: the 3D bins reach the speakers at half level here
+  (dsp_chain.py: bin 6 -> FL 0.5, C 0.5, LFE 0.5, BL 0.25) and nothing else
+  scales them. Against Emusyne (an emulator the issue 11 reporter found
+  matches console footage of Valley 1), aligned on the stage menu's music
+  (ours within 0.1 dB of it once 2D sounds got their default headroom),
+  the player's shots at the start of Valley 1 were 4.9 dB over at / 1024
+  (50, 200 and 400 ms windows alike; each recording's shots within about
+  0.5 dB of each other), the mission's opening about 5 dB: / 2048 is 1.1 dB
+  under, inside the 1.7 dB two Emusyne recordings' menu music differs by.
+  An earlier fit of / 1024 measured against menu music 5 dB too loud. The
+  Ninja Gaiden Black native port first matched a console at / 1024, then
+  went back to / 2048: its DSP program's effects 0-3 double the 3D bins,
+  which GunValkyrie's does not.
+  A later run of ours against the same Emusyne recording: title and menu
+  music within 0.1 dB, the loudest shots equal, the mission's 50 ms levels
+  within 0.4 dB, its spectrum within about 1.5 dB up to 12 kHz. Above that
+  Emusyne has much less, in the music too: the stage menu's music (a 48 kHz
+  mono ADPCM sound, which the voice processor plays sample for sample) is
+  15-21 dB under ours at 14-18 kHz. Nothing on the measured chip filters
+  that voice; Emusyne's audio core (Xemu-Symphony) adds its own processing
+  (binaural and reverb models, its own resampler), so we keep the chip's
+  path. A console recording of the stage menu would settle it.
+  Xemu-Symphony itself (read for facts only) agrees on the minifloat
+  / 2048, the resampler and a 120 Hz 8th-order LFE filter (its own design
+  from the AC-3 standard, not the ROM's words). Its HRTF glide is a
+  one-pole guess (marked FIXME), its attenuation a smooth curve, and its
+  output stage skips the GP's own routing: 3D corners straight to the
+  speakers at a tuned 0.65, no back copy of the front pair. GunValkyrie's
+  image does copy it (dsp_chain.py, rechecked: bin 0 -> FL 1, BL 0.5), so
+  2D sounds fold to stereo 2.6 dB higher than there; Emusyne is no
+  reference for that or for 3D against 2D.
+  Rechecked against the recompiled DirectSound: distance (0x001921C7,
+  0x00191F28: -2000 log10, truncated), shares (0x0019223C, 0x00191F57:
+  1000 log10, -10000 at 0) and the filter fold (0x00192399) match ours;
+  the shares and the fold are both gated on one listener byte (+0x10),
+  which our surround setting stands for. A mission run kept at most 11 buffers alive (2
+  of them 3D): the chip's 256 voices (64 3D) never run out.
+  GunValkyrie links no SetMixBinHeadroom:
+  the start-up's 1 on bins 0-30 (0x001934CE calls 0x0019301C per bin)
+  stays. The table holds no other filter (0x00199348 is the
+  straight-ahead pair again, for one mode).
+- The voice processor's resampler (measured, same sources; xemu pull
+  request 3105): eight points, frames -3..+4 around a 16.16 cursor,
+  Lagrange weights for 256 steps of the fraction rounded to 1/65536,
+  blended between steps. Each route's gain glides over the 32-sample
+  frame from the last frame's to the new one (from 0 for a voice that
+  starts: the chip works a frame at a time, so a voice turned on joins at
+  the next frame, from its first sample); DirectSound writes a route's level as min(floor(-mB * 64 /
+  100), 0xFFF), and the chip's curve is straight lines between whole
+  decibels through round(4095 * 10^(-k / 20)) in 1/16384, from 48 dB a
+  line to silence at 63 dB. All three are in mixer.c.
+- A voice's pitch: XAudioCalculatePitch (0x00190215 -> 0x001935C1) is
+  round(4096 * log2(hz * (1 / 48000.0f))), and the chip steps a 16.16
+  cursor by 2^(pitch / 4096): ours rounds the rate the same way. The
+  HRTF taps and delay glide over the 32-sample frame like the gains.
+- A buffer's default headroom (0x00191671, from the set-up 0x00191999):
+  0 with flags 0x10 (3D) or 0x82000, else 600 mB, taken off the volume.
+  The game sets 0 after making each of its stereo streams (flags
+  0x400a0), so only its 79 mono 2D sounds keep the 600 (6 dB down).
+- The per-voice I3DL2 filter (0x00193EFA mode 3, coefficients from
+  0x00196F43) is a first-order low-pass from the HF levels and is off
+  when they are 0: in GunValkyrie the mission's room HF and every
+  SetI3DL2Source are 0, so no voice is filtered.
 - Reverb: SetI3DL2Listener twice, at the title (room -1000, room HF -6000,
   decay 0.17 s: next to none) and at the mission (room -1200, decay 1.65 s,
   reflections -1363, reverb -1153). Only the 3D sounds (shots, enemies,
@@ -121,6 +223,39 @@ default.xbe's (the only one recognised).
   (0x00196410); stereo or mono writes a channel count, 2 or 1, into its
   parameters (0x0019633A-0x0019636A), so the fold of the speaker bins to
   stereo is the EP's work.
+- The effects image's chain (tools/dsp_chain.py): the GP framework calls
+  P 0x171 and all 20 effects run every frame, each falling into the next.
+  DirectSound writes only effect 0's state (the I3DL2 commit, 0x00192D94,
+  is the only caller of its effect-state writer 0x001927CF); the game
+  names effect 0 the reverb and effect 1 the crosstalk (DSEFFECTIMAGELOC
+  {0, 1}, stored at 0x00190260) and links no SetEffectData. So effects
+  1-19 run on the image's own settings, measured as a mixing matrix:
+  FL -> FL + 0.5 BL and FR -> FR + 0.5 BR (effects 18, 19: BL += 0.5 FL,
+  BR += 0.5 FR, last of all); C, LFE, BL, BR as they are; 3D FL (bin 6)
+  -> 0.5 FL, 0.5 C, 0.5 LFE (and 0.25 BL by 18), 3D FR likewise; 3D BL
+  (8) -> 0.5 BL, 0.5 LFE, 3D BR likewise. Effect 1 (crosstalk) adds only
+  a -74 dB tail. The FX sends (11-23) feed effects 10-16 (filters, echo,
+  a second reverb); nothing the game plays sends to them (the mixer logs
+  "mixbin N (effect send)" if one ever does).
+- DirectSound's default mixbins (no list given, 0x001903DA): a 3D buffer
+  6, 8, 7, 9, 10 (3D FL, BL, FR, BR and the I3DL2 send, 0x0019923C);
+  otherwise by channels (0x0019813C): mono and stereo FL, FR; 4: FL FR BL
+  BR; 6: all six.
+  SetMixBinVolumes keeps a volume per mixbin number (0x001903B5): it does
+  not change which bins a buffer feeds.
+  In a run to a mission the game made three kinds of buffer: stereo
+  streams (flags 0x400A0) and mono ADPCM sounds (flags 0, mixbins FL FR
+  given), both on the front pair, and mono 3D sounds on the 3D default;
+  SetMixBinVolumes only ever names the bins a buffer feeds. No 4- or
+  6-channel buffers, no effect sends.
+  IDirectSoundBuffer_Stop (0x00190B38) cuts a voice at once:
+  CMcpxBuffer_Stop (0x00195093) with no flags skips the envelope path and
+  0x00194510 writes the APU's VOICE_OFF (0xFE820128), not VOICE_RELEASE.
+  The CRI player stops the intro's music stream mid-level when the title
+  screen comes up and starts the title music on the same buffer about a
+  frame later: a click and ~10 ms of silence, from the game. Recordings
+  from an emulator of the APU show the same cut and 512-640 samples of
+  silence at that moment.
 - The EP's program (0x00197FFF builds its image, plain DSP56300 words):
   a loader at P 0 (0x0028D980), a DMA routine at P 0x180 (0x0028DCA0) and
   six overlays loaded at P 0x300 on demand, the AC-3 encoder's stages
@@ -138,6 +273,20 @@ default.xbe's (the only one recognised).
   functions its code calls (29, all replaced by our hooks) include no
   GetSpeakerConfig, and only DirectSound's constructor calls
   XGetAudioFlags.
+- The AC-3 encoder's LFE: stage 1 (0x0028ECF0) runs it, before the
+  transform, through four cascaded direct-form-I biquads (P 0x4BF; 5
+  coefficients a section, a1 and b1 halved; with first-order error
+  feedback), 256 samples a block, coefficients at Y 0x800, then codes 7
+  transform coefficients for it. A flag switches the filter (x:$23E, bit 10
+  of the word stage 1 builds at X 0x935 from parameter word 10, which is 1);
+  word 9 would switch a 3-biquad band limit on the main channels (Y 0x814 by
+  word 8), and is 0. The main channels also go through the transient
+  detector's 2-biquad high-pass (Y 0x8A2). These match the AC-3 standard's
+  encoder notes (A/52 8.2.1.3, 8.2.2): the LFE "8th order elliptic filter
+  with a cutoff frequency of 120 Hz", the transient detector's "cascaded
+  biquad direct form I" 8 kHz high-pass. Y 0x800 and above is never loaded
+  by the image (the EP's Y RAM is 2K words; the chip's ROM there), so the
+  exact ripple and stop band are not in the game.
 - Data: `D:\data\xbox\` (seen at boot: `xbox.bin` first, then
   `spr_common.spr`; models `.mdb`, textures `.txb`, sprites `.spr`, motions
   `.mtb`, events `.evc`/`.evb`), `GunValData.dat`, stage clip files
@@ -249,6 +398,14 @@ default.xbe's (the only one recognised).
   by its buffer size, +0x28 (0x00144113). The outputs sit on CRI's
   DirectSound layer (interface 0x0022A828, buffer object vtable
   0x0022A840; buffer size read through IDirectSoundBuffer_Lock).
+- At start-up the sound thread (the second, XAPI start 0x0013DD5A, ctx
+  0x0010CFA0) opens Media\dsstdfx.bin while the game thread loads the
+  front end's sprites. Under the guest CPU lock the game thread took the
+  CPU back after each kernel call (a critical section is not fair), and in
+  one run the sound thread waited about 10 s: DirectSound came up after
+  the title's opening and its music never played. Patch 0023 now gives a
+  thread that has held the CPU for 20 ms while another waits a turn to
+  that one first.
 - Its sound banks are `Media\SOUNDADX.BIN` (ADX) and `Media\SOUNDWAV.BIN`;
   without them it creates no buffers and runs silently.
 

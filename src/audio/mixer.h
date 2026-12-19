@@ -27,6 +27,13 @@ enum {
     GVR_BIN_BACK_LEFT = 4,
     GVR_BIN_BACK_RIGHT = 5,
     GVR_BIN_SPEAKERS = 6,
+    /* The 3D bins (DSMIXBIN_3D_*), where DirectSound puts a 3D voice by
+     * default and the reverb writes; the DSP's effects chain takes them to
+     * the speakers (mixer.c, chain()). */
+    GVR_BIN_3D_FRONT_LEFT = 6,
+    GVR_BIN_3D_FRONT_RIGHT = 7,
+    GVR_BIN_3D_BACK_LEFT = 8,
+    GVR_BIN_3D_BACK_RIGHT = 9,
     GVR_BIN_I3DL2 = 10,         /* the I3DL2 reverb send */
 };
 
@@ -82,7 +89,9 @@ void gvr_voice_set_loop_region(int id, uint32_t start, uint32_t length);
 void gvr_voice_set_volume(int id, int32_t hundredths_db);
 void gvr_voice_set_headroom(int id, uint32_t hundredths_db);
 void gvr_voice_set_frequency(int id, uint32_t hz);   /* 0 = the format's rate */
-void gvr_voice_set_bins(int id, const gvr_voice_bin *bins, int count);
+/* SetMixBinVolumes: new volumes for the bins the voice already feeds;
+ * bins it does not feed are ignored, as DirectSound does. */
+void gvr_voice_set_bin_volumes(int id, const gvr_voice_bin *bins, int count);
 /* Extra gains from 3D positioning (DSBCAPS_CTRL3D voices), left and right;
  * 1, 1 means none. Applied on top of the mixbin volumes. */
 void gvr_voice_set_3d(int id, float left, float right);

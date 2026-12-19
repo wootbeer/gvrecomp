@@ -194,9 +194,18 @@ void sub_00191B9D(void)
             vd.bins[vd.bin_count].volume = (int32_t)MEM32(pairs + i * 8 + 4);
             vd.bin_count++;
         }
+    } else if (vd.positional) {
+        /* DirectSound's default for a 3D buffer (0x0019923C): the 3D bins
+         * (front left, back left, front right, back right) and the reverb
+         * send. */
+        static const uint32_t d3[5] = { GVR_BIN_3D_FRONT_LEFT, GVR_BIN_3D_BACK_LEFT, GVR_BIN_3D_FRONT_RIGHT,
+                                        GVR_BIN_3D_BACK_RIGHT, GVR_BIN_I3DL2 };
+        for (int i = 0; i < 5; i++)
+            vd.bins[i].bin = d3[i];
+        vd.bin_count = 5;
     } else {
-        /* The default routing: a mono buffer to both front speakers, a stereo
-         * one left to left and right to right. */
+        /* The default otherwise (0x0019813C): a mono buffer to both front
+         * speakers, a stereo one left to left and right to right. */
         vd.bins[0].bin = GVR_BIN_FRONT_LEFT;
         vd.bins[1].bin = GVR_BIN_FRONT_RIGHT;
         vd.bin_count = 2;
@@ -214,6 +223,12 @@ void sub_00191B9D(void)
     obj = guest_alloc(OBJ_SIZE);
     if (!id || !obj)
         RETURN(16, DSERR_OUTOFMEMORY);
+    /* DirectSound's default headroom (0x00191671, from the buffer set-up
+     * 0x00191999): 0 for a 3D buffer (0x10) or flags 0x82000, else 600 mB.
+     * The game sets 0 on its stereo streams itself; its mono 2D sounds
+     * keep the 600, 6 dB under their volume. */
+    if (!(flags & 0x82000) && !(flags & 0x10))
+        gvr_voice_set_headroom(id, 600);
     MEM32(obj + OBJ_TAG) = TAG_BUFFER;
     if (id < MAX_3D) {
         memset(&src3d[id], 0, sizeof src3d[id]);
@@ -235,12 +250,12 @@ void sub_00191B9D(void)
     RETURN(16, DS_OK);
 }
 
-/* DirectSound HRTF setup (called once during sound init); our mixer needs
- * no tables. Takes no arguments. */
+/* DirectSoundUseFullHRTF() (called once during sound init): installs the
+ * full HRTF functions, which apply_3d follows ("3D sound"). Takes no
+ * arguments. */
 void sub_001901F6(void)
 {
-    note_once("the game loads the Xbox's HRTF tables (not needed: the mixer's own 3D sound, "
-              "Sound > HRTF)");
+    note_once("the game uses the Xbox's full HRTF (Sound > 3D sound)");
     g_esp += 4;
 }
 
@@ -375,15 +390,27 @@ static bool convert_i3dl2(uint32_t params, uint32_t *conv)
 
 
 /* ── 3D sound ─────────────────────────────────────────────────────────
- * DSBCAPS_CTRL3D buffers are placed relative to the listener: DirectSound's
- * distance model (full volume up to the minimum distance, then
- * min / (min + rolloff * (d - min)), held from the maximum distance on) and
- * an equal-power left/right pan from the listener's orientation (or the
- * HRTF, the model head or the corners, by the settings). No cones or
- * Doppler. Deferred settings apply at once, a commit early (the game sets
- * its I3DL2 listener deferred, and only when its environment changed: a
- * flag at +0x7FC, 0x0010CC35). */
-
+ * DSBCAPS_CTRL3D buffers, placed as GunValkyrie's DirectSound does: the
+ * game calls DirectSoundUseFullHRTF (0x001901F6), which installs XDK 4134's
+ * full HRTF functions (CHRTFSource_SetFullHRTF5Channel, 0x00190127):
+ *  - distance (0x001920AA): the source's position less the listener's (a
+ *    head-relative one's as it is), still measured on the listener's axes;
+ *  - azimuth (0x001920F6), no elevation in this version: of the distances
+ *    ahead (f) and to the right (x), 45 |x| / |f| degrees when |f| > |x|,
+ *    else 90 - 45 |f| / |x|; 180 less that behind, negative to the left;
+ *  - the volume by distance (0x001921C7), rolloff the listener's times the
+ *    buffer's: 0 dB within the minimum distance, then -2000 log10 of
+ *    d / min x rolloff (0 dB while that is under 1), and from the maximum
+ *    distance on of (max / min - 1) x rolloff + 1. Not the textbook
+ *    min / (min + rolloff (d - min)) between the two;
+ *  - on 5.1 the front and back shares (0x0019223C, below); otherwise all
+ *    front;
+ *  - the HRTF pair for the azimuth (0x00192399, below).
+ * Sound > 3D sound Off keeps the distance and pans instead (equal power;
+ * on Headphones a model head, on 5.1 around the four corners). No cones or
+ * Doppler: the game sets neither. Deferred settings apply at once, a
+ * commit early (the game sets its I3DL2 listener deferred, and only when
+ * its environment changed: a flag at +0x7FC, 0x0010CC35). */
 
 static float fget(uint32_t va)
 {
@@ -400,9 +427,98 @@ static float fval(uint32_t v)
     return f;
 }
 
+/* DirectSound's volumes are whole hundredths of a dB (truncated). */
+static float mb_gain(int mb)
+{
+    return mb <= -10000 ? 0.0f : powf(10.0f, (float)mb / 2000.0f);
+}
+
+/* 0x00191F57: a power share (0..1) as a volume, 1000 log10 (share). */
+static float share_gain(float share)
+{
+    if (share <= 0.0f)
+        return 0.0f;
+    if (share >= 1.0f)
+        return 1.0f;
+    return mb_gain((int)(1000.0f * log10f(share)));
+}
+
+/* 0x00192399: the HRTF filter pair for an azimuth, from the table of 61
+ * pairs of 32-byte entries at 0x001981F8, by 3 degrees from 180 (first)
+ * to 0. |az| + 1.5 truncated, then to a multiple of 3 below; on 5.1 a
+ * sound behind is folded onto the front (the speaker pairs place it). An
+ * entry is 31 taps, newest sample first; the pair's first entry is the ear
+ * away from the sound, its byte 31 the delay in 48 kHz samples (the same
+ * layout as Orta's). DirectSound (0x00193DFD) sends the bytes to the APU
+ * as they are (methods 0x400-0x43C), so they are the chip's own format: a
+ * tap is a minifloat, sign, 3 bits of exponent and 4 of mantissa, m or
+ * (16 + m) << (e - 1) in 2048ths (0x7F = 31/32), as measured on retail
+ * hardware (Ryzee119's xbox-apu-hrtf, the probes behind hakuX-lr; facts).
+ * The level: / 2048, the format's own, with nothing added: GunValkyrie's
+ * effects chain sends the 3D bins to the speakers at half level (facts,
+ * dsp_chain.py), which the mixer does. Checked against Emusyne (an
+ * emulator a player found matches console footage of Valley 1): with the
+ * menu music matched to 0.1 dB, the player's shots were 4.9 dB over at
+ * / 1024, so / 2048 is 1.1 dB under, inside the 1.7 dB two Emusyne
+ * recordings differ by. (An earlier / 1024 fit was against menu music 5 dB
+ * too loud: it is a 2D sound and lacked DirectSound's 600 mB headroom.
+ * The Ninja Gaiden Black native port went back to / 2048 too: there the
+ * 6 dB it had missed is that game's DSP program doubling the 3D bins.)
+ * GVR_HRTF=n divides by n instead,
+ * GVR_HRTF=0 turns the filters off. */
+static float hrtf_scale(void)
+{
+    static float scale = -1.0f;
+    if (scale < 0.0f) {
+        const char *e = getenv("GVR_HRTF");
+        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 2048.0f;
+        if (e)
+            SDL_Log("dsound: GVR_HRTF: %s %g", scale > 0.0f ? "HRTF taps /" : "off,", scale);
+    }
+    return scale;
+}
+
+static void hrtf_filters(float az, bool surround, float scale, float h[2][GVR_HRTF_TAPS], float delay[2])
+{
+    int a = (int)(fabsf(az) + 1.5f) / 3 * 3;
+    uint32_t pair;
+
+    if (surround && a > 90)
+        a = 180 - a;
+    if (a > 180)
+        a = 0;
+    pair = 0x001981F8u + (uint32_t)((180 - a) / 3) * 64u;
+    for (int k = 0; k < 2; k++) {
+        /* k 0: the far ear (the first entry), 1: the near ear */
+        int ear = (az >= 0.0f) == (k == 0) ? 0 : 1;
+        uint32_t ent = pair + 32u * (uint32_t)k;
+        for (int i = 0; i < GVR_HRTF_TAPS; i++) {
+            uint8_t b = MEM8(ent + (uint32_t)i);
+            int e = (b >> 4) & 7, m = b & 15;
+            float v = (float)(e ? (16 + m) << (e - 1) : m) / scale;
+            h[ear][i] = b & 0x80 ? -v : v;
+        }
+        delay[ear] = k == 0 ? (float)(MEM8(pair + 31u) & 0x7F) : 0.0f;
+    }
+}
+
+/* 0x0019223C, on 5.1: the back pair's share of the power, |az| / 90 - 0.5
+ * held to 0..1 (all front within 45 degrees of ahead, all back within 45
+ * of behind); a source nearer than half a unit (its distance times the
+ * listener's distance factor and the buffer's, both 1 here) is drawn
+ * towards even by half its distance. */
+static float back_share(float az, float d)
+{
+    float v = fabsf(az) / 90.0f - 0.5f;
+    v = v > 1.0f ? 1.0f : v < 0.0f ? 0.0f : v;
+    if (d < 0.5f)
+        v = 0.5f + (v - 0.5f) * d * 0.5f;
+    return v;
+}
+
 static void apply_3d(int id)
 {
-    float rel[3], right[3], d, g, x = 0.0f, l, r;
+    float rel[3], right[3], d, g = 1.0f, x = 0.0f, fz = 0.0f, az = 0.0f;
     const float *f = listener.front, *t = listener.top;
 
     if (id <= 0 || id >= MAX_3D || !src3d[id].used)
@@ -417,46 +533,62 @@ static void apply_3d(int id)
     d = sqrtf(rel[0] * rel[0] + rel[1] * rel[1] + rel[2] * rel[2]);
     {
         float mn = src3d[id].min_dist > 0 ? src3d[id].min_dist : 1.0f;
-        float mx = src3d[id].max_dist > mn ? src3d[id].max_dist : 1e9f;
-        float dc = d < mn ? mn : d > mx ? mx : d;
-        float ro = src3d[id].rolloff >= 0.0f ? src3d[id].rolloff : listener.rolloff;
-        g = mn / (mn + ro * (dc - mn));
+        float mx = src3d[id].max_dist > 0 ? src3d[id].max_dist : 1e9f;
+        float ro = listener.rolloff * (src3d[id].rolloff >= 0.0f ? src3d[id].rolloff : 1.0f);
+        if (mn < d && ro > 0.0f) {
+            float v = mx > d ? d / mn * ro : (mx / mn - 1.0f) * ro + 1.0f;
+            if (v >= 1.0f)
+                g = mb_gain((int)(-2000.0f * log10f(v)));
+        }
     }
     gvr_voice_set_3d_distance(id, g);
-    /* Right = top x front (D3D is left-handed); head-relative uses the
-     * listener's own axes, which are the identity there. */
-    if (src3d[id].mode == DS3DMODE_HEADRELATIVE) {
-        right[0] = 1; right[1] = 0; right[2] = 0;
-    } else {
-        right[0] = t[1] * f[2] - t[2] * f[1];
-        right[1] = t[2] * f[0] - t[0] * f[2];
-        right[2] = t[0] * f[1] - t[1] * f[0];
+    /* The listener's axes: ahead, and right = top x front (D3D is left-handed). */
+    right[0] = t[1] * f[2] - t[2] * f[1];
+    right[1] = t[2] * f[0] - t[0] * f[2];
+    right[2] = t[0] * f[1] - t[1] * f[0];
+    {
+        float nr = sqrtf(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
+        float nf = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+        if (nr > 1e-6f)
+            x = (rel[0] * right[0] + rel[1] * right[1] + rel[2] * right[2]) / nr;
+        if (nf > 1e-6f)
+            fz = (rel[0] * f[0] + rel[1] * f[1] + rel[2] * f[2]) / nf;
     }
+    if (d > 0.0f) {
+        float af = fabsf(fz), ax = fabsf(x);
+        if (af > ax)
+            az = 45.0f * ax / af;
+        else if (ax != 0.0f)
+            az = 90.0f - 45.0f * af / ax;
+        if (fz < 0.0f)
+            az = 180.0f - az;
+        if (x < 0.0f)
+            az = -az;
+    }
+    if (gvr_settings_get()->hrtf && hrtf_scale() > 0.0f) {
+        bool surround = gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND;
+        float h[2][GVR_HRTF_TAPS], delay[2], back = surround ? back_share(az, d) : 0.0f;
+
+        hrtf_filters(az, surround, hrtf_scale(), h, delay);
+        gvr_voice_set_3d_hrtf(id, g, h, delay, share_gain(1.0f - back), share_gain(back));
+        return;
+    }
+    /* 3D sound Off: Headphones (a model head) and 5.1 (around four
+     * speakers) place it ahead or behind as well; else an equal-power pan. */
     if (d > 1e-6f) {
-        float n = sqrtf(right[0] * right[0] + right[1] * right[1] + right[2] * right[2]);
-        if (n > 1e-6f)
-            x = (rel[0] * right[0] + rel[1] * right[1] + rel[2] * right[2]) / (d * n);
+        x /= d;
+        fz /= d;
     }
-    /* Headphones (a model head) and 5.1 (around four speakers), the output
-     * setting: both need ahead or behind too (from Orta Recomp). */
-    if (gvr_settings_get()->audio_out == GVR_AUDIO_HEADPHONES ||
-        gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND) {
-        float fz = 0.0f;
-        const float fr[3] = { 0.0f, 0.0f, 1.0f };
-        const float *ff = src3d[id].mode == DS3DMODE_HEADRELATIVE ? fr : f;
-        float n = sqrtf(ff[0] * ff[0] + ff[1] * ff[1] + ff[2] * ff[2]);
-        if (d > 1e-6f && n > 1e-6f)
-            fz = (rel[0] * ff[0] + rel[1] * ff[1] + rel[2] * ff[2]) / (d * n);
-        if (gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND)
-            gvr_voice_set_3d_surround(id, g, x, fz);
-        else
-            gvr_voice_set_3d_ears(id, g, x, fz);
+    if (gvr_settings_get()->audio_out == GVR_AUDIO_HEADPHONES) {
+        gvr_voice_set_3d_ears(id, g, x, fz);
+        return;
+    }
+    if (gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND) {
+        gvr_voice_set_3d_surround(id, g, x, fz);
         return;
     }
     /* Equal-power pan: a source straight ahead is -3 dB in each ear. */
-    l = sqrtf(0.5f * (1.0f - x));
-    r = sqrtf(0.5f * (1.0f + x));
-    gvr_voice_set_3d(id, g * l, g * r);
+    gvr_voice_set_3d(id, g * sqrtf(0.5f * (1.0f - x)), g * sqrtf(0.5f * (1.0f + x)));
 }
 
 static void apply_3d_all(void)
@@ -671,8 +803,8 @@ void sub_00190ADC(void)
 }
 
 /* IDirectSoundBuffer_SetMixBinVolumes(pBuf, pMixBins): new volumes for the
- * listed bins. Our voices hold only the bins they route to, so this sets
- * the same list (the game passes the whole set). */
+ * listed bins; DirectSound keeps a volume per bin, and only the bins the
+ * buffer feeds are heard. */
 void sub_00190AF8(void)
 {
     int id = voice_of(ARG(0));
@@ -686,7 +818,7 @@ void sub_00190AF8(void)
             bins[n].bin = MEM32(pairs + i * 8);
             bins[n].volume = (int32_t)MEM32(pairs + i * 8 + 4);
         }
-        gvr_voice_set_bins(id, bins, n);
+        gvr_voice_set_bin_volumes(id, bins, n);
     }
     for (int i = 0; i < n; i++)
         TRACE("  0x%08x bin %u volume %d", ARG(0), bins[i].bin, bins[i].volume);

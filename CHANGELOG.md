@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.4 (alpha)
 
 ### Added
 
@@ -10,6 +10,32 @@
 
 ### Changed
 
+- **3D sound now uses the Xbox's own filters** (Settings, Sound, 3D sound,
+  on by default). Before, that setting did nothing here and 3D sounds
+  were only panned left and right. Now each enemy, shot and explosion
+  goes through the same direction filters the Xbox used, read from the
+  game itself, so you can hear where sounds come from, in front or
+  behind. On 5.1 they also move between the front and back speakers as
+  on the Xbox. How quickly sounds fade with distance now follows the
+  game's own sound library too: close sounds stay at full volume a
+  little longer.
+- **Sounds played at a different pitch are smoother** (most sound effects
+  and the music). Changing a sound's pitch now uses the same method as
+  the Xbox's sound chip, measured on real consoles, instead of a simpler
+  one that dulled the treble a little.
+- **Volume changes glide like on the Xbox.** When a sound starts or its
+  volume changes, it now fades to the new level over a fraction of a
+  millisecond, as the Xbox's sound chip does, instead of jumping, and
+  very quiet sounds fade out the way the chip's own volume curve does.
+  A sound that starts now plays from its very first sample, as on the
+  Xbox; before, the first moment of some sounds (up to 0.7 ms) was cut.
+- **Sound levels now match the Xbox's.** The Xbox's sound library plays
+  sounds that aren't 3D (the stage menu's music, menu and message sounds)
+  6 dB under their set volume unless the game says otherwise; they were
+  too loud here before. 3D sounds (shots, enemies, explosions) now use the
+  sound chip's own scale. Checked against a recording of an emulator that
+  matches the console: the menu music is within 0.1 dB, and shots within
+  about 1 dB.
 - **The echo (reverb) is now the Xbox's own** (issue 11). It used to be our
   own reverb built from the standard's description. Now it is the reverb the
   Xbox's sound chip ran, rebuilt from the game's own sound files, and it
@@ -18,6 +44,26 @@
   did that too.
 - We checked how the Xbox turns surround sound into stereo: its sound chip
   mixes it the same way we already did, so stereo was already right.
+- **Sounds now go to the speakers the way the Xbox sends them.** The
+  Xbox's sound chip runs a chain of effects on every sound, and we now do
+  the same mixing it does:
+  - The front speakers' sound also plays from the back speakers at half
+    volume. On stereo, front sounds are a little louder than before.
+  - 3D sounds (enemies, explosions) and the echo play partly from the
+    center too, so on stereo they are less hard left or right than
+    before. On 5.1 the subwoofer gets them as well.
+- **5.1: the subwoofer now only gets the deep bass**, below about 120 Hz,
+  as on the Xbox. The Xbox's 5.1 always went through its Dolby Digital
+  encoder, which filters the subwoofer channel this way; we now use the
+  same kind of filter.
+
+### Fixed
+
+- **Sometimes there was no music or sound at the start**, until after the
+  title screen. While the game loads at start-up, its sound system could
+  wait for its turn for up to about 10 seconds and miss the start. Now
+  every part of the game gets its turn at least every 20 ms, as on the
+  Xbox.
 
 ## v0.1.3 (alpha)
 
