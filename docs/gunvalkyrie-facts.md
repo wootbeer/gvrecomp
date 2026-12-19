@@ -121,6 +121,24 @@ default.xbe's (the only one recognised).
   (0x00196410); stereo or mono writes a channel count, 2 or 1, into its
   parameters (0x0019633A-0x0019636A), so the fold of the speaker bins to
   stereo is the EP's work.
+- The effects image's chain (tools/dsp_chain.py): the GP framework calls
+  P 0x171 and all 20 effects run every frame, each falling into the next.
+  DirectSound writes only effect 0's state (the I3DL2 commit, 0x00192D94,
+  is the only caller of its effect-state writer 0x001927CF); the game
+  names effect 0 the reverb and effect 1 the crosstalk (DSEFFECTIMAGELOC
+  {0, 1}, stored at 0x00190260) and links no SetEffectData. So effects
+  1-19 run on the image's own settings, measured as a mixing matrix:
+  FL -> FL + 0.5 BL and FR -> FR + 0.5 BR (effects 18, 19: BL += 0.5 FL,
+  BR += 0.5 FR, last of all); C, LFE, BL, BR as they are; 3D FL (bin 6)
+  -> 0.5 FL, 0.5 C, 0.5 LFE (and 0.25 BL by 18), 3D FR likewise; 3D BL
+  (8) -> 0.5 BL, 0.5 LFE, 3D BR likewise. Effect 1 (crosstalk) adds only
+  a -74 dB tail. The FX sends (11-23) feed effects 10-16 (filters, echo,
+  a second reverb); nothing the game plays sends to them (the mixer logs
+  "mixbin N (effect send)" if one ever does).
+- DirectSound's default mixbins (no list given, 0x001903DA): a 3D buffer
+  6, 8, 7, 9, 10 (3D FL, BL, FR, BR and the I3DL2 send, 0x0019923C);
+  otherwise by channels (0x0019813C): mono and stereo FL, FR; 4: FL FR BL
+  BR; 6: all six.
 - The EP's program (0x00197FFF builds its image, plain DSP56300 words):
   a loader at P 0 (0x0028D980), a DMA routine at P 0x180 (0x0028DCA0) and
   six overlays loaded at P 0x300 on demand, the AC-3 encoder's stages

@@ -5,7 +5,8 @@ sound is our own C, per the project's rules), and it holds no game data.
 
 It runs the instructions tools/dsp56k_dis.py decodes, with the facts the
 effects rely on: 24-bit words, 56-bit accumulators with limiting on moves,
-fractional multiply, convergent rounding, DO/DOR loops, the GP's X memory
+fractional multiply, convergent rounding, scaling and saturation modes,
+DO/DOR and REP loops, the GP's X memory
 (0x1400-0x17FF is X 0xC00-0xFFF again) and its DMA engine (7-word blocks,
 circular scratch buffers). Anything it does not implement raises, so
 nothing is silently wrong. Linear addressing only. See dsp_reverb_ir.py.
@@ -43,6 +44,8 @@ class Sim:
         self.N = self.Z = self.V = self.C = 0
         self.stack = []; self.loops = []
         self.dma_next = 0; self.dma_ctl = 0; self.dma_eol = False
+        self.mr = 0                 # mode register: bit 2 scale down, bit 3 scale up
+        self.sm = 0                 # SR bit 20: arithmetic saturation
         self.cache = {}
         self.steps = 0
 
@@ -144,8 +147,13 @@ class Sim:
     def get(self, name):
         """24-bit view of a register (accumulators limited)."""
         if name in self.reg: return self.reg[name]
+        if name == 'sr':
+            return (self.sm << 20 | self.mr << 8 | self.N << 3 | self.Z << 2 |
+                    self.V << 1 | self.C)
         if name in ('a', 'b'):
             v = self.acc[name]
+            if self.mr & 8: v <<= 1     # the data shifter: scale up
+            elif self.mr & 4: v >>= 1   # scale down
             if v >= 1 << 47: return 0x7fffff
             if v < -(1 << 47): return 0x800000
             return (v >> 24) & M24
@@ -157,6 +165,10 @@ class Sim:
 
     def put(self, name, v):
         v &= M24
+        if name == 'sr':
+            self.sm = v >> 20 & 1; self.mr = v >> 8 & 0xff
+            self.N, self.Z, self.V, self.C = v >> 3 & 1, v >> 2 & 1, v >> 1 & 1, v & 1
+            return
         if name in self.reg: self.reg[name] = v
         elif name in ('a', 'b'): self.acc[name] = s24(v) << 24
         elif name in ('a1', 'b1'):
@@ -179,6 +191,8 @@ class Sim:
 
     def setacc(self, d, v, flags=True):
         r = s56(v)
+        if self.sm:                 # saturation mode: results kept to 48 bits
+            r = max(-(1 << 47), min((1 << 47) - 1, r))
         if flags:
             self.V = int(r != v)
             self.N = int(r < 0); self.Z = int(r == 0)
@@ -313,11 +327,12 @@ class Sim:
             self.acc[a[1]] = self.src56(a[0]); return
         raise RuntimeError('alu ' + op)
 
-    @staticmethod
-    def rnd(v):
-        low = v & M24
-        r = (v + 0x800000) & ~M24
-        if low == 0x800000: r &= ~(1 << 24)          # convergent
+    def rnd(self, v):
+        # convergent rounding at A1's lsb; a bit lower or higher when scaling
+        bit = 22 if self.mr & 8 else 24 if self.mr & 4 else 23
+        half, mask = 1 << bit, (2 << bit) - 1
+        r = (v + half) & ~mask
+        if v & mask == half: r &= ~(2 << bit)
         return r
 
     # ---- execution --------------------------------------------------------------------
@@ -373,7 +388,23 @@ class Sim:
         if op in ('movec', 'movep'):
             s, d = self.split_operands(rest)
             self.operand_write(d, self.operand_read(s)); return
-        if op == 'lua': raise RuntimeError('lua')
+        if op == 'lua':
+            m = re.fullmatch(r'\(r(\d)([+-]\d+)\),r(\d)', rest)
+            if not m: raise RuntimeError('lua ' + rest)
+            self.r[int(m.group(3))] = (self.r[int(m.group(1))] + int(m.group(2))) & M24
+            return
+        if op == 'rep':
+            n = int(rest[2:], 16) if rest.startswith('#') else self.get(rest)
+            text2, size2 = self.decode(self.pc)
+            for _ in range(n): self.exec(text2, self.pc, size2)
+            self.pc += size2
+            return
+        if op in ('ori', 'andi'):
+            imm, reg = rest.split(',')
+            if reg != 'mr': raise RuntimeError(op + ' ' + rest)
+            v = int(imm[2:], 16)
+            self.mr = self.mr | v if op == 'ori' else self.mr & v
+            return
         if op == 'move':
             w = self.do_moves(rest, size == 1)
             if w: w()
