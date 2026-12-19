@@ -238,9 +238,9 @@ static float side_gain(const voice *v, uint32_t bin)
 }
 
 /* The reverb send of a 3D voice takes its distance gain but not its pan:
- * DirectSound's per-bin volumes (0x002C6E40) give the I3DL2 bin the voice's
- * distance attenuation plus its I3DL2 room level. (The room path's own
- * extra rolloff, flRoomRolloffFactor, is 0 wherever Orta sets it.) */
+ * DirectSound's per-bin volumes (Orta's 0x002C6E40) give the I3DL2 bin the
+ * voice's distance attenuation plus its I3DL2 room level. (The room path's
+ * own extra rolloff, flRoomRolloffFactor, is 0 wherever Orta sets it.) */
 /* A 3D voice's default mixbins are the 3D bins (6-9), each a corner of the
  * room: its pan, model head or HRTF works out a gain for each corner as for
  * the corner speaker, and the voice then feeds the 3D bin in its place, for
@@ -258,11 +258,13 @@ static void update_gains(voice *v)
     float dist = v->desc.positional ? v->dist : 1.0f;
     int fl = 0, fr = 0;
 
-    /* Stereo output: a voice that feeds the front pair plays from it. A
-     * mono voice's default mixbins are all six speakers (the library's table
-     * 0x0028BF68), meant for 5.1; folding its centre and backs into each
-     * side as well put the same signal in three times, 7.7 dB over a stereo
-     * voice at the same level (the menus' water over their music). */
+    /* Stereo output: a voice that feeds the front pair plays from it. In
+     * Mad Dash (XDK 3936) a mono voice's default mixbins were all six
+     * speakers, meant for 5.1; folding its centre and backs into each side
+     * as well put the same signal in three times, 7.7 dB over a stereo
+     * voice at the same level. GunValkyrie's voices never feed the front
+     * pair and another speaker bin (a run's buffers: the front pair, or
+     * the 3D bins and the reverb send), so this never applies here. */
     for (int i = 0; i < v->desc.bin_count; i++) {
         uint32_t b = v->desc.bins[i].bin;
         fl |= speaker_of(b) == GVR_BIN_FRONT_LEFT;

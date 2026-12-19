@@ -141,6 +141,11 @@ default.xbe's (the only one recognised).
   BR; 6: all six.
   SetMixBinVolumes keeps a volume per mixbin number (0x001903B5): it does
   not change which bins a buffer feeds.
+  In a run to a mission the game made three kinds of buffer: stereo
+  streams (flags 0x400A0) and mono ADPCM sounds (flags 0, mixbins FL FR
+  given), both on the front pair, and mono 3D sounds on the 3D default;
+  SetMixBinVolumes only ever names the bins a buffer feeds. No 4- or
+  6-channel buffers, no effect sends.
 - The EP's program (0x00197FFF builds its image, plain DSP56300 words):
   a loader at P 0 (0x0028D980), a DMA routine at P 0x180 (0x0028DCA0) and
   six overlays loaded at P 0x300 on demand, the AC-3 encoder's stages
