@@ -171,7 +171,9 @@ default.xbe's (the only one recognised).
   0x00194510 writes the APU's VOICE_OFF (0xFE820128), not VOICE_RELEASE.
   The CRI player stops the intro's music stream mid-level when the title
   screen comes up and starts the title music on the same buffer about a
-  frame later: a click and ~10 ms of silence, from the game.
+  frame later: a click and ~10 ms of silence, from the game. Recordings
+  from an emulator of the APU show the same cut and 512-640 samples of
+  silence at that moment.
 - The EP's program (0x00197FFF builds its image, plain DSP56300 words):
   a loader at P 0 (0x0028D980), a DMA routine at P 0x180 (0x0028DCA0) and
   six overlays loaded at P 0x300 on demand, the AC-3 encoder's stages
