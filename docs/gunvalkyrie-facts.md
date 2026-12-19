@@ -62,6 +62,18 @@ default.xbe's (the only one recognised).
   32-byte entries at 0x001981F8, 180 degrees first; 31 sign-magnitude taps
   and, in the first entry (the far ear, by the azimuth's sign), the delay
   in samples at byte 31 (Orta's layout, without its elevation index).
+  DirectSound (0x00193DFD) writes the pair's bytes to the APU unchanged
+  (methods 0x400-0x438 two taps per ear each, 0x43C tap 30 and the delay
+  as 6.9 fixed point, negated for the other side), so sign and magnitude
+  is the chip's own format: read so, the far ear is a smooth low-pass and
+  the taps change smoothly from one azimuth to the next (2.4 times less
+  than read as two's complement). The chip's scale is not in the game.
+  Every pair carries about the same power, sqrt of the two ears' summed
+  squares 264 on average (160-206 per ear): at / 256 an equal-power pan.
+  Orta Recomp chose / 512 against a console by ear with its 3D voices on
+  the speaker bins at full level; here they pass the chain's half level,
+  so the same loudness is / 256. We use / 256. The table holds no other
+  filter (0x00199348 is the straight-ahead pair again, for one mode).
 - Reverb: SetI3DL2Listener twice, at the title (room -1000, room HF -6000,
   decay 0.17 s: next to none) and at the mission (room -1200, decay 1.65 s,
   reflections -1363, reverb -1153). Only the 3D sounds (shots, enemies,

@@ -443,15 +443,20 @@ static float share_gain(float share)
  * sound behind is folded onto the front (the speaker pairs place it). An
  * entry is 31 sign-magnitude taps, newest sample first; the pair's first
  * entry is the ear away from the sound, its byte 31 the delay in 48 kHz
- * samples (the same layout as Orta's). The APU's scale for the taps is not
- * in the game: / 512, as Orta Recomp's, set by ear against a console;
+ * samples (the same layout as Orta's). DirectSound (0x00193DFD) sends the
+ * bytes to the APU as they are (methods 0x400-0x43C), so they are the
+ * chip's own format; its scale is not in the game. / 256: the pairs are
+ * power-normalized to about 256 / sqrt 2 per ear at every azimuth, an
+ * equal-power pan at that scale, and Orta Recomp's listening test against
+ * a console chose / 512 with its 3D voices on the speaker bins, without
+ * the half level the effects chain gives the 3D bins here (facts).
  * GVR_HRTF=n divides by n instead, GVR_HRTF=0 turns the filters off. */
 static float hrtf_scale(void)
 {
     static float scale = -1.0f;
     if (scale < 0.0f) {
         const char *e = getenv("GVR_HRTF");
-        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 512.0f;
+        scale = e ? (float)(atoi(e) > 0 ? atoi(e) : 0) : 256.0f;
         if (e)
             SDL_Log("dsound: GVR_HRTF: %s %g", scale > 0.0f ? "HRTF taps /" : "off,", scale);
     }

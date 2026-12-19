@@ -99,8 +99,10 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    5.1's LFE is low-passed as the AC-3 encoder does (8th-order elliptic,
    120 Hz; its ROM coefficients unknown, `tools/lfe_filter.py`).
    3D: the game's own full HRTF (XDK 4134: azimuth only, filters at
-   0x001981F8, its own distance curve; facts), Orta's mixer path; the
-   taps' scale (/512) is Orta's by ear. Shared with Orta, JSRF, Mad Dash.
+   0x001981F8, its own distance curve; facts), Orta's mixer path; taps
+   / 256 (the chip's scale is not in the game: the filters' power and
+   Orta's test against a console both give it). Shared with Orta, JSRF,
+   Mad Dash.
 
 ## Testing
 
