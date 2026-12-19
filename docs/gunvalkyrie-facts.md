@@ -127,7 +127,8 @@ default.xbe's (the only one recognised).
   Lagrange weights for 256 steps of the fraction rounded to 1/65536,
   blended between steps. Each route's gain glides over the 32-sample
   frame from the last frame's to the new one (from 0 for a voice that
-  starts); DirectSound writes a route's level as min(floor(-mB * 64 /
+  starts: the chip works a frame at a time, so a voice turned on joins at
+  the next frame, from its first sample); DirectSound writes a route's level as min(floor(-mB * 64 /
   100), 0xFFF), and the chip's curve is straight lines between whole
   decibels through round(4095 * 10^(-k / 20)) in 1/16384, from 48 dB a
   line to silence at 63 dB. All three are in mixer.c.

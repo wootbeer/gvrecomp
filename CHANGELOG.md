@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.1.4 (alpha)
 
 ### Added
 
@@ -27,6 +27,8 @@
   volume changes, it now fades to the new level over a fraction of a
   millisecond, as the Xbox's sound chip does, instead of jumping, and
   very quiet sounds fade out the way the chip's own volume curve does.
+  A sound that starts now plays from its very first sample, as on the
+  Xbox; before, the first moment of some sounds (up to 0.7 ms) was cut.
 - **Sound levels now match the Xbox's.** The Xbox's sound library plays
   sounds that aren't 3D (the stage menu's music, menu and message sounds)
   6 dB under their set volume unless the game says otherwise; they were

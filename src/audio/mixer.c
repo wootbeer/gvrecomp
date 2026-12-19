@@ -80,6 +80,9 @@ typedef struct voice {
      * (from -> to). */
     float          target[2][COLUMNS], from[2][COLUMNS], to[2][COLUMNS];
     bool           target_dirty, ramp_reset;
+    /* Started: the chip takes a voice up at its next 32-sample frame,
+     * from its first sample; until then it neither sounds nor moves. */
+    bool           wait_frame;
     /* ADPCM: the last decoded block, both channels */
     int32_t        cached_block;
     uint32_t       cached_data;
@@ -659,6 +662,11 @@ static void mix_queue(voice *v, float bins[][COLUMNS], int frames)
         }
         uint32_t n = (hw_phase + (uint32_t)i) & 31;
         float rg[2][COLUMNS];
+        if (v->wait_frame) {
+            if (n)
+                continue;
+            v->wait_frame = false;
+        }
         if (!n)
             ramp_frame(v);
         ramp_gains(v, n, rg);
@@ -692,6 +700,12 @@ static void mix_voice(voice *v, float bins[][COLUMNS], int frames)
     if (ls >= le) ls = 0;
 
     for (int i = 0; i < frames; i++) {
+        uint32_t n = (hw_phase + (uint32_t)i) & 31;
+        if (v->wait_frame) {
+            if (n)
+                continue;
+            v->wait_frame = false;
+        }
         /* Wrap before taking this frame's sample, not instead of it:
          * skipping the frame left one silent output sample per lap of a
          * looping buffer, a click ~2.7 times a second under streamed music
@@ -709,7 +723,6 @@ static void mix_voice(voice *v, float bins[][COLUMNS], int frames)
             }
         }
 
-        uint32_t n = (hw_phase + (uint32_t)i) & 31;
         float rg[2][COLUMNS];
         if (!n)
             ramp_frame(v);
@@ -1114,7 +1127,7 @@ int gvr_voice_create(const gvr_voice_desc *desc)
             v->dist = 1.0f;
             v->cached_block = -1;
             v->rd_reset = true;
-            v->ramp_reset = true;
+            v->ramp_reset = v->wait_frame = true;
             update_step(v, 0);
             update_gains(v);
             id = i + 1;
@@ -1159,7 +1172,7 @@ void gvr_voice_set_data(int id, uint32_t addr, uint32_t bytes)
 
 void gvr_voice_play(int id, bool looping)
 {
-    WITH_VOICE(id, if (!v->playing) { v->rd_reset = v->ramp_reset = true; memset(v->from, 0, sizeof v->from); memset(v->to, 0, sizeof v->to); } v->playing = true; v->looping = looping; v->paused = false);
+    WITH_VOICE(id, if (!v->playing) { v->rd_reset = v->ramp_reset = v->wait_frame = true; memset(v->from, 0, sizeof v->from); memset(v->to, 0, sizeof v->to); } v->playing = true; v->looping = looping; v->paused = false);
 }
 
 void gvr_voice_stop(int id)
@@ -1378,7 +1391,7 @@ bool gvr_voice_queue(int id, uint32_t addr, uint32_t bytes, uint32_t tag)
         v->queued = true;
         if (v->q_count++ == 0) {
             v->pos = 0;
-            v->rd_reset = v->ramp_reset = true;
+            v->rd_reset = v->ramp_reset = v->wait_frame = true;
             memset(v->from, 0, sizeof v->from);
             memset(v->to, 0, sizeof v->to);
             load_head(v);
