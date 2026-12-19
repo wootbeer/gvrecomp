@@ -361,6 +361,14 @@ default.xbe's (the only one recognised).
   by its buffer size, +0x28 (0x00144113). The outputs sit on CRI's
   DirectSound layer (interface 0x0022A828, buffer object vtable
   0x0022A840; buffer size read through IDirectSoundBuffer_Lock).
+- At start-up the sound thread (the second, XAPI start 0x0013DD5A, ctx
+  0x0010CFA0) opens Media\dsstdfx.bin while the game thread loads the
+  front end's sprites. Under the guest CPU lock the game thread took the
+  CPU back after each kernel call (a critical section is not fair), and in
+  one run the sound thread waited about 10 s: DirectSound came up after
+  the title's opening and its music never played. Patch 0023 now gives a
+  thread that has held the CPU for 20 ms while another waits a turn to
+  that one first.
 - Its sound banks are `Media\SOUNDADX.BIN` (ADX) and `Media\SOUNDWAV.BIN`;
   without them it creates no buffers and runs silently.
 

@@ -51,6 +51,14 @@
   encoder, which filters the subwoofer channel this way; we now use the
   same kind of filter.
 
+### Fixed
+
+- **Sometimes there was no music or sound at the start**, until after the
+  title screen. While the game loads at start-up, its sound system could
+  wait for its turn for up to about 10 seconds and miss the start. Now
+  every part of the game gets its turn at least every 20 ms, as on the
+  Xbox.
+
 ## v0.1.3 (alpha)
 
 ### Added
