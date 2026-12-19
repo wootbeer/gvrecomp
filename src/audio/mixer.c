@@ -69,6 +69,12 @@ typedef struct voice {
     float          dist;                /* 3D distance gain, linear */
     double         step;                /* frames per output frame */
     float          gain[2][COLUMNS];
+    /* What the voice processor does with them: each route's gain (volume,
+     * headroom and gain[][] together) as its attenuation curve gives it
+     * (target), and glided over each 32-sample frame from the last frame's
+     * (from -> to). */
+    float          target[2][COLUMNS], from[2][COLUMNS], to[2][COLUMNS];
+    bool           target_dirty, ramp_reset;
     /* ADPCM: the last decoded block, both channels */
     int32_t        cached_block;
     uint32_t       cached_data;
@@ -100,6 +106,66 @@ static voice voices[MAX_VOICES];
  * behind hakuX-lr's resample.c and xemu pull request 3105, as summed up by
  * the Ninja Gaiden Black native port; facts only). */
 static float lagrange[257][8];
+
+/* The voice processor's attenuation, measured on retail hardware (the
+ * probes behind hakuX-lr's vp.c, as the Ninja Gaiden Black native port
+ * sums them up; facts only). DirectSound writes a route's level as
+ * min(floor(-mB * 64 / 100), 0xFFF), 1/64 dB steps; the chip turns that
+ * into a gain in 1/16384: straight lines between whole decibels through
+ * round(4095 * 10^(-k / 20)), rounded down, and from 48 dB a straight line
+ * to nothing at 63 dB. */
+static uint32_t att_nodes[64];
+
+static float hw_gain(float lin)
+{
+    uint32_t att, n0, n1;
+    double mb;
+
+    if (lin >= 1.0f)
+        return 1.0f;
+    if (lin <= 0.0f)
+        return 0.0f;
+    mb = 2000.0 * log10((double)lin);
+    att = -mb * 64.0 / 100.0 >= 4095.0 ? 0xFFF : (uint32_t)floor(-mb * 64.0 / 100.0);
+    if (att == 0)
+        return 1.0f;
+    if (att >= 63 * 64)
+        return 0.0f;
+    n0 = att_nodes[att >> 6];
+    n1 = att_nodes[(att >> 6) + 1];
+    return (float)((256 * n0 - 4 * (n0 - n1) * (att & 63)) >> 6) / 16384.0f;
+}
+
+/* The sample's place in the voice processor's 32-sample frame. */
+static uint32_t hw_phase;
+
+/* At a frame's start: the routes glide from where the last frame ended to
+ * the voice's levels now; a voice that starts glides up from silence. */
+static void ramp_frame(voice *v)
+{
+    if (v->target_dirty) {
+        float g = v->volume * v->headroom;
+        for (int ch = 0; ch < 2; ch++)
+            for (int b = 0; b < COLUMNS; b++)
+                v->target[ch][b] = hw_gain(g * v->gain[ch][b]);
+        v->target_dirty = false;
+    }
+    if (v->ramp_reset) {
+        memset(v->to, 0, sizeof v->to);
+        v->ramp_reset = false;
+    }
+    memcpy(v->from, v->to, sizeof v->from);
+    memcpy(v->to, v->target, sizeof v->to);
+}
+
+/* The routes' gains at a sample n (0..31) of the frame. */
+static void ramp_gains(voice *v, uint32_t n, float rg[2][COLUMNS])
+{
+    float t = (float)(n + 1) / 32.0f;
+    for (int ch = 0; ch < v->desc.channels; ch++)
+        for (int b = 0; b < COLUMNS; b++)
+            rg[ch][b] = v->from[ch][b] + (v->to[ch][b] - v->from[ch][b]) * t;
+}
 static SDL_Mutex *lock;
 static SDL_AudioStream *stream;
 static int out_channels = 2;        /* 2, or 6 for 5.1 */
@@ -278,6 +344,8 @@ static uint32_t speaker_of(uint32_t bin)
 static void update_gains(voice *v)
 {
     bool sends = false, fronts = false, corners = false, speakers = false;
+
+    v->target_dirty = true;
     float dist = v->desc.positional ? v->dist : 1.0f;
     int fl = 0, fr = 0;
 
@@ -546,8 +614,6 @@ static void pop_head(voice *v, bool flushed)
  * interpolator reads on into the packets queued after it. */
 static void mix_queue(voice *v, float bins[][COLUMNS], int frames)
 {
-    float g = v->volume * v->headroom;
-
     for (int i = 0; i < frames; i++) {
         uint32_t total;
 
@@ -560,18 +626,23 @@ static void mix_queue(voice *v, float bins[][COLUMNS], int frames)
             v->rd_reset = true;
             return;
         }
+        uint32_t n = (hw_phase + (uint32_t)i) & 31;
+        float rg[2][COLUMNS];
+        if (!n)
+            ramp_frame(v);
+        ramp_gains(v, n, rg);
         for (int ch = 0; ch < v->desc.channels; ch++) {
-            float s = interp(v, ch, v->pos) * g;
+            float s = interp(v, ch, v->pos);
             if (v->ears) {          /* headphones: through the head; the reverb send as is */
                 float e[2];
                 ears_process(v, s, e);
                 for (int b = 0; b < SEND; b++)
-                    bins[i][b] += ear_mix((uint32_t)b, e) * v->gain[ch][b];
-                bins[i][SEND] += s * v->gain[ch][SEND];
+                    bins[i][b] += ear_mix((uint32_t)b, e) * rg[ch][b];
+                bins[i][SEND] += s * rg[ch][SEND];
                 continue;
             }
             for (int b = 0; b < COLUMNS; b++)
-                bins[i][b] += s * v->gain[ch][b];
+                bins[i][b] += s * rg[ch][b];
         }
         v->pos += v->step;
     }
@@ -581,7 +652,6 @@ static void mix_voice(voice *v, float bins[][COLUMNS], int frames)
 {
     uint32_t total = total_frames(v);
     uint32_t ls, le;
-    float g = v->volume * v->headroom;
 
     if (!total)
         return;
@@ -608,18 +678,23 @@ static void mix_voice(voice *v, float bins[][COLUMNS], int frames)
             }
         }
 
+        uint32_t n = (hw_phase + (uint32_t)i) & 31;
+        float rg[2][COLUMNS];
+        if (!n)
+            ramp_frame(v);
+        ramp_gains(v, n, rg);
         for (int ch = 0; ch < v->desc.channels; ch++) {
-            float s = interp(v, ch, v->pos) * g;
+            float s = interp(v, ch, v->pos);
             if (v->ears) {          /* headphones: through the head; the reverb send as is */
                 float e[2];
                 ears_process(v, s, e);
                 for (int b = 0; b < SEND; b++)
-                    bins[i][b] += ear_mix((uint32_t)b, e) * v->gain[ch][b];
-                bins[i][SEND] += s * v->gain[ch][SEND];
+                    bins[i][b] += ear_mix((uint32_t)b, e) * rg[ch][b];
+                bins[i][SEND] += s * rg[ch][SEND];
                 continue;
             }
             for (int b = 0; b < COLUMNS; b++)
-                bins[i][b] += s * v->gain[ch][b];
+                bins[i][b] += s * rg[ch][b];
         }
         v->pos += v->step;
     }
@@ -731,6 +806,7 @@ static void mix_block(float *out, int frames, int chs)
             else
                 mix_voice(&voices[i], bins, frames);
         }
+    hw_phase = (hw_phase + (uint32_t)frames) & 31;
 
     /* The mixbins' headroom. DirectSound's start-up (0x001934CE, through
      * 0x0019301C per bin to APU method 0x200 + 4 * bin) gives mixbins 0-30
@@ -941,6 +1017,10 @@ bool gvr_mixer_init(void)
     if (lock)
         return true;
     lock = SDL_CreateMutex();
+    for (int k = 0; k <= 48; k++)
+        att_nodes[k] = (uint32_t)floor(4095.0 * pow(10.0, -k / 20.0) + 0.5);
+    for (int k = 49; k < 64; k++)
+        att_nodes[k] = att_nodes[48] * (uint32_t)(63 - k) / 15;
     for (int r = 0; r <= 256; r++)
         for (int k = -3; k <= 4; k++) {
             double w = 1.0;
@@ -1003,6 +1083,7 @@ int gvr_voice_create(const gvr_voice_desc *desc)
             v->dist = 1.0f;
             v->cached_block = -1;
             v->rd_reset = true;
+            v->ramp_reset = true;
             update_step(v, 0);
             update_gains(v);
             id = i + 1;
@@ -1047,7 +1128,7 @@ void gvr_voice_set_data(int id, uint32_t addr, uint32_t bytes)
 
 void gvr_voice_play(int id, bool looping)
 {
-    WITH_VOICE(id, if (!v->playing) v->rd_reset = true; v->playing = true; v->looping = looping; v->paused = false);
+    WITH_VOICE(id, if (!v->playing) { v->rd_reset = v->ramp_reset = true; memset(v->from, 0, sizeof v->from); memset(v->to, 0, sizeof v->to); } v->playing = true; v->looping = looping; v->paused = false);
 }
 
 void gvr_voice_stop(int id)
@@ -1212,12 +1293,12 @@ void gvr_mixer_set_i3dl2(const gvr_i3dl2 *env, const uint32_t *conv)
 
 void gvr_voice_set_volume(int id, int32_t hundredths_db)
 {
-    WITH_VOICE(id, v->volume = db100_to_gain(hundredths_db));
+    WITH_VOICE(id, v->volume = db100_to_gain(hundredths_db); v->target_dirty = true);
 }
 
 void gvr_voice_set_headroom(int id, uint32_t hundredths_db)
 {
-    WITH_VOICE(id, v->headroom = db100_to_gain(-(int32_t)hundredths_db));
+    WITH_VOICE(id, v->headroom = db100_to_gain(-(int32_t)hundredths_db); v->target_dirty = true);
 }
 
 void gvr_voice_set_frequency(int id, uint32_t hz)
@@ -1262,7 +1343,9 @@ bool gvr_voice_queue(int id, uint32_t addr, uint32_t bytes, uint32_t tag)
         v->queued = true;
         if (v->q_count++ == 0) {
             v->pos = 0;
-            v->rd_reset = true;
+            v->rd_reset = v->ramp_reset = true;
+            memset(v->from, 0, sizeof v->from);
+            memset(v->to, 0, sizeof v->to);
             load_head(v);
         }
         ok = true;

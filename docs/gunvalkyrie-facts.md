@@ -84,10 +84,12 @@ default.xbe's (the only one recognised).
 - The voice processor's resampler (measured, same sources; xemu pull
   request 3105): eight points, frames -3..+4 around a 16.16 cursor,
   Lagrange weights for 256 steps of the fraction rounded to 1/65536,
-  blended between steps. Not yet ours: each route's gain glides over 32
-  samples to a new value (from 0 for a voice that starts), and the
-  measured attenuation curve (1/64 dB steps, straight lines between whole
-  decibels, -48 to -63 dB a line to silence).
+  blended between steps. Each route's gain glides over the 32-sample
+  frame from the last frame's to the new one (from 0 for a voice that
+  starts); DirectSound writes a route's level as min(floor(-mB * 64 /
+  100), 0xFFF), and the chip's curve is straight lines between whole
+  decibels through round(4095 * 10^(-k / 20)) in 1/16384, from 48 dB a
+  line to silence at 63 dB. All three are in mixer.c.
 - Reverb: SetI3DL2Listener twice, at the title (room -1000, room HF -6000,
   decay 0.17 s: next to none) and at the mission (room -1200, decay 1.65 s,
   reflections -1363, reverb -1153). Only the 3D sounds (shots, enemies,

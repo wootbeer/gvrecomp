@@ -23,6 +23,10 @@
   and the music). Changing a sound's pitch now uses the same method as
   the Xbox's sound chip, measured on real consoles, instead of a simpler
   one that dulled the treble a little.
+- **Volume changes glide like on the Xbox.** When a sound starts or its
+  volume changes, it now fades to the new level over a fraction of a
+  millisecond, as the Xbox's sound chip does, instead of jumping, and
+  very quiet sounds fade out the way the chip's own volume curve does.
 - **The echo (reverb) is now the Xbox's own** (issue 11). It used to be our
   own reverb built from the standard's description. Now it is the reverb the
   Xbox's sound chip ran, rebuilt from the game's own sound files, and it

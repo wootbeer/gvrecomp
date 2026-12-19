@@ -101,8 +101,8 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    3D: the game's own full HRTF (XDK 4134: azimuth only, filters at
    0x001981F8, its own distance curve; facts), Orta's mixer path; taps
    in the chip's minifloat format (measured), / 512 from a console capture
-   (facts). Resampling: the chip's 8-point Lagrange. Left: gain glides
-   (32 samples) and the attenuation curve. Shared with Orta, JSRF, Mad Dash.
+   (facts). The chip's 8-point resampler, 32-sample gain glides and
+   attenuation curve (measured). Shared with Orta, JSRF, Mad Dash.
 
 ## Testing
 
