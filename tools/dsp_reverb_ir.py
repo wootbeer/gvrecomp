@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The Xbox's I3DL2 reverb, measured offline: its impulse response as
-GunValkyrie's own code produces it. Analysis only, for checking
+the game's own code produces it. Analysis only, for checking
 src/audio/reverb.c; nothing here runs in the game.
 
     python tools/dsp_reverb_ir.py default.xbe dsstdfx.bin [--preset play]
@@ -17,9 +17,12 @@ src/audio/reverb.c; nothing here runs in the game.
 3. Runs 32-sample frames with an impulse of 0.5 on mixbin 10 (the I3DL2
    send) and records the four outputs, mixbins 6-9 (FL FR BL BR).
 
-The x86 addresses are GunValkyrie's (XDK 4134) and Orta's (XDK 4928),
-chosen by the XBE's title ID; the tool refuses another XBE. --once
-matters only for GunValkyrie's, which converts the lengths twice. Output goes where --out says (keep it under build/, never
+The x86 addresses are GunValkyrie's (XDK 4134), Orta's (XDK 4928) and
+Mad Dash Racing's (XDK 3936), chosen by the XBE's title ID; the tool
+refuses another XBE. --once matters only for GunValkyrie's, which
+converts the lengths twice. 3936's conversion is one stdcall function
+taking the listener and the state (0x002882F5, from the commit
+0x00284D94), not a thiscall on an object holding both. Output goes where --out says (keep it under build/, never
 commit it): a 4-channel 32-bit float WAV at 48 kHz.
 """
 import argparse
@@ -33,12 +36,16 @@ import dsp_image  # noqa: E402
 from dsp56k_sim import Sim, s24  # noqa: E402
 
 # Each title's DirectSound: the delay lengths' conversion (bytes ->
-# samples), the I3DL2 conversion (which calls the first itself), and
-# whether the commit converts the lengths once more before it.
+# samples), the I3DL2 conversion (which calls the first itself), whether
+# the commit converts the lengths once more before it, and how the
+# conversion is called ('this': ecx an object, the listener's pointer then
+# the state words; 'args': stdcall (listener, state)).
 TITLES = {
-    0x5345000B: ('GunValkyrie', 0x00196E2A, 0x001972EB, True),   # 0x00192D94: always
-    0x53450007: ('Orta', 0x002CAB36, 0x002CB022, False),         # 0x002C6078: only if
-}                                                                # [0x002DF7E4], never set
+    0x5345000B: ('GunValkyrie', 0x00196E2A, 0x001972EB, True, 'this'),  # 0x00192D94: always
+    0x53450007: ('Orta', 0x002CAB36, 0x002CB022, False, 'this'),        # 0x002C6078: only if
+                                                                        # [0x002DF7E4], never set
+    0x45530001: ('Mad Dash Racing', None, 0x002882F5, False, 'args'),   # 0x00284D94: once
+}
 STATE_X = 0x80                      # effect 0's state in X memory
 EFFECT_END = 0x4BA                  # effect 0 branches here when done
 BIN = lambda n: 0xC00 + 0x20 * n    # mixbin n as the effects address it
@@ -51,6 +58,11 @@ PRESETS = {
     'title': (-1000, -6000, 0.0, 0.17, 0.10, -1204, 0.001, 207, 0.002, 100.0, 100.0, 5000.0),
     # I3DL2's Bathroom preset: Orta's episode 1 canyon (zone 4)
     'bathroom': (-1000, -1200, 0.0, 1.49, 0.54, -370, 0.007, 1030, 0.011, 100.0, 60.0, 5000.0),
+    # Mad Dash Racing: its table's environment 24 (boot, the menus) and 10
+    # (Cave: Tiki Village), with the levels the game puts in both
+    # (reflections -874, reverb -44: docs/maddash-facts.md)
+    'maddash-boot': (-1000, -4000, 0.0, 1.49, 0.10, -874, 0.007, -44, 0.011, 100.0, 100.0, 5000.0),
+    'maddash-tiki': (-1000, 0, 0.0, 2.91, 1.30, -874, 0.015, -44, 0.022, 100.0, 100.0, 5000.0),
 }
 INT_FIELDS = (0, 1, 5, 7)
 
@@ -84,21 +96,24 @@ def convert(xbe, state, params, once, fns):
     obj, par, stack, done = 0x10000000, 0x10008000, 0x7f000000, 0xdead0000
     for a in (obj, stack, done):
         mapr(a, 0x10000)
-    # The object: a pointer to the listener's fields, then the state words.
-    mu.mem_write(obj, struct.pack('<I', par) + struct.pack('<%dI' % len(state), *state))
+    lengths, i3dl2, extra, style = fns
+    # 'this': the object, a pointer to the listener's fields, then the state
+    # words; 'args': the state words alone, the listener passed on the stack.
+    head = struct.pack('<I', par) if style == 'this' else b''
+    mu.mem_write(obj, head + struct.pack('<%dI' % len(state), *state))
     mu.mem_write(par, listener_bytes(params))
 
     def call(fn):
         sp = stack + 0xf000
-        mu.mem_write(sp, struct.pack('<I', done))
+        args = (done,) if style == 'this' else (done, par, obj)
+        mu.mem_write(sp, struct.pack('<%dI' % len(args), *args))
         mu.reg_write(UC_X86_REG_ESP, sp)
         mu.reg_write(UC_X86_REG_ECX, obj)
         mu.emu_start(fn, done)
-    lengths, i3dl2, extra = fns
     if extra and not once:
         call(lengths)               # as GunValkyrie's commit does before the next call
     call(i3dl2)
-    return list(struct.unpack('<%dI' % len(state), mu.mem_read(obj + 4, 4 * len(state))))
+    return list(struct.unpack('<%dI' % len(state), mu.mem_read(obj + len(head), 4 * len(state))))
 
 
 def run(xbe, image, params, seconds, once, fns, log=print):
