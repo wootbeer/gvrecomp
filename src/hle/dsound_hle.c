@@ -906,9 +906,16 @@ static void trace_i3dl2_source(const char *what, uint32_t obj, uint32_t p)
 /* IDirectSoundBuffer_SetI3DL2Source */
 void sub_00191286(void)
 {
+    int id = voice_of(ARG(0));
+
     trace_i3dl2_source("buffer SetI3DL2Source", ARG(0), ARG(1));
-    if (ARG(1))
-        gvr_voice_set_i3dl2(voice_of(ARG(0)), (int32_t)MEM32(ARG(1)), (int32_t)MEM32(ARG(1) + 8));
+    /* The levels count only for a 3D buffer: DirectSound's per-bin volumes
+     * (0x001938E5) add the source's direct and room levels inside the 3D
+     * terms, which a 2D buffer skips. */
+    if (ARG(1) && id > 0 && id < MAX_3D && src3d[id].used)
+        gvr_voice_set_i3dl2(id, (int32_t)MEM32(ARG(1)), (int32_t)MEM32(ARG(1) + 8));
+    else if (ARG(1))
+        note_once("the game sets I3DL2 source levels on a 2D buffer (no effect, as on the Xbox)");
     RETURN(12, DS_OK);
 }
 

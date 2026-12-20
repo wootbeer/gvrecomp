@@ -412,13 +412,11 @@ static void update_gains(voice *v)
     float dist = v->desc.positional ? v->dist : 1.0f;
     int fl = 0, fr = 0;
 
-    /* Stereo output: a voice that feeds the front pair plays from it. In
-     * Mad Dash (XDK 3936) a mono voice's default mixbins were all six
-     * speakers, meant for 5.1; folding its centre and backs into each side
-     * as well put the same signal in three times, 7.7 dB over a stereo
-     * voice at the same level. GunValkyrie's voices never feed the front
-     * pair and another speaker bin (a run's buffers: the front pair, or
-     * the 3D bins and the reverb send), so this never applies here. */
+    /* Stereo output, a 3D voice on the 3D bins without the HRTF (3D sound
+     * Off: our pan or model head, worked out for the front pair): its back
+     * corners stay silent. A voice that feeds the speaker bins themselves
+     * is left to the encoder's fold, centre and backs into each side, as
+     * on the Xbox (the same in 3936 and 4134). */
     for (int i = 0; i < v->desc.bin_count; i++) {
         uint32_t b = v->desc.bins[i].bin;
         fl |= speaker_of(b) == GVR_BIN_FRONT_LEFT;
@@ -427,7 +425,7 @@ static void update_gains(voice *v)
         speakers |= b < GVR_BIN_SPEAKERS;
     }
     corners = corners && !speakers;
-    fronts = out_channels == 2 && fl && fr && !v->pan6;
+    fronts = out_channels == 2 && corners && fl && fr && !v->pan6;
 
     memset(v->gain, 0, sizeof v->gain);
     for (int i = 0; i < v->desc.bin_count; i++) {
@@ -454,7 +452,7 @@ static void update_gains(voice *v)
             /* HRTF: the back corners take the back share, through the
              * front ones (above); none when it is all front */
         } else if (bin < GVR_BIN_SPEAKERS && fronts && bin != GVR_BIN_FRONT_LEFT && bin != GVR_BIN_FRONT_RIGHT) {
-            /* stereo: the front pair only (above) */
+            /* stereo, 3D sound Off: the front corners only (above) */
         } else if (bin < GVR_BIN_SPEAKERS)
             v->gain[ch][bin] = db100_to_gain(v->desc.bins[i].volume) * side_gain(v, bin) * v->direct *
                                (v->hrtf ? v->hrtf_front : 1.0f);

@@ -122,6 +122,9 @@ default.xbe's (the only one recognised).
   targets) is hooked but one: 0x00193203, a deleting destructor reached
   only through an adjustor thunk (0x0014B4D0) on the library's own
   objects, which the game never gets from our hooks.
+  A buffer's I3DL2 source levels count only if it is 3D: 0x001938E5 adds
+  them inside the 3D terms (as 3936 does, Mad Dash Recomp found). The
+  game sets them only on its 3D buffers (639 calls in a run, all 0).
   GunValkyrie links no SetMixBinHeadroom:
   the start-up's 1 on bins 0-30 (0x001934CE calls 0x0019301C per bin)
   stays. The table holds no other filter (0x00199348 is the
