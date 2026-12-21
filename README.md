@@ -56,8 +56,8 @@ Android has been tried on one device (a Retroid Pocket 6).
 - **Extras:** skip the boot logos (with a press, or always) or the
   launcher, an FPS counter, fullscreen (Alt+Enter), portable by default,
   and every setting on the command line.
-- **Cheats** (for testing, see below): start a new game at any mission, and
-  god mode.
+- **Cheats** (for testing, see below): start a new game at any mission,
+  god mode and max GVP.
 - **Easy setup:** point the launcher at your disc image or game folder.
   No runtimes to install.
 - **Crash and freeze reports** written to a log, to attach to bug reports.
@@ -133,12 +133,14 @@ Press F1 (or Back + Start on a controller) for the options menu:
 - **Advanced:** frame generation, how the game's graphics are drawn, the
   FPS counter, the "Building shaders" note, and the GPU driver on Android.
 
-**Cheats** (F1 > Gameplay > Cheats), for testing; both are off by default:
+**Cheats** (F1 > Gameplay > Cheats), all off by default:
 
 - **Start mission:** New Game starts at the mission you pick, 1 to 25,
   with its briefing, so you can play a later mission without playing up
   to it.
 - **God mode:** hits take no health, so nothing can kill you.
+- **Max GVP:** your GVP (the money for new parts) stays at 99,999,999, so
+  you can buy anything in Power Up. Saving the game saves this GVP too.
 
 ## Android (preview)
 

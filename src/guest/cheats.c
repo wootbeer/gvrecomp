@@ -42,3 +42,18 @@ void sub_0001D740_enter(void)
     if (dmg > 0 && hp > 0)
         MEM32(mo + MO_HEALTH) = (uint32_t)(hp + dmg);
 }
+/* The game's progress: GVP, the money spent in the Power Up screen, is the
+ * int at +0x27DC (the results screen adds a mission's GVP to it, clamped to
+ * 0x7FFFFFFF; one mission's GVP is shown up to 99,999,999). */
+#define GAME_PROGRESS 0x00233D30u
+#define GP_GVP        0x27DCu
+#define GVP_MAX       99999999u
+
+/* Once a frame on the game thread (Direct3DDevice::Swap) */
+void gvr_cheats_frame(void)
+{
+    uint32_t p = MEM32(GAME_PROGRESS);
+
+    if (gvr_settings_get()->max_gvp && p && !in_demo() && MEM32(p + GP_GVP) != GVP_MAX)
+        MEM32(p + GP_GVP) = GVP_MAX;
+}

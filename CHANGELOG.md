@@ -4,6 +4,9 @@
 
 ### Added
 
+- **Max GVP cheat** (F1, Gameplay, Cheats) (GitHub issue 6). Keeps your
+  GVP, the money for new parts in Power Up, at 99,999,999. Off by
+  default. Saving the game saves this GVP too.
 - **CHD disc images** (GitHub issue 6). Besides `.iso` and `.xiso`, the
   game files can come from a compressed `.chd` image (made with MAME's
   `chdman createdvd`), which takes about half the space.

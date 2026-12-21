@@ -61,7 +61,7 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 2. Modern sticks: turning while running is the game's slower rate
    (75 degrees a second); strafing plays the forward run.
 3. Issue 6's larger asks: save states (F5/F9), a smaller corner HUD,
-   tutorial tips, CHD images. A money (GVP) cheat: find where GVP is kept.
+   tutorial tips (CHD images and the GVP cheat are done).
 4. Compare the picture with the console (xemu or hardware).
 5. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
    on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).

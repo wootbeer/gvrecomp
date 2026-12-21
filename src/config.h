@@ -52,6 +52,7 @@ typedef struct gvr_settings {
     bool mouse_aim;         /* the mouse is the right stick, the aim (input_hle.c) */
     int  mouse_speed;       /* 10-400 % */
     bool god_mode;          /* the player's health kept full (src/guest/cheats.c) */
+    bool max_gvp;           /* GVP kept at 99,999,999 (src/guest/cheats.c) */
     int  start_mission;     /* 0 off, else New Game starts at that mission (src/guest/start_mission.c) */
     int  skip_logos;        /* GVR_SKIP_*: the boot logos skipped by a press, or at once (src/guest/intro_skip.c) */
     bool modern_left;       /* the left stick moves and strafes (src/guest/modern_sticks.c) */
@@ -105,6 +106,7 @@ float gvr_widescreen_ratio(void);
 bool gvr_widescreen_needs_restart(void);
 /* Game thread, once a frame: applies a change between 16:9 and 21:9. */
 void gvr_widescreen_frame(void);
+void gvr_cheats_frame(void);            /* src/guest/cheats.c, at each Swap */
 
 /* The current settings: defaults until gvr_config_load reads the file. */
 gvr_settings *gvr_settings_get(void);

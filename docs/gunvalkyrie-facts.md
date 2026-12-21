@@ -653,9 +653,12 @@ default.xbe's (the only one recognised).
   while one is recorded); 0x0002ACD0 loads `reckey%02d.bin` for it. The
   demo replays recorded presses: two runs give the player the same path
   frame for frame, and Modern right stick or Invert Y don't change it.
-- GVP (the money for parts, "Your GVP will be used to buy parts") is not
-  found yet: not in the game state's first 0x400 bytes at a mission's
-  start.
+- GVP (the money for parts, "Your GVP will be used to buy parts") is the
+  int at MEM32(0x00233D30)+0x27DC (the progress block, 0x00fa25a0 in a
+  run; 0 on a new game). The results screen (0x0016D100, its values at
+  +0x27EC, each shown up to 99,999,999) adds a mission's GVP to it,
+  clamped to 0x7FFFFFFF by 0x0014B830. Power Up shows it in 8 digits:
+  99,999,999 fits. Writing it there shows at once in Power Up.
 
 ## Vibration
 

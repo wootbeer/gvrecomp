@@ -398,6 +398,7 @@ void sub_0019F030(void)
     uint64_t n;
 
     gvr_widescreen_frame();     /* the aspect setting changed between 16:9 and 21:9 */
+    gvr_cheats_frame();
     hud_backdrop_run = hud_backdrop_frame ? hud_backdrop_run + 1 : 0;
     hud_backdrop_frame = false;
     hud_panel_count = 0;

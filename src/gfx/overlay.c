@@ -30,7 +30,7 @@
 #endif
 
 enum { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_SMOOTH2D, ITEM_CUTZOOM, ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS, ITEM_VOLUME,
-       ITEM_FPS, ITEM_BUILDING, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_LOGOS, ITEM_MISSION, ITEM_GOD, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
+       ITEM_FPS, ITEM_BUILDING, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_LOGOS, ITEM_MISSION, ITEM_GOD, ITEM_GVP, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
        ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_ABOUT, ITEM_CONTROLS, ITEM_CLOSE, ITEM_QUIT,
        /* the launcher's own */
        ITEM_START, ITEM_PICK, ITEM_GPU, ITEM_GPUDRV, ITEM_FULLSCREEN, ITEM_EXIT,
@@ -85,7 +85,7 @@ static const int sound_items[] = { ITEM_VOLUME, ITEM_3D, ITEM_HRTF, ITEM_BACK };
 static const int gameplay_items[] = { ITEM_RUMBLE, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_GO_CHEATS, ITEM_BACK };
 /* Cheats, for testing (src/guest/start_mission.c, cheats.c): a page under
  * Gameplay. */
-static const int cheats_items[] = { ITEM_MISSION, ITEM_GOD, ITEM_BACK };
+static const int cheats_items[] = { ITEM_MISSION, ITEM_GOD, ITEM_GVP, ITEM_BACK };
 /* Android's on-screen controls (src/android/touch_controls.c). */
 static const int touch_items[] = { ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_BACK };
 #ifdef __ANDROID__
@@ -424,6 +424,7 @@ static void change(int dir)
     case ITEM_VOLUME: s->master_volume = SDL_clamp(s->master_volume + 5 * dir, 0, 100); break;
     case ITEM_LOGOS:  s->skip_logos = (s->skip_logos + 3 + dir) % 3; break;
     case ITEM_GOD:    s->god_mode = !s->god_mode; break;
+    case ITEM_GVP:    s->max_gvp = !s->max_gvp; break;
     case ITEM_MISSION: {    /* Off, 1..25; 16 is the game's own first mission */
         int m = s->start_mission;
         do
@@ -1079,6 +1080,7 @@ static float value_of(int item, char *v, size_t n)
         snprintf(v, n, "%s", s->skip_logos == GVR_SKIP_AUTO ? "Auto" : s->skip_logos == GVR_SKIP_PRESS ? "On" : "Off");
         break;
     case ITEM_GOD:    snprintf(v, n, "%s", s->god_mode ? "On" : "Off"); break;
+    case ITEM_GVP:    snprintf(v, n, "%s", s->max_gvp ? "On" : "Off"); break;
     case ITEM_MISSION:
         if (s->start_mission)
             snprintf(v, n, "%d", s->start_mission);
@@ -1177,6 +1179,7 @@ static const char *label_of(int item)
     case ITEM_PIC_RESET:    return "Reset picture";
     case ITEM_LOGOS:  return "Skip logos";
     case ITEM_GOD:    return "God mode";
+    case ITEM_GVP:    return "Max GVP";
     case ITEM_MISSION: return "Start mission";
     case ITEM_LAUNCHER: return "Skip launcher";
     case ITEM_VSYNC:  return "VSync";
@@ -1247,6 +1250,7 @@ static const char *help_of(int item)
     case ITEM_PIC_RESET:    return "Back to the game's own picture.";
     case ITEM_LOGOS:  return "On: a press skips the logos. Auto: always.";
     case ITEM_GOD:    return "Hits take no health. For testing.";
+    case ITEM_GVP:    return "GVP stays at 99,999,999. Saves keep it.";
     case ITEM_MISSION: return "New Game starts there. For testing.";
     case ITEM_LAUNCHER: return "Start at once. Shift: launcher.";
     case ITEM_VSYNC:  return "Fast/Off: more fps. Off tears.";
@@ -1312,7 +1316,7 @@ static const char *help_of(int item)
     case ITEM_GO_PICTURE:  return "CRT look, brightness, color.";
     case ITEM_GO_SOUND:    return "Volume, stereo or 5.1.";
     case ITEM_GO_GAMEPLAY: return "Rumble, logos, launcher, cheats.";
-    case ITEM_GO_CHEATS:   return "For testing: start mission, god mode.";
+    case ITEM_GO_CHEATS:   return "Start mission, god mode, max GVP.";
     case ITEM_GO_ADVANCED: return "Frame generation and more.";
     case ITEM_GO_TOUCH:    return "On-screen buttons: when, size.";
     }
