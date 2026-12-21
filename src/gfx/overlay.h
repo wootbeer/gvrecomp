@@ -32,6 +32,8 @@ void gvr_overlay_frame(void);
 
 /* Anything to draw: the menu or the frame counter. */
 bool gvr_overlay_visible(void);
+/* A short message shown over the game for a few seconds (any thread). */
+void gvr_overlay_notice(const char *msg);
 
 /* The overlay image, redrawn if it changed; *changed says whether it did.
  * NULL when nothing is visible. */

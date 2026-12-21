@@ -121,6 +121,10 @@ static float view_squeeze(void)
  * shown, then the game's own computation. */
 static float applied_squeeze = 1.0f;    /* in the projection the setter made last */
 
+/* Save states (src/hle/savestate.c): it goes with the projection in memory. */
+float gvr_widescreen_squeeze_get(void) { return applied_squeeze; }
+void gvr_widescreen_squeeze_set(float k) { applied_squeeze = k; }
+
 extern void sub_00154740_gen(void);
 void sub_00154740(void)
 {

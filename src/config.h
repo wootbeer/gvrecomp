@@ -107,6 +107,9 @@ bool gvr_widescreen_needs_restart(void);
 /* Game thread, once a frame: applies a change between 16:9 and 21:9. */
 void gvr_widescreen_frame(void);
 void gvr_cheats_frame(void);            /* src/guest/cheats.c, at each Swap */
+void gvr_savestate_frame(void);         /* src/hle/savestate.c, at each Swap */
+#include <SDL3/SDL_scancode.h>
+bool gvr_savestate_key(SDL_Scancode sc);  /* main thread: a save state key? */
 
 /* The current settings: defaults until gvr_config_load reads the file. */
 gvr_settings *gvr_settings_get(void);

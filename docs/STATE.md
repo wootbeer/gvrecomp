@@ -11,10 +11,11 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0052 (0001-0048 as Mad Dash Recomp's; 0049
+  xboxrecomp and patches 0001-0053 (0001-0048 as Mad Dash Recomp's; 0049
   NtAllocateVirtualMemory hands out whole pages, 0050 NtWriteFile answers
   STATUS_PENDING on an asynchronous handle, 0051 the directory search's
-  lock set up once, 0052 the kernel log's path, Orta's 0046). `.data`,
+  lock set up once, 0052 the kernel log's path, Orta's 0046; 0053 save
+  states, src/hle/savestate.c). `.data`,
   `EFFDATA` and `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump
   hash and the section layout (keep the two in step).
@@ -60,8 +61,10 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    the ending.
 2. Modern sticks: turning while running is the game's slower rate
    (75 degrees a second); strafing plays the forward run.
-3. Issue 6's larger asks: save states (F5/F9), a smaller corner HUD,
-   tutorial tips (CHD images and the GVP cheat are done).
+3. Issue 6's larger asks left: a smaller corner HUD, tutorial tips.
+   Save states (src/hle/savestate.c) need a test on Windows and in more
+   places (bosses, cutscenes, menus); loads are refused where a worker
+   thread waits elsewhere, handles or vertex programs changed.
 4. Compare the picture with the console (xemu or hardware).
 5. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
    on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).

@@ -27,9 +27,10 @@ address or name instead.
 - **xboxrecomp patches must not overlap.** `recomp.py` and CMake decide a
   patch is applied with `git apply --reverse --check`, one patch at a time.
   To change lines an earlier patch added, edit that patch instead.
-  There are 52 now: 0001-0048 as Mad Dash Recomp's (0001-0043 from Orta
+  There are 53 now: 0001-0048 as Mad Dash Recomp's (0001-0043 from Orta
   Recomp, 0044-0048 found in Mad Dash), 0049-0051 found here, 0052 from
-  Orta Recomp (its 0046, the kernel log's path).
+  Orta Recomp (its 0046, the kernel log's path), 0053 here (save states:
+  memory snapshots, where each guest thread waits, page protections).
 - **Third-party projects** (Cxbx-Reloaded and its XbSymbolDatabase, xemu,
   other ports): facts only, no code. Symbol databases and listings are read
   from a local clone at run time, never committed. Our own GPL code from

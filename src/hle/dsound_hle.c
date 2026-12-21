@@ -936,3 +936,21 @@ void gvr_dsound_reboot(void)
     listener.top[0] = 0.0f; listener.top[1] = 1.0f; listener.top[2] = 0.0f;
     listener.rolloff = 1.0f;
 }
+
+/* Save states (src/hle/savestate.c): the listener and the 3D sources. */
+size_t gvr_dsound_state_size(void)
+{
+    return sizeof listener + sizeof src3d;
+}
+
+void gvr_dsound_state_save(void *to)
+{
+    memcpy(to, &listener, sizeof listener);
+    memcpy((char *)to + sizeof listener, src3d, sizeof src3d);
+}
+
+void gvr_dsound_state_load(const void *from)
+{
+    memcpy(&listener, from, sizeof listener);
+    memcpy(src3d, (const char *)from + sizeof listener, sizeof src3d);
+}

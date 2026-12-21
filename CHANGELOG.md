@@ -4,6 +4,12 @@
 
 ### Added
 
+- **Save states** (GitHub issue 6). F5 saves the game right where it is,
+  F9 loads it back, F6 and F7 pick one of 10 slots; the keys can be
+  changed in F1, Controls, More. States last until you quit (they are
+  kept in memory). A state loads in the same part of the game it was
+  saved in, such as the same run of a mission; elsewhere it says "Can't
+  load here" and changes nothing.
 - **Max GVP cheat** (F1, Gameplay, Cheats) (GitHub issue 6). Keeps your
   GVP, the money for new parts in Power Up, at 99,999,999. Off by
   default. Saving the game saves this GVP too.

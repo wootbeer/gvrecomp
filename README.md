@@ -56,8 +56,10 @@ Android has been tried on one device (a Retroid Pocket 6).
 - **Extras:** skip the boot logos (with a press, or always) or the
   launcher, an FPS counter, fullscreen (Alt+Enter), portable by default,
   and every setting on the command line.
-- **Cheats** (for testing, see below): start a new game at any mission,
-  god mode and max GVP.
+- **Save states:** F5 saves the game as it is, F9 loads it back, F6 and
+  F7 pick one of 10 slots (see below).
+- **Cheats** (see below): start a new game at any mission, god mode and
+  max GVP.
 - **Easy setup:** point the launcher at your disc image or game folder.
   No runtimes to install.
 - **Crash and freeze reports** written to a log, to attach to bug reports.
@@ -90,7 +92,8 @@ folder instead.
 - Keyboard and mouse: WASD moves, the mouse aims, left click shoots (and
   picks in menus), right click or Left Shift boosts, Space jumps, F
   shoots, 1 2 3 weapons and grapple, R or middle click the special
-  attack, Q turns round, Tab map, F10 the FPS counter, F11 fullscreen.
+  attack, Q turns round, Tab map, F10 the FPS counter, F11 fullscreen,
+  F5 and F9 save and load a state, F6 and F7 the state's slot.
   With Left stick: Modern, A and D strafe and J and L turn. See
   F1 > Controls (and its More page) for the rest, and to change any of
   them.
@@ -141,6 +144,17 @@ Press F1 (or Back + Start on a controller) for the options menu:
 - **God mode:** hits take no health, so nothing can kill you.
 - **Max GVP:** your GVP (the money for new parts) stays at 99,999,999, so
   you can buy anything in Power Up. Saving the game saves this GVP too.
+
+**Save states** (keys in F1 > Controls > More): F5 saves the game right
+where it is into the current slot, F9 loads it back, F6 and F7 change the
+slot (1 to 10). A message in the corner says what happened.
+
+- States are kept in memory while the game runs, about 100 MB each. They
+  are gone when you quit. To keep your progress, use the game's own Save.
+- A state loads in the same part of the game you saved it in, for example
+  the same run of a mission. If loading isn't safe there, nothing happens
+  and the message says "Can't load here". If it says "busy, try again",
+  press the key again a moment later.
 
 ## Android (preview)
 

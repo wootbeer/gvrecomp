@@ -119,6 +119,8 @@ enum { PERF_DRAWS, PERF_VSH, PERF_FVF, PERF_PRESENT, PERF_VBLANK, PERF_LOCK, PER
 static Uint64 perf_ns[PERF_COUNT];
 
 int guest_cpu_yield_begin(void);       /* xboxrecomp, patch 0023 */
+void xbox_guest_park_note(uint32_t site);   /* patch 0053: where a save state finds this thread */
+#define PARK_VBLANK 0xF0000001u
 void guest_cpu_yield_end(int held);
 
 /* GVR_BENCHMARK=1: as fast as the PC goes. The vblank timeline is moved on
@@ -157,7 +159,9 @@ static Uint64 wait_vblank_for(bool skip)
     Uint64 now, index, at;
 
     if (gvr_gfx_paused()) {     /* no vblank comes while the overlay is open */
-        int held = guest_cpu_yield_begin();
+        int held;
+        xbox_guest_park_note(PARK_VBLANK);
+        held = guest_cpu_yield_begin();
         while (gvr_gfx_paused())
             SDL_Delay(5);
         guest_cpu_yield_end(held);
@@ -175,7 +179,9 @@ static Uint64 wait_vblank_for(bool skip)
     } else if (at > now) {
         /* A kernel wait on the console: the other threads run meanwhile
          * (the guest CPU lock, see guest.c). */
-        int held = guest_cpu_yield_begin();
+        int held;
+        xbox_guest_park_note(PARK_VBLANK);
+        held = guest_cpu_yield_begin();
         Uint64 back;
         SDL_DelayPrecise(at - now);
         back = SDL_GetTicksNS();
@@ -397,6 +403,7 @@ void sub_0019F030(void)
     static Uint64 last_vblank;
     uint64_t n;
 
+    gvr_savestate_frame();      /* F5/F9: save or load a state, here first */
     gvr_widescreen_frame();     /* the aspect setting changed between 16:9 and 21:9 */
     gvr_cheats_frame();
     hud_backdrop_run = hud_backdrop_frame ? hud_backdrop_run + 1 : 0;
@@ -3188,4 +3195,70 @@ void gvr_d3d_reboot(void)
     memset(&st, 0, sizeof st);
     for (int i = 0; i < TS_COUNT; i++)
         ident(st.mat[i]);
+}
+
+/* Save states (src/hle/savestate.c): what this file keeps of the device beside
+ * guest memory, taken and put back at a Swap. The vertex programs are only
+ * checked: a state loads if the same ones exist (none made or freed). */
+typedef struct d3d_saved {
+    unsigned char st[sizeof st];
+    uint32_t vsh_shadow[GVR_VSH_CONSTANTS * 4];
+    float vconst[GVR_VSH_CONSTANTS][4], psconst[16][4];
+    bool psconst_set[16];
+    gvr_surface cur_rt;
+    uint32_t cur_zformat;
+    uint32_t backbuffers[MAX_BACKBUFFERS];
+    int nbackbuffers;
+    uint32_t render_targets[RENDER_TARGETS_MAX];
+    int render_target_count;
+    unsigned char programs[sizeof programs];
+} d3d_saved;
+
+size_t gvr_d3d_state_size(void)
+{
+    return sizeof(d3d_saved);
+}
+
+void gvr_d3d_state_save(void *to)
+{
+    d3d_saved *d = (d3d_saved *)to;
+
+    memcpy(d->st, &st, sizeof st);
+    memcpy(d->vsh_shadow, vsh_shadow, sizeof vsh_shadow);
+    memcpy(d->vconst, vconst, sizeof vconst);
+    memcpy(d->psconst, psconst, sizeof psconst);
+    memcpy(d->psconst_set, psconst_set, sizeof psconst_set);
+    d->cur_rt = cur_rt;
+    d->cur_zformat = cur_zformat;
+    memcpy(d->backbuffers, backbuffers, sizeof backbuffers);
+    d->nbackbuffers = nbackbuffers;
+    memcpy(d->render_targets, render_targets, sizeof render_targets);
+    d->render_target_count = render_target_count;
+    memcpy(d->programs, programs, sizeof programs);
+}
+
+bool gvr_d3d_state_can_load(const void *from)
+{
+    return memcmp(((const d3d_saved *)from)->programs, programs, sizeof programs) == 0;
+}
+
+void gvr_d3d_state_load(const void *from)
+{
+    const d3d_saved *d = (const d3d_saved *)from;
+
+    memcpy(&st, d->st, sizeof st);
+    memcpy(vsh_shadow, d->vsh_shadow, sizeof vsh_shadow);
+    memcpy(vconst, d->vconst, sizeof vconst);
+    memcpy(psconst, d->psconst, sizeof psconst);
+    memcpy(psconst_set, d->psconst_set, sizeof psconst_set);
+    cur_rt = d->cur_rt;
+    cur_zformat = d->cur_zformat;
+    memcpy(backbuffers, d->backbuffers, sizeof backbuffers);
+    nbackbuffers = d->nbackbuffers;
+    memcpy(render_targets, d->render_targets, sizeof render_targets);
+    render_target_count = d->render_target_count;
+    imm.active = false;
+    imm.n = 0;
+    locked_next = 0;
+    memset(locked, 0, sizeof locked);
 }

@@ -3,7 +3,8 @@
  * keyboard's defaults (issue 6): 1-3 the weapons and the grapple, Shift
  * boost (L stick), Alt the R stick's click, Space jump, F fire, Tab the
  * map, Z the timer, E OK, R the special attack (both stick clicks), Q the
- * 180 degree turn, F10 the FPS counter, F11 fullscreen; the mouse's: left
+ * 180 degree turn, F10 the FPS counter, F11 fullscreen, F5 and F9 save and
+ * load a state, F6 and F7 its slot; the mouse's: left
  * fires (R trigger), right boosts (L stick), middle the special attack.
  */
 
@@ -36,6 +37,10 @@ static const struct {
     [GVR_IN_QTURN]  = { "180 turn","qturn",  { SDL_SCANCODE_Q,      -1 } },
     [GVR_IN_FPS]    = { "FPS",     "fps",    { SDL_SCANCODE_F10,    -1 } },
     [GVR_IN_FULLSCREEN] = { "Fullscrn", "fullscreen", { SDL_SCANCODE_F11, -1 } },
+    [GVR_IN_STATE_SAVE] = { "Save st.", "state_save", { SDL_SCANCODE_F5, -1 } },
+    [GVR_IN_STATE_LOAD] = { "Load st.", "state_load", { SDL_SCANCODE_F9, -1 } },
+    [GVR_IN_STATE_PREV] = { "Slot -",   "state_prev", { SDL_SCANCODE_F6, -1 } },
+    [GVR_IN_STATE_NEXT] = { "Slot +",   "state_next", { SDL_SCANCODE_F7, -1 } },
 };
 
 static gvr_binding bindings[GVR_IN_ALL];
@@ -127,7 +132,7 @@ const char *gvr_input_button_name(int b)
 
 bool gvr_input_key_only(int b)
 {
-    return b == GVR_IN_FPS || b == GVR_IN_FULLSCREEN;
+    return b >= GVR_IN_FPS && b < GVR_IN_ALL;
 }
 
 void gvr_input_swap_clicks(void)

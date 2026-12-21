@@ -142,7 +142,8 @@ static const int ctl_rows0[] = {
     CTL_MORE, CTL_RESET, CTL_BACK,
 };
 static const int ctl_rows1[] = {
-    GVR_IN_SPECIAL, GVR_IN_QTURN, GVR_IN_FPS, GVR_IN_FULLSCREEN, CTL_SWAP,
+    GVR_IN_SPECIAL, GVR_IN_QTURN, GVR_IN_FPS, GVR_IN_FULLSCREEN,
+    GVR_IN_STATE_SAVE, GVR_IN_STATE_LOAD, GVR_IN_STATE_PREV, GVR_IN_STATE_NEXT, CTL_SWAP,
     CTL_LSTICK, CTL_RSTICK, CTL_INVERT, CTL_SPRING, CTL_MOUSE, CTL_MSPEED, CTL_BACK,
 };
 static int ctl_page;        /* 0: the Xbox buttons, 1: More */
@@ -660,6 +661,20 @@ static bool is_link(int item)
 }
 static float cols = 40;     /* the layer's width in characters: more in 16:9 (drawn narrower) */
 static bool building;       /* shaders are being made: a note in a corner while playing */
+/* A short message in the top-left corner (gvr_overlay_notice): save states. */
+static SDL_SpinLock notice_lock;
+static char notice_text[48];
+static Uint64 notice_until;
+static bool notice_shown;
+
+void gvr_overlay_notice(const char *msg)
+{
+    SDL_LockSpinlock(&notice_lock);
+    SDL_strlcpy(notice_text, msg, sizeof notice_text);
+    notice_until = SDL_GetTicks() + 2500;
+    notice_shown = false;       /* drawn again */
+    SDL_UnlockSpinlock(&notice_lock);
+}
 
 /* Clicks and taps (src/gfx/overlay.h, gvr_overlay_set_rect): where the
  * layer is in the window, the size of a character cell on it, and where
@@ -789,6 +804,8 @@ bool gvr_overlay_event(const SDL_Event *ev)
             return true;
         }
         if (!open_) {
+            if (!ev->key.repeat && gvr_savestate_key(ev->key.scancode))
+                return true;
             /* The FPS counter's key (F10; F1 > Controls > More) */
             SDL_Scancode fk = gvr_input_bindings()[GVR_IN_FPS].key;
             if (fk != SDL_SCANCODE_UNKNOWN && ev->key.scancode == fk && !ev->key.repeat) {
@@ -860,6 +877,14 @@ void gvr_overlay_frame(void)
             dirty = true;
         }
     }
+    SDL_LockSpinlock(&notice_lock);
+    if (!notice_shown && now < notice_until)
+        dirty = notice_shown = true;
+    else if (notice_shown && now >= notice_until) {
+        notice_shown = false;
+        dirty = true;
+    }
+    SDL_UnlockSpinlock(&notice_lock);
 
     if (!count_start)
         count_start = now;
@@ -876,7 +901,7 @@ void gvr_overlay_frame(void)
 
 bool gvr_overlay_visible(void)
 {
-    return open_ || gvr_settings_get()->show_fps || building;
+    return open_ || gvr_settings_get()->show_fps || building || notice_shown;
 }
 
 bool gvr_overlay_blocks_input(bool any_pressed)
@@ -1440,7 +1465,7 @@ SDL_Surface *gvr_overlay_image(bool *changed)
         draw_controls();
     else if (open_)
         draw_menu();
-    if (gvr_settings_get()->show_fps || (building && !open_)) {
+    if (gvr_settings_get()->show_fps || (building && !open_) || (notice_shown && !open_)) {
         /* Smaller than the menu's text (they sit over the game): drawn at
          * SMALL of its size, so in these units the layer is wider. */
         float sq = (4.0f / 3.0f) / gvr_widescreen_ratio();
@@ -1454,6 +1479,18 @@ SDL_Surface *gvr_overlay_image(bool *changed)
             SDL_RenderFillRect(painter, &bg);
             SDL_SetRenderDrawColor(painter, 255, 255, 0, 255);
             text(0.4f, 0.4f, buf);
+        }
+        if (notice_shown && !open_) {
+            char buf[sizeof notice_text];
+            float y = gvr_settings_get()->show_fps ? 2.0f : 0.0f;
+            SDL_LockSpinlock(&notice_lock);
+            SDL_strlcpy(buf, notice_text, sizeof buf);
+            SDL_UnlockSpinlock(&notice_lock);
+            SDL_FRect bg = { 0, y * CHAR, (SDL_strlen(buf) + 0.8f) * CHAR, 1.75f * CHAR };
+            SDL_SetRenderDrawColor(painter, 0, 0, 0, 140);
+            SDL_RenderFillRect(painter, &bg);
+            SDL_SetRenderDrawColor(painter, 255, 255, 255, 255);
+            text(0.4f, y + 0.4f, buf);
         }
         if (building && !open_) {
             static const char note[] = "Building shaders";

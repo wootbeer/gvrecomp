@@ -43,6 +43,7 @@
 #include <SDL3/SDL.h>
 
 int guest_cpu_yield_begin(void);
+void xbox_guest_park_note(uint32_t site);   /* patch 0053 (save states) */
 void guest_cpu_yield_end(int held);
 
 extern void sub_00145A50_gen(void);
@@ -152,6 +153,7 @@ void sub_00140200(void)
     while (!MEM32(CRI_IDLE_STOP)) {
         int held;
         MEM32(CRI_IDLE_COUNT) += 1;
+        xbox_guest_park_note(0xF0000002u);
         held = guest_cpu_yield_begin();
         SDL_Delay(1);
         guest_cpu_yield_end(held);

@@ -426,6 +426,25 @@ default.xbe's (the only one recognised).
   heap's next block shared the last page of such a region; on Windows the
   heap then faulted zeroing a DirectSound buffer it handed out there
   (guest 0x0164D300, page offset 0x300). Patch 0049 rounds to pages.
+- Save states (patch 0053) keep these protections per page and put them
+  back: in Valley 1 about 1.2 MB from 0x01091000 is read-only at a time,
+  and blocks are freed and handed out again while protected (patch 0008
+  makes a freed block read-write), so the map is cleared on a free.
+
+## Save states (src/hle/savestate.c, tests in Valley 1)
+
+- A state is about 102 MB: 64 MB of RAM plus 38 MB of the contiguous
+  window in use (the D3D push buffer and textures' memory among it).
+- At Swap the game thread's stack holds 9 return addresses from Swap up,
+  the same in the hub menu and in a mission (one loop dispatches both);
+  4 other guest threads wait (CRI's server, decoder and idle threads and
+  one more), each at the same kernel call between passes. A load right
+  after the save point was once refused because one of them was mid-pass
+  ("busy"); the next try loaded.
+- Saved at frame 5200, walked about 130 units, loaded at 5600: the player
+  is back at the saved position to the hundredth, and turns and fires
+  after; CRI's passes go on at 120 a second. A state saved in the hub
+  menu is refused in a mission (the vertex programs differ).
 
 ## Widescreen (Smilebit's CMGameGL, as JSRF's)
 

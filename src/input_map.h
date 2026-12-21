@@ -21,6 +21,10 @@ enum {
     GVR_IN_QTURN,                       /* R stick click with the right stick back: the 180 degree turn */
     GVR_IN_FPS,                         /* the FPS counter on or off (a key only) */
     GVR_IN_FULLSCREEN,                  /* fullscreen or back, as Alt+Enter (a key only) */
+    GVR_IN_STATE_SAVE,                  /* save states (src/hle/savestate.c), keys only: */
+    GVR_IN_STATE_LOAD,                  /*   save, load, the slot before, the slot after */
+    GVR_IN_STATE_PREV,
+    GVR_IN_STATE_NEXT,
     GVR_IN_ALL
 };
 
