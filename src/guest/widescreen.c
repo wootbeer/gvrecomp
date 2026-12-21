@@ -98,7 +98,12 @@ static float view_squeeze(void)
     int32_t x = (int32_t)MEM32(VIEWPORT), y = (int32_t)MEM32(VIEWPORT + 4);
     int32_t w = (int32_t)MEM32(VIEWPORT + 8), h = (int32_t)MEM32(VIEWPORT + 12);
     bool moved = x > 8 || x < -8 || y > 8 || y < -8;
-    bool window = moved && (w < 600 || h < 440);
+    /* A view for a small render target (Valley 1's pool reflection: the
+     * cliffs into a 64x64 target, viewport 0,0 64x64) is a texture the
+     * game maps onto the water in its own 4:3 terms: squeezed, the
+     * reflection came out narrower than at 4:3. */
+    bool texture = w > 0 && h > 0 && w < 320 && h < 240;
+    bool window = (moved && (w < 600 || h < 440)) || texture;
     static int was = 0;                 /* 0 in place, 1 moved, 2 a window */
     int now = window ? 2 : moved ? 1 : 0;
 

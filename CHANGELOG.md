@@ -34,6 +34,10 @@
   read that map with the wrong number format, so a bright cyan layer
   with hard outlines covered much of the level. The walls now show
   their stone with its shine.
+- **Widescreen: pool reflections as sharp as in 4:3.** Valley 1's pool
+  reflection is drawn into a small picture first, and in widescreen that
+  picture was squeezed sideways, so it used less of its detail. It is
+  drawn as in 4:3 now.
 
 ## v0.1.4 (alpha)
 

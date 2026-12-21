@@ -529,6 +529,11 @@ default.xbe's (the only one recognised).
   blue and dv in green as two's complement bytes around 0, red a
   constant 0x84; the bump matrix is a rotation of magnitude 8 that turns
   each frame.
+- The pool's water quad maps the 64x64 target in texel coordinates the
+  game computes from the reflection pass's own projection (-45..109 both
+  ways at 4:3). With that projection squeezed for widescreen, u became
+  -26..90: the same picture from fewer texels. Views into a viewport
+  under 320x240 keep the game's projection (widescreen.c).
 - Yggdrasill's walls (mission 9, draws from 0x001568AF, a vertex
   program, blended on top of the wall's first pass): texture modes
   PROJECT2D, BUMPENVMAP, PROJECT2D. Stage 0 a 512x512 X8R8G8B8 bump map,
