@@ -89,7 +89,7 @@ static const char help_text[] =
     "  --anisotropy 1|2|4|8|16    --bloom off|low|high\n"
     "  --aspect 4:3|16:9|21:9     --hud-edges 0|1     --fit bars|stretch|zoom\n"
     "  --soft-filter 0|1          --smooth-2d 0|1     --fullscreen 0|1\n"
-    "  --vsync on|off|fast\n"
+    "  --vsync on|off|fast        --cutscene-zoom 0|1\n"
     "  --frame-rate 60|30         --show-fps 0|1      --shader-note 0|1\n"
     "  --frame-interp 0|1         --lsfg-multiplier 1-4  --lsfg-performance 0|1\n"
     "  --gpu-vertex 0|1           --gpu-fixed 0|1\n"

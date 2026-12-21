@@ -439,6 +439,17 @@ default.xbe's (the only one recognised).
   pre-transformed (XYZRHW); the boot logos are full-screen quads (-192 to
   832) with the logo in the middle of a 1024x1024 texture.
 
+- Cutscenes are events: 0x00057870 (thiscall, the event index) loads one
+  from the table at 0x00202D30, pairs of directory and file: 0 pre_pu00,
+  1 p_up00, 2 pre_pu01, 3 p_up01 (power-ups), 4 Opening\\op.evb, 5-6
+  last_boss\\last_00/01, 7-8 Ending\\ending_00/01, 9 end_roll, 10
+  evbtest. The event task's update 0x00057930 (ecx = task) runs every
+  frame while it plays: state at ecx-16 (0, 1, 2 loading, 3 playing),
+  index at ecx-28. The opening plays after New Game (A once at the title
+  menu, then nothing: A or Start skips it); it is drawn full screen with
+  2D black bars over rows 0-83 and 396-479 (a 640x312 band), and its
+  flashbacks are a 4:3-wide picture over a full-screen fade.
+
 ## The HUD (seen at 16:9 in Valley 1, frame capture)
 
 - The gauges are a handful of pre-transformed 2D draws at the end of the

@@ -47,7 +47,8 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   highlights (fvf.vert and light_vertex: per light N.H^power where
   N.L > 0, the viewer the eye or camera space's -z), 2D filter Smooth,
   centred 2D draws clipped to the 4:3 picture in widescreen, and 8-bit
-  bump maps with COLORSIGN read offset by 128 (Yggdrasill's walls). Here:
+  bump maps with COLORSIGN read offset by 128 (Yggdrasill's walls), and
+  Cutscenes: Zoom (story events drawn 4:3, shown zoomed: F->zoom43). Here:
   bump mapping reads (du, dv) from blue and green as signed bytes (the
   water); interpolation blends only frames where the
   game set its 3D view up, and no flipbook texture-matrix step (the

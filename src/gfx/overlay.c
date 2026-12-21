@@ -29,7 +29,7 @@
 #include "android/android_gpu.h"
 #endif
 
-enum { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_SMOOTH2D, ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS, ITEM_VOLUME,
+enum { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_SMOOTH2D, ITEM_CUTZOOM, ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS, ITEM_VOLUME,
        ITEM_FPS, ITEM_BUILDING, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_LOGOS, ITEM_MISSION, ITEM_GOD, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
        ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_ABOUT, ITEM_CONTROLS, ITEM_CLOSE, ITEM_QUIT,
        /* the launcher's own */
@@ -66,12 +66,12 @@ static const int launcher_main[] = { ITEM_START, ITEM_PICK, ITEM_GO_DISPLAY, ITE
 #ifdef __ANDROID__
 /* Always fullscreen there: no Fullscreen line; and always in step with the
  * screen (apply_vsync, renderer.c): no VSync line. */
-static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT, ITEM_RATE,
+static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_CUTZOOM, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT, ITEM_RATE,
                                     ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
-static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT,
+static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_CUTZOOM, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT,
                                         ITEM_RATE, ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
 #else
-static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE,
+static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_CUTZOOM, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE,
                                     ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
 static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_FULLSCREEN, ITEM_SOFT,
                                         ITEM_VSYNC, ITEM_RATE, ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
@@ -420,6 +420,7 @@ static void change(int dir)
     case ITEM_HUD:    s->hud_edges = !s->hud_edges; break;
     case ITEM_SOFT:   s->soft_filter = !s->soft_filter; break;
     case ITEM_SMOOTH2D: s->smooth_2d = !s->smooth_2d; break;
+    case ITEM_CUTZOOM: s->cutscene_zoom = !s->cutscene_zoom; break;
     case ITEM_VOLUME: s->master_volume = SDL_clamp(s->master_volume + 5 * dir, 0, 100); break;
     case ITEM_LOGOS:  s->skip_logos = (s->skip_logos + 3 + dir) % 3; break;
     case ITEM_GOD:    s->god_mode = !s->god_mode; break;
@@ -1058,6 +1059,7 @@ static float value_of(int item, char *v, size_t n)
     }
     case ITEM_SOFT:   snprintf(v, n, "%s", s->soft_filter ? "On" : "Off"); break;
     case ITEM_SMOOTH2D: snprintf(v, n, "%s", s->smooth_2d ? "Smooth" : "Sharp"); break;
+    case ITEM_CUTZOOM: snprintf(v, n, "%s", s->cutscene_zoom ? "Zoom" : "Wide"); break;
     case ITEM_FPS:    snprintf(v, n, "%s", s->show_fps ? "On" : "Off"); break;
     case ITEM_BUILDING: snprintf(v, n, "%s", s->show_building ? "On" : "Off"); break;
     case ITEM_FULLSCREEN: snprintf(v, n, "%s", s->fullscreen ? "On" : "Off"); break;
@@ -1161,6 +1163,7 @@ static const char *label_of(int item)
     case ITEM_HUD:    return "HUD";
     case ITEM_SOFT:   return "TV softening";
     case ITEM_SMOOTH2D: return "2D filter";
+    case ITEM_CUTZOOM: return "Cutscenes";
     case ITEM_FPS:    return "Show FPS";
     case ITEM_BUILDING: return "Shader note";
     case ITEM_FULLSCREEN: return "Fullscreen";
@@ -1230,6 +1233,7 @@ static const char *help_of(int item)
     }
     case ITEM_SOFT:   return "A slight TV-like blur.";
     case ITEM_SMOOTH2D: return "HUD and text: Sharp as the game, or Smooth.";
+    case ITEM_CUTZOOM: return "Widescreen: Zoom fills it, black bars cut off.";
     case ITEM_FPS:    return "Frames per second, top left.";
     case ITEM_BUILDING: return "\"Building shaders\" bottom right while new ones are made.";
     case ITEM_FULLSCREEN: return "Fullscreen or a window.";

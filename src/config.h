@@ -28,6 +28,8 @@ typedef struct gvr_settings {
     bool soft_filter;       /* TV-like vertical softening at presentation */
     bool smooth_2d;         /* the HUD, menus and text filtered smoothly where the game asks for
                                sharp (point) filtering (d3d_hle.c) */
+    bool cutscene_zoom;     /* widescreen: cutscenes drawn 4:3 and zoomed to the window's width
+                               (src/guest/widescreen.c) */
     int  master_volume;     /* 0-100 % */
     bool show_fps;
     bool show_building;     /* "Building shaders" in the corner while they are made */
@@ -94,6 +96,9 @@ enum { GVR_MOVIE_ORIGINAL, GVR_MOVIE_BARS, GVR_MOVIE_STRETCH, GVR_MOVIE_ZOOM, GV
  * start, and the shape its picture is meant to be shown at (4/3 when not
  * widescreen): src/guest/widescreen.c. */
 bool gvr_widescreen_active(void);
+/* Game thread: this frame is drawn wide (widescreen, and not a cutscene
+ * zoomed: drawn 4:3 and shown zoomed). */
+bool gvr_widescreen_drawn(void);
 float gvr_widescreen_ratio(void);
 /* The aspect setting asks for 4:3 in a widescreen game or the other way:
  * that takes a restart (16:9 and 21:9 switch at the next frame). */

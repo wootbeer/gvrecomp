@@ -38,6 +38,8 @@
 #define FRUSTUM_H 0x00271220u   /* 1/cos h, -tan h, 1/cos h, tan h */
 #define VIEWPORT  0x00271270u   /* CMGameGL's D3DVIEWPORT8: x, y, width, height */
 
+static bool event_now, zoomed;     /* a cutscene: seen this frame; drawn zoomed (below) */
+
 float gvr_widescreen_ratio(void)
 {
     switch (gvr_settings_get()->aspect) {
@@ -64,6 +66,8 @@ bool gvr_widescreen_needs_restart(void)
 void gvr_gfx_set_race(bool race);
 static int views_this_frame;
 
+void gvr_gfx_set_zoom43(bool zoom);
+
 void gvr_widescreen_frame(void)
 {
     static int logged;
@@ -73,6 +77,15 @@ void gvr_widescreen_frame(void)
     }
     gvr_gfx_set_race(views_this_frame > 0);
     views_this_frame = 0;
+    gvr_gfx_set_zoom43(zoomed);         /* how this frame was drawn */
+    {
+        bool want = event_now && gvr_widescreen_active() && gvr_settings_get()->cutscene_zoom;
+        static int logged;
+        if (want != zoomed && logged++ < 20)
+            SDL_Log("widescreen: %s", want ? "a cutscene, drawn 4:3 and zoomed" : "widened again");
+        zoomed = want;
+    }
+    event_now = false;
 }
 
 /* The x scale for the view: (4/3) / aspect for the whole picture, 1 for a
@@ -96,7 +109,7 @@ static float view_squeeze(void)
         if (logged++ < 20)
             SDL_Log("widescreen: the view is %s (viewport %d,%d %dx%d)", what[now], x, y, w, h);
     }
-    return window ? 1.0f : (4.0f / 3.0f) / gvr_widescreen_ratio();
+    return window || zoomed ? 1.0f : (4.0f / 3.0f) / gvr_widescreen_ratio();
 }
 
 /* CMGameGL's projection setter (thiscall, ecx = this): m00 for the aspect
@@ -166,4 +179,29 @@ void sub_00154B20(void)
     if (dash && state == 1 && out && k != 1.0f && k != 0.0f)
         for (int i = 0; i < 4; i++)
             MEMF(out + (transposed ? 4 * i : 16 * i)) /= k;     /* the x column */
+}
+/* Cutscene zoom (Display, Cutscenes: Zoom; widescreen only). GunValkyrie's
+ * story scenes are events: 0x00057870 loads one from the table at
+ * 0x00202D30 (directory and .evb pairs: 0-3 the power-ups, 4 "Opening\\"
+ * op.evb, 5-6 the last boss, 7-8 the ending, 9 its credits roll), and
+ * 0x00057930 (thiscall, ecx = the event's task) runs every frame while one
+ * plays, its state at ecx-16 (3 once loaded) and its index at ecx-28.
+ * The opening is framed for 4:3 with black bars above and below: widened,
+ * the picture between them is a thin strip across a 16:9 screen. Zoomed,
+ * the frame is drawn as on a 4:3 screen and shown as wide as the window,
+ * the bars cut off above and below (renderer.c). Only events 4-8, the
+ * story: the power-ups and the credits were not seen, and a picture that
+ * fills the 4:3 screen would lose its top and bottom. The game's draws
+ * see the zoom from the frame after the event's first; the renderer shows
+ * each frame as it was drawn. */
+bool gvr_widescreen_drawn(void)
+{
+    return gvr_widescreen_active() && !zoomed;
+}
+
+void sub_00057930_enter(void)
+{
+    int32_t index = (int32_t)MEM32(g_ecx - 28);
+    if (MEM32(g_ecx - 16) == 3 && index >= 4 && index <= 8)
+        event_now = true;
 }

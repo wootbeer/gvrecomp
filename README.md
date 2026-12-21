@@ -117,8 +117,9 @@ folder instead.
 Press F1 (or Back + Start on a controller) for the options menu:
 
 - **Display:** resolution, anti-aliasing, texture filter, aspect ratio,
-  HUD (Edges or Centered in widescreen), fit to window, 2D filter (Sharp
-  or Smooth HUD and text), TV softening,
+  HUD (Edges or Centered in widescreen), Cutscenes (Wide or Zoom in
+  widescreen), fit to window, 2D filter (Sharp or Smooth HUD and text),
+  TV softening,
   fullscreen and VSync (PC), frame rate (60 or 30), bloom, and Picture (CRT look,
   brightness, contrast, gamma, saturation).
 - **Sound:** master volume; Output: Stereo, Mono, Headphones or 5.1; 3D

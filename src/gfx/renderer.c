@@ -306,6 +306,7 @@ typedef struct frame_data {
     Uint32 gvout_size;
     bool vout_done;             /* the pre-pass ran for it (once, however often it is shown) */
     bool race;                  /* a race on screen (gvr_gfx_set_race): blended only then */
+    bool zoom43;                /* drawn 4:3 in widescreen, to be shown zoomed (gvr_gfx_set_zoom43) */
     bool on_gpu;
 } frame_data;
 
@@ -689,7 +690,7 @@ static bool movie_only(const frame_data *f, float r[4], float cap[4], bool *has_
 /* The frame on the screen's movie picture and caption, worked out when it
  * was drawn: the window pass also runs under the options menu, after the
  * game has moved on to recording the next frame. */
-static bool shown_movie, shown_cap;
+static bool shown_movie, shown_cap, shown_zoom43;
 static float shown_movie_rect[4], shown_cap_rect[4];
 
 int32_t gvr_gfx_vsh_program(const uint32_t *code, uint32_t count)
@@ -5604,6 +5605,14 @@ static void present_to_window(SDL_GPUCommandBuffer *cmd)
          * window: pd1 is 4:3 only, and zoomed to a 21:9 window it lost
          * 40% of its height (its menus with it). It keeps bars. */
         float k = st->fit == GVR_FIT_ZOOM && gvr_program_active() == GVR_PROGRAM_MAIN ? kz : kf;
+        float pw = aw;          /* the picture's width: 4:3 for a zoomed cutscene */
+        if (shown_zoom43) {
+            /* A cutscene drawn 4:3: as wide as the wide picture would be,
+             * its top and bottom (the cutscene's bars) beyond the window
+             * cut off. The overlay keeps the wide picture's place (fitv). */
+            pw = (float)frame_w;
+            k = SDL_max(aw * k / pw, (float)sh / frame_h);
+        }
         float mr[4];
         SDL_zero(fitv);
         fitv.w = SDL_floorf(aw * kf);
@@ -5664,11 +5673,11 @@ static void present_to_window(SDL_GPUCommandBuffer *cmd)
                             mr[0], mr[1], SDL_floorf(rw * kx), SDL_floorf(rh * ky), sw, sh);
                 }
             }
-        } else if (st->fit == GVR_FIT_STRETCH) {
+        } else if (st->fit == GVR_FIT_STRETCH && !shown_zoom43) {
             vp.w = (float)sw;
             vp.h = (float)sh;
         } else {
-            vp.w = SDL_floorf(aw * k);
+            vp.w = SDL_floorf(pw * k);
             vp.h = SDL_floorf(frame_h * k);
             vp.x = SDL_floorf((sw - vp.w) / 2);
             vp.y = SDL_floorf((sh - vp.h) / 2);
@@ -7570,6 +7579,7 @@ static frame_data *free_frame(void)
  * still holds them, then hand it over and go on recording into another. */
 static uint64_t frame_time_ns;     /* gvr_gfx_set_frame_time, for the next hand_over */
 static bool race_next;             /* gvr_gfx_set_race, for the next hand_over */
+static bool zoom_next;             /* gvr_gfx_set_zoom43, for the next hand_over */
 
 static void hand_over(void)
 {
@@ -7578,6 +7588,7 @@ static void hand_over(void)
 
     F->frame = frames;
     F->race = race_next;
+    F->zoom43 = zoom_next;
     /* On the vblank grid: stamped when recording ended, frames wobbled by
      * however long the game took, and blending with them did too. */
     F->stamp = frame_time_ns ? frame_time_ns : tex_t0;
@@ -7680,6 +7691,14 @@ void gvr_gfx_set_frame_time(uint64_t ns)
 void gvr_gfx_set_race(bool race)
 {
     race_next = race;
+}
+
+/* Widescreen's cutscene zoom (src/guest/widescreen.c): the frame was drawn
+ * as on a 4:3 screen, to be shown at the window's width, its top and
+ * bottom (the cutscene's black bars) cut off. */
+void gvr_gfx_set_zoom43(bool zoom)
+{
+    zoom_next = zoom;
 }
 
 bool gvr_gfx_present(void)
@@ -7790,6 +7809,7 @@ static void draw_frame_main(frame_data *f, frame_data *prev, float t)
     P = prev;
     blend = t;
     shown_movie = movie_only(f, shown_movie_rect, shown_cap_rect, &shown_cap);
+    shown_zoom43 = f->zoom43;
     if (f->gamma_new) {
         memcpy(gamma_rgba, f->gamma, sizeof gamma_rgba);
         gamma_dirty = true;

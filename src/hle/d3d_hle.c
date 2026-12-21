@@ -381,7 +381,7 @@ static void hud_menu_log(void)
     static int n;
     bool now = hud_menu();
 
-    if (now == was || !gvr_settings_get()->hud_edges || !gvr_widescreen_active())
+    if (now == was || !gvr_settings_get()->hud_edges || !gvr_widescreen_drawn())
         return;
     was = now;
     if (n++ < 40)
@@ -2319,7 +2319,7 @@ static bool timed_fvf(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t fir
  * ran out; GunValkyrie lays everything out for 4:3.) */
 static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, float box[4])
 {
-    if (!count || !gvr_widescreen_active() || cur_rt.data)
+    if (!count || !gvr_widescreen_drawn() || cur_rt.data)
         return false;
     if ((st.vshader & 1) || (st.vshader & 0x00E) != 0x004)
         return false;

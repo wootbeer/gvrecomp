@@ -8,6 +8,12 @@
   draws its HUD, menus and text sharp, which looks blocky at higher
   resolutions. Smooth blends them instead. Sharp, as the game draws them,
   is the default.
+- **Cutscene zoom** (Settings, Display, Cutscenes: Wide or Zoom)
+  (Discord). The story's cutscenes, like the opening, are made for a 4:3
+  TV with black bars above and below. In widescreen they showed as a thin
+  strip across the screen. With Zoom they are shown as on a 4:3 TV but
+  made bigger to fill the screen's width, so most of the black bars are
+  cut off. Wide, the way they were, is the default.
 
 ### Fixed
 
