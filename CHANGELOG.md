@@ -4,6 +4,9 @@
 
 ### Added
 
+- **CHD disc images** (GitHub issue 6). Besides `.iso` and `.xiso`, the
+  game files can come from a compressed `.chd` image (made with MAME's
+  `chdman createdvd`), which takes about half the space.
 - **2D filter** (Settings, Display, 2D filter: Sharp or Smooth). The game
   draws its HUD, menus and text sharp, which looks blocky at higher
   resolutions. Smooth blends them instead. Sharp, as the game draws them,
