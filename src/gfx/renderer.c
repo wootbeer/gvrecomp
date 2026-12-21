@@ -3738,11 +3738,13 @@ static void log_command(uint32_t i, const command *c, SDL_GPUTexture *const *tex
             what = t->data ? " (WHITE: no usable texture)" : " (none)";
         else if (find_target(t->data, ti.width, ti.height))
             what = " (render target)";
-        SDL_Log("capture:     stage %d cop %d %x %x %x aop %d %x %x %x tex %08x fmt %08x size %08x %s %ux%u%s",
+        SDL_Log("capture:     stage %d cop %d %x %x %x aop %d %x %x %x tex %08x fmt %08x size %08x %s %ux%u%s "
+                "filter %u/%u/%u address %u/%u tc %d",
                 s, d->ff.color_op[s][0], d->ff.color_op[s][1], d->ff.color_op[s][2], d->ff.color_op[s][3],
                 d->ff.alpha_op[s][0], d->ff.alpha_op[s][1], d->ff.alpha_op[s][2], d->ff.alpha_op[s][3],
                 t->data, t->format_word, t->size_word, gvr_xtex_format_name(ti.format), ti.width, ti.height,
-                what);
+                what, t->mag_filter, t->min_filter, t->mip_filter, t->address_u, t->address_v,
+                d->ff.stage_misc[s][2]);
         if (d->ff.bump_mat[s][0] != 0.0f || d->ff.bump_mat[s][1] != 0.0f || d->ff.bump_mat[s][2] != 0.0f ||
             d->ff.bump_mat[s][3] != 0.0f)
             SDL_Log("capture:     stage %d bump matrix 00 %g 01 %g 11 %g 10 %g, luminance scale %g offset %g", s,

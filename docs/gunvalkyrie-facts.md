@@ -459,6 +459,23 @@ default.xbe's (the only one recognised).
 - In the cloud a new game needs Media\SOUNDADX.BIN and SOUNDWAV.BIN: without
   them the sound manager (0x0010CA70) waits for good at the stage load.
 
+## Lighting (frame captures, Valley 1)
+
+- Lit fixed-function draws turn SPECULARENABLE on (state 93; LOCALVIEWER
+  94 is 0, NORMALIZENORMALS 123 is 0, the normals are unit length). One
+  directional light. The level (FVF 0x2D2, from 0x00156901) takes its
+  specular colour from the vertices (SPECULARMATERIALSOURCE 2), power
+  20, light specular white: the shine on Valley 1's rock platforms. The
+  camera-attached pillars (0x001568AF, FVF 0x112) have material specular
+  0.30, 0.28, 0.21 at power 1 and 0.86 at power 10: a broad gold sheen.
+  Enemies (0x0015680C) power 100.
+- Enemies also add a 32x32 DXT1 ramp in stage 1 (ADD), its coordinates
+  generated from the camera-space normal (TEXCOORDINDEX 0x10000) through
+  a texture matrix whose two columns are both the light's direction:
+  u = v = N.L, so the ramp's corner lights the side facing the light.
+- The HUD's atlas draws ask for point filtering (MAG/MIN/MIP 1), address
+  CLAMP.
+
 ## Boot logos and stage start
 
 - Three logo scenes (base vtable 0x001C5098, update 0x00045720): Sega

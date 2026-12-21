@@ -43,7 +43,10 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   translucent dimming is no backdrop; a full-screen draw of a render
   target is the frame. `GVR_HUD_LOG=frame` logs each draw's side.
 - Renderer, overlay, mixer: shared with Orta Recomp and Mad Dash Recomp
-  (see CLAUDE.md). Here: bump mapping reads (du, dv) from blue and green
+  (see CLAUDE.md). Here (not yet in the others): fixed-function specular
+  highlights (fvf.vert and light_vertex: per light N.H^power where
+  N.L > 0, the viewer the eye or camera space's -z), 2D filter Smooth,
+  and centred 2D draws clipped to the 4:3 picture in widescreen. Here: bump mapping reads (du, dv) from blue and green
   as signed bytes (the water); interpolation blends only frames where the
   game set its 3D view up, and no flipbook texture-matrix step (the
   waterfalls).

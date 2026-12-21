@@ -26,6 +26,8 @@ typedef struct gvr_settings {
     int  fit;               /* GVR_FIT_*: how the picture fills the window */
     int  movie_fit;         /* GVR_MOVIE_*: how a movie's picture fills it (renderer.c) */
     bool soft_filter;       /* TV-like vertical softening at presentation */
+    bool smooth_2d;         /* the HUD, menus and text filtered smoothly where the game asks for
+                               sharp (point) filtering (d3d_hle.c) */
     int  master_volume;     /* 0-100 % */
     bool show_fps;
     bool show_building;     /* "Building shaders" in the corner while they are made */

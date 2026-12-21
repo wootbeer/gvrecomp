@@ -1,5 +1,29 @@
 # Changelog
 
+## Next version (not released yet)
+
+### Added
+
+- **2D filter** (Settings, Display, 2D filter: Sharp or Smooth). The game
+  draws its HUD, menus and text sharp, which looks blocky at higher
+  resolutions. Smooth blends them instead. Sharp, as the game draws them,
+  is the default.
+
+### Fixed
+
+- **Shiny surfaces now shine** (Discord). The game turns on specular
+  highlights (the bright shine where light glances off a surface) for
+  some things, such as the rock platforms in Valley 1, and we never drew
+  them. They are drawn now, with the light and material settings the
+  game gives, so those rocks get their glossy look back, and the two
+  pillars that frame the view in play shine like brass instead of
+  looking almost black.
+- **Widescreen: nothing from the 4:3 screen spills into the sides any
+  more** (Discord). Things the game draws partly off its 4:3 screen, like
+  the HUD's pipe on the loading screen, showed whole in the strips beside
+  the picture. They are cut at the 4:3 picture's edge now, as on the
+  Xbox.
+
 ## v0.1.4 (alpha)
 
 ### Added

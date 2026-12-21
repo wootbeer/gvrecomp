@@ -246,6 +246,8 @@ static bool load_setting(gvr_config *cfg, const char *line, const char *value)
                                                           : GVR_FIT_BARS;
         else if (strcmp(line, "soft_filter") == 0)
             settings.soft_filter = SDL_atoi(value) != 0;
+        else if (strcmp(line, "smooth_2d") == 0)
+            settings.smooth_2d = SDL_atoi(value) != 0;
         else if (strcmp(line, "master_volume") == 0)
             settings.master_volume = clamp_int(SDL_atoi(value), 0, 100);
         else if (strcmp(line, "show_fps") == 0)
@@ -356,6 +358,7 @@ static int config_text(const gvr_config *cfg, char *text, size_t cap)
                  "movie_fit=%s\n"
                  "hud_edges=%d\n"
                  "soft_filter=%d\n"
+                 "smooth_2d=%d\n"
                  "master_volume=%d\n"
                  "show_fps=%d\n"
                  "show_building=%d\n"
@@ -403,7 +406,7 @@ static int config_text(const gvr_config *cfg, char *text, size_t cap)
                  settings.movie_fit == GVR_MOVIE_STRETCH ? "stretch" : settings.movie_fit == GVR_MOVIE_ZOOM ? "zoom"
                  : settings.movie_fit == GVR_MOVIE_BARS ? "bars" : "original",
                  settings.hud_edges,
-                 settings.soft_filter,
+                 settings.soft_filter, settings.smooth_2d,
                  settings.master_volume, settings.show_fps, settings.show_building, settings.gpu_vertex,
                  settings.gpu_fixed, settings.frame_interp, settings.anisotropy, settings.bloom == 2 ? "high" : settings.bloom == 1 ? "low" : "off",
                  settings.lsfg_multiplier, settings.lsfg_performance,
