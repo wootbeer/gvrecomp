@@ -696,3 +696,12 @@ weapon and boosting).
   property (0x1CAAC0, size 0x18). It sends zero instead after 180 frames,
   or while bits 3 of byte +0x28 in 0x233D90's object are set. The device
   (0x0016A610) keeps them at +0x480, and the per-pad update (0x00169E80) calls XInputSetState when they change.
+
+## Boost effect
+
+The boost draws a full-screen effect through a pixel shader (one stage,
+d9301010...) into a 512x384 R5G6B5 render target at 0x01501000. The
+first boost in a data folder makes that shader and its pipeline (about
+136 ms and 400 ms on a Windows PC, 9 pictures held); `pipelines.bin`
+keeps the pipeline, so later runs build it in the background at start
+and the boost does not stall.

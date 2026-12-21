@@ -62,9 +62,11 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 2. Modern sticks: turning while running is the game's slower rate
    (75 degrees a second); strafing plays the forward run.
 3. Issue 6's larger asks left: a smaller corner HUD, tutorial tips.
-   Save states (src/hle/savestate.c) need a test on Windows and in more
-   places (bosses, cutscenes, menus); loads are refused where a worker
-   thread waits elsewhere, handles or vertex programs changed.
+   Save states (src/hle/savestate.c) work on Windows in Valley 1; still
+   to try in more places (bosses, cutscenes, menus). Loads are refused
+   where a worker thread waits elsewhere, handles or vertex programs
+   changed. The first boost in a fresh data folder stalls ~0.5 s once
+   (its pixel shader and pipeline built); pipelines.bin keeps it after.
 4. Compare the picture with the console (xemu or hardware).
 5. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
    on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).
