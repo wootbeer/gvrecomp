@@ -119,6 +119,8 @@ enum { PERF_DRAWS, PERF_VSH, PERF_FVF, PERF_PRESENT, PERF_VBLANK, PERF_LOCK, PER
 static Uint64 perf_ns[PERF_COUNT];
 
 int guest_cpu_yield_begin(void);       /* xboxrecomp, patch 0023 */
+void xbox_guest_park_note(uint32_t site);   /* patch 0053: where a save state finds this thread */
+#define PARK_VBLANK 0xF0000001u
 void guest_cpu_yield_end(int held);
 
 /* GVR_BENCHMARK=1: as fast as the PC goes. The vblank timeline is moved on
@@ -157,7 +159,9 @@ static Uint64 wait_vblank_for(bool skip)
     Uint64 now, index, at;
 
     if (gvr_gfx_paused()) {     /* no vblank comes while the overlay is open */
-        int held = guest_cpu_yield_begin();
+        int held;
+        xbox_guest_park_note(PARK_VBLANK);
+        held = guest_cpu_yield_begin();
         while (gvr_gfx_paused())
             SDL_Delay(5);
         guest_cpu_yield_end(held);
@@ -175,7 +179,9 @@ static Uint64 wait_vblank_for(bool skip)
     } else if (at > now) {
         /* A kernel wait on the console: the other threads run meanwhile
          * (the guest CPU lock, see guest.c). */
-        int held = guest_cpu_yield_begin();
+        int held;
+        xbox_guest_park_note(PARK_VBLANK);
+        held = guest_cpu_yield_begin();
         Uint64 back;
         SDL_DelayPrecise(at - now);
         back = SDL_GetTicksNS();
@@ -381,7 +387,7 @@ static void hud_menu_log(void)
     static int n;
     bool now = hud_menu();
 
-    if (now == was || !gvr_settings_get()->hud_edges || !gvr_widescreen_active())
+    if (now == was || !gvr_settings_get()->hud_edges || !gvr_widescreen_drawn())
         return;
     was = now;
     if (n++ < 40)
@@ -397,7 +403,9 @@ void sub_0019F030(void)
     static Uint64 last_vblank;
     uint64_t n;
 
+    gvr_savestate_frame();      /* F5/F9: save or load a state, here first */
     gvr_widescreen_frame();     /* the aspect setting changed between 16:9 and 21:9 */
+    gvr_cheats_frame();
     hud_backdrop_run = hud_backdrop_frame ? hud_backdrop_run + 1 : 0;
     hud_backdrop_frame = false;
     hud_panel_count = 0;
@@ -607,7 +615,7 @@ enum {
     RS_STENCILREF = 71, RS_STENCILMASK = 72, RS_STENCILWRITEMASK = 73, RS_BLENDOP = 74,
     RS_POLYGONOFFSETZSLOPESCALE = 77, RS_POLYGONOFFSETZOFFSET = 78, RS_SOLIDOFFSETENABLE = 81,
     RS_FOGENABLE = 82, RS_FOGTABLEMODE = 83, RS_FOGSTART = 84, RS_FOGEND = 85, RS_FOGDENSITY = 86,
-    RS_LIGHTING = 92, RS_SPECULARENABLE = 93, RS_COLORVERTEX = 95,
+    RS_LIGHTING = 92, RS_SPECULARENABLE = 93, RS_LOCALVIEWER = 94, RS_COLORVERTEX = 95,
     RS_SPECULARMATERIALSOURCE = 100, RS_DIFFUSEMATERIALSOURCE = 101,
     RS_AMBIENTMATERIALSOURCE = 102, RS_EMISSIVEMATERIALSOURCE = 103, RS_AMBIENT = 105,
     RS_POINTSIZE = 106, RS_POINTSIZE_MIN = 107, RS_POINTSPRITEENABLE = 108,
@@ -649,7 +657,7 @@ void sub_0019C850_enter(void)
  * 0x0019CF80, writes index 28; 4928 likewise). */
 enum {
     TSS_ADDRESSU = 0, TSS_ADDRESSV = 1, TSS_MAGFILTER = 3, TSS_MINFILTER = 4, TSS_MIPFILTER = 5,
-    TSS_COLOROP = 12, TSS_COLORARG0 = 13, TSS_COLORARG1 = 14, TSS_COLORARG2 = 15,
+    TSS_COLORSIGN = 10, TSS_COLOROP = 12, TSS_COLORARG0 = 13, TSS_COLORARG1 = 14, TSS_COLORARG2 = 15,
     TSS_ALPHAOP = 16, TSS_ALPHAARG0 = 17, TSS_ALPHAARG1 = 18, TSS_ALPHAARG2 = 19,
     TSS_RESULTARG = 20, TSS_TEXTURETRANSFORMFLAGS = 21, TSS_BUMPENVMAT00 = 22,
     TSS_TEXCOORDINDEX = 28,
@@ -919,14 +927,52 @@ static float lf(uint32_t bits)
     return f;
 }
 
+/* For specular highlights: the eye in world space, and camera space's
+ * (0, 0, -1), towards the viewer, in world space (unit), from the view
+ * matrix (row vectors: camera = world x V). */
+static void viewer_of(float eye[3], float to_viewer[3])
+{
+    const float *v = st.mat[TS_VIEW];
+    /* the 3x3 part's inverse, by cofactors (any scale in it allowed) */
+    float a = v[0], b = v[1], c = v[2], d = v[4], e = v[5], f = v[6], g = v[8], h = v[9], k = v[10];
+    float ca = e * k - f * h, cb = f * g - d * k, cc = d * h - e * g;
+    float det = a * ca + b * cb + c * cc, len;
+    float inv[9] = { ca, c * h - b * k, b * f - c * e,
+                     cb, a * k - c * g, c * d - a * f,
+                     cc, b * g - a * h, a * e - b * d };
+
+    if (det == 0.0f) {
+        eye[0] = eye[1] = eye[2] = 0.0f;
+        to_viewer[0] = to_viewer[1] = 0.0f;
+        to_viewer[2] = -1.0f;
+        return;
+    }
+    for (int i = 0; i < 9; i++)
+        inv[i] /= det;
+    /* world = (camera - t) x R^-1; the eye is camera 0 */
+    for (int col = 0; col < 3; col++) {
+        eye[col] = -(v[12] * inv[col] + v[13] * inv[3 + col] + v[14] * inv[6 + col]);
+        to_viewer[col] = -inv[6 + col];
+    }
+    len = sqrtf(to_viewer[0] * to_viewer[0] + to_viewer[1] * to_viewer[1] + to_viewer[2] * to_viewer[2]);
+    for (int col = 0; col < 3 && len > 0.0f; col++)
+        to_viewer[col] /= len;
+}
+
 /* Direct3D fixed-function lighting for one vertex, world-space position p
  * and normal n (unit, or zero without normals): emissive + global ambient
  * x ambient + per light (ambient + diffuse N.L) x attenuation, with
  * material colors taken from the vertex where the material sources say
- * so. Specular highlights are not computed. Returns a D3DCOLOR. */
+ * so. Returns a D3DCOLOR. With SPECULARENABLE, *spec gets the specular
+ * colour (alpha 0): per light where N.L > 0, specular x (N.H)^power x
+ * attenuation, H halfway between the light and the viewer -- the eye with
+ * LOCALVIEWER, else the camera's own direction (as shaders/fvf.vert). */
 static uint32_t light_vertex(const float p[3], const float n[3], uint32_t vdiffuse, uint32_t vspecular,
-                             bool has_diffuse, bool has_specular, const uint32_t *lights, int nlights)
+                             bool has_diffuse, bool has_specular, const uint32_t *lights, int nlights,
+                             uint32_t *spec)
 {
+    float so[4] = { 0, 0, 0, 0 }, tv[3], eye[3];
+    bool sp = RS(RS_SPECULARENABLE) != 0;
     float mat[4][4], amb[4], out[4];
     bool cv = RS(RS_COLORVERTEX) != 0;
     static const int src_rs[4] = { RS_DIFFUSEMATERIALSOURCE, RS_AMBIENTMATERIALSOURCE,
@@ -943,6 +989,19 @@ static uint32_t light_vertex(const float p[3], const float n[3], uint32_t vdiffu
     unpack_d3dcolor(RS(RS_AMBIENT), amb);
     for (int c = 0; c < 3; c++)
         out[c] = mat[3][c] + amb[c] * mat[1][c];
+    if (sp) {
+        viewer_of(eye, tv);
+        if (RS(RS_LOCALVIEWER)) {
+            float d[3], dl = 0;
+            for (int c = 0; c < 3; c++) {
+                d[c] = eye[c] - p[c];
+                dl += d[c] * d[c];
+            }
+            dl = sqrtf(dl);
+            for (int c = 0; c < 3; c++)
+                tv[c] = dl > 0 ? d[c] / dl : d[c];
+        }
+    }
     for (int i = 0; i < nlights; i++) {
         uint32_t L[26], type;
         float ldir[3], att = 1.0f, ndotl;
@@ -994,8 +1053,24 @@ static uint32_t light_vertex(const float p[3], const float n[3], uint32_t vdiffu
             ndotl = 0;
         for (int c = 0; c < 3; c++)
             out[c] += att * (lf(L[9 + c]) * mat[1][c] + ndotl * lf(L[1 + c]) * mat[0][c]);
+        if (sp && ndotl > 0) {
+            float h[3], hl = 0, ndoth = 0;
+            for (int c = 0; c < 3; c++) {
+                h[c] = ldir[c] + tv[c];
+                hl += h[c] * h[c];
+            }
+            hl = sqrtf(hl);
+            if (hl > 0)
+                ndoth = (n[0] * h[0] + n[1] * h[1] + n[2] * h[2]) / hl;
+            if (ndoth > 0) {
+                float k = att * powf(ndoth, st.power);
+                for (int c = 0; c < 3; c++)
+                    so[c] += k * lf(L[5 + c]) * mat[2][c];
+            }
+        }
     }
     out[3] = mat[0][3];
+    *spec = sp ? pack_color(so) : 0;
     return pack_color(out);
 }
 
@@ -1376,6 +1451,16 @@ static void fill_draw_state(gvr_draw *d, bool pretransformed)
                 d->ff.tc_scale[s][0] = 1.0f / (float)ti.width;
                 d->ff.tc_scale[s][1] = 1.0f / (float)ti.height;
             }
+            /* A bump map in 8-bit channels with D3DTSS_COLORSIGN's blue
+             * and green bits set holds (du, dv) offset by 128: Yggdrasill's
+             * walls (X8R8G8B8, flat areas 0x80, slopes up to 0xF3). Read
+             * as two's complement, flat was the largest negative offset, a
+             * cyan haze with hard outlines over the level. Valley 1's water
+             * (R5G6B5, the same COLORSIGN) is two's complement, so this is
+             * for 8-bit channels only. */
+            if ((ti.format == 0x06 || ti.format == 0x07 || ti.format == 0x12 || ti.format == 0x1E)
+                && (TS(s, TSS_COLORSIGN) & 0xC0000000u) == 0xC0000000u)
+                d->ff.tc_scale[s][3] = 2.0f;
             /* No alpha in the format: alpha reads as 1. Decoded textures
              * have it already; render targets (RGBA on our side) need it. */
             switch (ti.format) {
@@ -1410,6 +1495,16 @@ static void fill_draw_state(gvr_draw *d, bool pretransformed)
             d->tex[s].address_v = (uint8_t)TS(s, TSS_ADDRESSV);
             d->tex[s].mag_filter = (uint8_t)TS(s, TSS_MAGFILTER);
             d->tex[s].min_filter = (uint8_t)TS(s, TSS_MINFILTER);
+            /* 2D filter: Smooth. The game draws its HUD, menus and text
+             * with point filtering, sharp at 640x480 and blocky when the
+             * picture is scaled up: those screen-space draws filtered
+             * linearly instead (a preference, off by default). */
+            if (pretransformed && gvr_settings_get()->smooth_2d) {
+                if (d->tex[s].mag_filter == 1)
+                    d->tex[s].mag_filter = 2;
+                if (d->tex[s].min_filter == 1)
+                    d->tex[s].min_filter = 2;
+            }
             d->tex[s].mip_filter = (uint8_t)TS(s, TSS_MIPFILTER);
         }
     }
@@ -1678,8 +1773,12 @@ static bool fetch_fvf(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t fir
                     for (int c = 0; c < 3; c++)
                         wn[c] /= len;
             }
-            o->diffuse = light_vertex(wp, wn, o->diffuse, o->specular, has_diffuse, has_specular, lights, nlights);
-            o->specular = 0;
+            {
+                uint32_t sc;
+                o->diffuse = light_vertex(wp, wn, o->diffuse, o->specular, has_diffuse, has_specular, lights,
+                                          nlights, &sc);
+                o->specular = sc;       /* alpha 0: no fog from it, as before */
+            }
         }
         /* Fog coordinate: eye depth for table fog, else the specular
          * alpha as the factor (no specular: no fog). Pre-transformed
@@ -1794,6 +1893,11 @@ static bool fvf_gpu_job(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t f
     for (int k = 0; k < 4; k++)
         u->mat_src[k] = (int32_t)RS(src_rs[k]);
     unpack_d3dcolor(RS(RS_AMBIENT), u->ambient);
+    u->spec[0] = st.power;
+    u->spec[1] = RS(RS_LOCALVIEWER) != 0;
+    u->spec[2] = RS(RS_SPECULARENABLE) != 0;
+    if (RS(RS_SPECULARENABLE))
+        viewer_of(u->eye, u->to_viewer);
     nlights = enabled_lights(lights);
     u->light_info[0] = nlights;
     u->light_info[1] = RS(RS_COLORVERTEX) != 0;
@@ -1814,6 +1918,7 @@ static bool fvf_gpu_job(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t f
             o[2][c] = lf(L[9 + c]);
             o[3][c] = lf(L[13 + c]);
             o[4][c] = lf(L[16 + c]);
+            o[7][c] = lf(L[5 + c]);
         }
         if (L[0] == 3)                  /* directional: unit, towards the light */
             for (int c = 0; c < 3; c++)
@@ -2222,7 +2327,7 @@ static bool timed_fvf(uint32_t fvf, uint32_t base, uint32_t stride, uint32_t fir
  * ran out; GunValkyrie lays everything out for 4:3.) */
 static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t count, float box[4])
 {
-    if (!count || !gvr_widescreen_active() || cur_rt.data)
+    if (!count || !gvr_widescreen_drawn() || cur_rt.data)
         return false;
     if ((st.vshader & 1) || (st.vshader & 0x00E) != 0x004)
         return false;
@@ -2660,6 +2765,18 @@ static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t 
         }
     }
     fill_draw_state(&d, pre);
+    /* A 2D draw narrowed into the middle of a wider screen (not sent out
+     * to an edge) is clipped to the 4:3 picture there, as the Xbox's
+     * screen clipped it: the HUD's pipe at x -112..112 is half off a 4:3
+     * screen, and showed whole in the strip beside a loading screen. */
+    if (hud_k != 1.0f && hud_at == 0.0f && !hud_split) {
+        int rtw, rth;
+        target_size(&rtw, &rth);
+        d.scissor[0] = (int16_t)SDL_floorf((float)rtw * 0.5f * (1.0f - hud_k));
+        d.scissor[1] = 0;
+        d.scissor[2] = (int16_t)SDL_ceilf((float)rtw * 0.5f * (1.0f + hud_k));
+        d.scissor[3] = (int16_t)rth;
+    }
     d.no_blend = d.ps.blend_enable && (base != vb_data() || locked_lately(st.vb));
     {   /* GVR_CAPTURE=frame: the render-state table around fog, once. */
         static long long cap = -2;
@@ -3078,4 +3195,70 @@ void gvr_d3d_reboot(void)
     memset(&st, 0, sizeof st);
     for (int i = 0; i < TS_COUNT; i++)
         ident(st.mat[i]);
+}
+
+/* Save states (src/hle/savestate.c): what this file keeps of the device beside
+ * guest memory, taken and put back at a Swap. The vertex programs are only
+ * checked: a state loads if the same ones exist (none made or freed). */
+typedef struct d3d_saved {
+    unsigned char st[sizeof st];
+    uint32_t vsh_shadow[GVR_VSH_CONSTANTS * 4];
+    float vconst[GVR_VSH_CONSTANTS][4], psconst[16][4];
+    bool psconst_set[16];
+    gvr_surface cur_rt;
+    uint32_t cur_zformat;
+    uint32_t backbuffers[MAX_BACKBUFFERS];
+    int nbackbuffers;
+    uint32_t render_targets[RENDER_TARGETS_MAX];
+    int render_target_count;
+    unsigned char programs[sizeof programs];
+} d3d_saved;
+
+size_t gvr_d3d_state_size(void)
+{
+    return sizeof(d3d_saved);
+}
+
+void gvr_d3d_state_save(void *to)
+{
+    d3d_saved *d = (d3d_saved *)to;
+
+    memcpy(d->st, &st, sizeof st);
+    memcpy(d->vsh_shadow, vsh_shadow, sizeof vsh_shadow);
+    memcpy(d->vconst, vconst, sizeof vconst);
+    memcpy(d->psconst, psconst, sizeof psconst);
+    memcpy(d->psconst_set, psconst_set, sizeof psconst_set);
+    d->cur_rt = cur_rt;
+    d->cur_zformat = cur_zformat;
+    memcpy(d->backbuffers, backbuffers, sizeof backbuffers);
+    d->nbackbuffers = nbackbuffers;
+    memcpy(d->render_targets, render_targets, sizeof render_targets);
+    d->render_target_count = render_target_count;
+    memcpy(d->programs, programs, sizeof programs);
+}
+
+bool gvr_d3d_state_can_load(const void *from)
+{
+    return memcmp(((const d3d_saved *)from)->programs, programs, sizeof programs) == 0;
+}
+
+void gvr_d3d_state_load(const void *from)
+{
+    const d3d_saved *d = (const d3d_saved *)from;
+
+    memcpy(&st, d->st, sizeof st);
+    memcpy(vsh_shadow, d->vsh_shadow, sizeof vsh_shadow);
+    memcpy(vconst, d->vconst, sizeof vconst);
+    memcpy(psconst, d->psconst, sizeof psconst);
+    memcpy(psconst_set, d->psconst_set, sizeof psconst_set);
+    cur_rt = d->cur_rt;
+    cur_zformat = d->cur_zformat;
+    memcpy(backbuffers, d->backbuffers, sizeof backbuffers);
+    nbackbuffers = d->nbackbuffers;
+    memcpy(render_targets, d->render_targets, sizeof render_targets);
+    render_target_count = d->render_target_count;
+    imm.active = false;
+    imm.n = 0;
+    locked_next = 0;
+    memset(locked, 0, sizeof locked);
 }

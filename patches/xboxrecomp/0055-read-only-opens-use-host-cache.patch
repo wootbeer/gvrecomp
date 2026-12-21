@@ -1,0 +1,27 @@
+From: GunValkyrie Recomp
+Subject: [PATCH] kernel: read-only opens use the host cache despite no-buffering
+
+Host reads are synchronous, so a title that holds a lock across an
+asynchronous stream read waits out every disk stall. Read-only handles now
+skip FILE_FLAG_NO_BUFFERING, so Windows' read-ahead hides most stalls;
+handles that can write keep no buffering.
+
+The same fix as upstream xboxrecomp's PR 366 (v0.19.0), on this tree.
+---
+--- a/src/kernel/kernel_file.c
++++ b/src/kernel/kernel_file.c
+@@ -240,7 +240,13 @@
+             xbox_share_to_win32(ShareAccess), NULL, OPEN_EXISTING,
+             FILE_FLAG_BACKUP_SEMANTICS, NULL);
+     } else {
+-        if (CreateOptions & XBOX_FILE_NO_INTERMEDIATE_BUFFERING)
++        /* Read-only opens go through the host cache even when the title asks
++         * for no buffering: reads are synchronous here, and a title that holds
++         * a lock across an asynchronous stream read otherwise waits out every
++         * disk stall; read-ahead hides most of them. Writers keep it. */
++        if ((CreateOptions & XBOX_FILE_NO_INTERMEDIATE_BUFFERING)
++            && (xbox_access_to_win32(DesiredAccess)
++                & (GENERIC_WRITE | GENERIC_ALL | FILE_WRITE_DATA | FILE_APPEND_DATA)))
+             flags_and_attrs |= FILE_FLAG_NO_BUFFERING;
+         if (FileAttributes & XBOX_FILE_ATTRIBUTE_READONLY)
+             flags_and_attrs |= FILE_ATTRIBUTE_READONLY;

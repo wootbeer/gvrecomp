@@ -87,6 +87,11 @@ foreach(patch ${GVR_SDL_PATCHES})
 endforeach()
 add_subdirectory(external/SDL EXCLUDE_FROM_ALL)
 
+# CHD disc images (src/xiso.c): libchdr, static, without its tests.
+set(CHDR_WANT_TESTS OFF CACHE BOOL "" FORCE)
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+add_subdirectory(external/libchdr EXCLUDE_FROM_ALL)
+
 # ── Launcher ─────────────────────────────────────────────────────────────
 
 # On Android the game is libmain.so, which SDL's SDLActivity loads and whose
@@ -134,7 +139,7 @@ add_custom_target(gvr_commit
     BYPRODUCTS ${CMAKE_BINARY_DIR}/gvr_commit.h)
 add_dependencies(GunValkyrieRecomp gvr_commit)
 target_include_directories(GunValkyrieRecomp PRIVATE ${CMAKE_BINARY_DIR})
-target_link_libraries(GunValkyrieRecomp PRIVATE SDL3::SDL3-static)
+target_link_libraries(GunValkyrieRecomp PRIVATE SDL3::SDL3-static chdr-static)
 target_compile_definitions(GunValkyrieRecomp PRIVATE GVR_VERSION="${PROJECT_VERSION}")
 if(WIN32)
     enable_language(RC)

@@ -1,5 +1,64 @@
 # Changelog
 
+## Next version (not released yet)
+
+### Added
+
+- **Save states** (GitHub issue 6). F5 saves the game right where it is,
+  F9 loads it back, F6 and F7 pick one of 10 slots; the keys can be
+  changed in F1, Controls, More. States last until you quit (they are
+  kept in memory). A state loads in the same part of the game it was
+  saved in, such as the same run of a mission; elsewhere it says "Can't
+  load here" and changes nothing.
+- **Max GVP cheat** (F1, Gameplay, Cheats) (GitHub issue 6). Keeps your
+  GVP, the money for new parts in Power Up, at 99,999,999. Off by
+  default. Saving the game saves this GVP too.
+- **CHD disc images** (GitHub issue 6). Besides `.iso` and `.xiso`, the
+  game files can come from a compressed `.chd` image (made with MAME's
+  `chdman createdvd`), which takes about half the space.
+- **2D filter** (Settings, Display, 2D filter: Sharp or Smooth). The game
+  draws its HUD, menus and text sharp, which looks blocky at higher
+  resolutions. Smooth blends them instead. Sharp, as the game draws them,
+  is the default.
+- **Cutscene zoom** (Settings, Display, Cutscenes: Wide or Zoom)
+  (Discord). The story's cutscenes, like the opening, are made for a 4:3
+  TV with black bars above and below. In widescreen they showed as a thin
+  strip across the screen. With Zoom they are shown as on a 4:3 TV but
+  made bigger to fill the screen's width, so most of the black bars are
+  cut off. Wide, the way they were, is the default.
+- **The mouse cursor hides itself** after 2 seconds without moving,
+  when mouse aim is off or you gave the mouse back with Escape. Move or
+  click to bring it back. (With mouse aim on, it was already hidden in
+  play.)
+
+### Fixed
+
+- Fewer stalls on Windows when the game streams music and data from
+  disk: files the game only reads now use Windows' file cache.
+- A new game thread no longer starts out marked as busy when it was made
+  at a busy moment; the game's sound and runtime code read that mark.
+- **Shiny surfaces now shine** (Discord). The game turns on specular
+  highlights (the bright shine where light glances off a surface) for
+  some things, such as the rock platforms in Valley 1, and we never drew
+  them. They are drawn now, with the light and material settings the
+  game gives, so those rocks get their glossy look back, and the two
+  pillars that frame the view in play shine like brass instead of
+  looking almost black.
+- **Widescreen: nothing from the 4:3 screen spills into the sides any
+  more** (Discord). Things the game draws partly off its 4:3 screen, like
+  the HUD's pipe on the loading screen, showed whole in the strips beside
+  the picture. They are cut at the 4:3 picture's edge now, as on the
+  Xbox.
+- **Yggdrasill's walls no longer covered in a pixelated haze**
+  (Discord). The walls' bumpy, shiny surface reads its bump map, and we
+  read that map with the wrong number format, so a bright cyan layer
+  with hard outlines covered much of the level. The walls now show
+  their stone with its shine.
+- **Widescreen: pool reflections as sharp as in 4:3.** Valley 1's pool
+  reflection is drawn into a small picture first, and in widescreen that
+  picture was squeezed sideways, so it used less of its detail. It is
+  drawn as in 4:3 now.
+
 ## v0.1.4 (alpha)
 
 ### Added

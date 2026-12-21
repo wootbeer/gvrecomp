@@ -1,0 +1,61 @@
+From: GunValkyrie Recomp
+Subject: [PATCH] kernel: a new thread's TIB starts at its own IRQL
+
+xbox_AllocThreadTib copies the main thread's TIB, KPCR.Irql (fs:[0x24])
+included. irql_publish rewrites that byte only when a thread's level
+changes, so a copy taken while the main thread was raised left a thread
+that never raises looking raised to code that reads fs:[0x24] directly
+(DirectSound's lock, the CRT). The TIB is allocated on the thread it is
+for, so it now takes that thread's own level. xbox_IrqlCurrent returns it.
+
+The same fix as upstream xboxrecomp's PR 396 (v0.19.0), on this tree.
+---
+--- a/src/kernel/kernel.h
++++ b/src/kernel/kernel.h
+@@ -830,6 +830,8 @@
+  * Device models ask before delivering an interrupt; raising IRQL masks the
+  * line for the whole processor on hardware, not just for one thread. */
+ int     xbox_IrqlBlocksInterrupts(void);
++/* The calling thread's own IRQL: what its KPCR.Irql byte (fs:[0x24]) says. */
++KIRQL   xbox_IrqlCurrent(void);
+ int     xbox_IrqlRaisedCount(void);
+ int     xbox_IrqlEnterInterrupt(int level);     /* around host-run ISRs and DPCs */
+ void    xbox_IrqlLeaveInterrupt(int saved);
+--- a/src/kernel/kernel_hal.c
++++ b/src/kernel/kernel_hal.c
+@@ -54,6 +54,11 @@
+  * guest memory on its behalf uses the same one. */
+ extern ptrdiff_t g_xbox_mem_offset;
+ 
++KIRQL xbox_IrqlCurrent(void)
++{
++    return g_current_irql;
++}
++
+ static void irql_publish(void)
+ {
+     if (g_fs_base)
+--- a/src/kernel/xbox_memory_layout.c
++++ b/src/kernel/xbox_memory_layout.c
+@@ -3047,7 +3047,7 @@
+     thread_data = block + total;
+ 
+     /* The TIB itself, copied so stack bounds and the fields the title filled
+-     * in are inherited, then the two that must not be. */
++     * in are inherited, then the three that must not be. */
+     memcpy(TIB_VA(tib), TIB_VA(XBOX_TIB_MAIN), tib_size);
+     memcpy(TIB_VA(block), TIB_VA(g_tls_template_va), total);
+     memset(TIB_VA(thread_data), 0, g_tls_thread_size);
+@@ -3055,6 +3055,12 @@
+     *(uint32_t *)TIB_VA(tib + 0x00) = 0xFFFFFFFFu;   /* own SEH chain    */
+     *(uint32_t *)TIB_VA(block)      = thread_data;   /* slot 0           */
+     *(uint32_t *)TIB_VA(tib + 0x04) = block + total; /* fs:[4], see above*/
++    /* KPCR.Irql is this thread's level, not the main thread's at the copy.
++     * The caller is the thread the TIB is for, and irql_publish rewrites the
++     * byte only when its level changes: a copy taken while the main thread
++     * was raised left a thread that never raises looking raised to code that
++     * reads fs:[0x24] directly (DirectSound's lock, the CRT). */
++    *(uint8_t  *)TIB_VA(tib + 0x24) = (uint8_t)xbox_IrqlCurrent();
+ 
+     return tib;
+     #undef TIB_VA

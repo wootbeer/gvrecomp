@@ -34,12 +34,18 @@ Android has been tried on one device (a Retroid Pocket 6).
   Frame rate) with the game at full speed.
 - **Color correction:** brightness, contrast, gamma and saturation, a CRT
   look, optional TV softening, and bloom (Low or High).
-- **Sound:** 3D positional audio through HRTF filters on stereo speakers,
-  headphones or 5.1 surround (or mono), and a master volume.
-- **Controls:** controllers with vibration, keyboard and mouse (the mouse
-  aims; left click shoots, right click boosts), every button rebindable,
-  inverted aiming (Invert Y), and the aim can stay where you leave it
-  instead of springing back (Look spring).
+- **Sound like the Xbox's:** the Xbox's own 3D sound filters, read from the
+  game, so you can hear where enemies and shots are, in front or behind;
+  the Xbox's own echo (reverb), rebuilt from the game's sound files; and
+  sound levels, pitch changes and fades that match the Xbox's sound chip.
+  Stereo speakers, headphones, 5.1 surround (the subwoofer gets only the
+  deep bass, as on the Xbox) or mono, and a master volume.
+- **Controls:** controllers with vibration (and its strength), keyboard
+  and mouse (the mouse aims; left click shoots, right click boosts), every
+  button rebindable for keyboard, mouse and controller, inverted aiming
+  (Invert Y), and the aim can stay where you leave it instead of springing
+  back (Look spring). Extra buttons for the special attack and a 180 turn,
+  and an option to put boost on the bumpers.
   Optional modern controls (experimental), for each stick: the left stick
   moves and strafes, the right stick turns all the way round. Touch
   controls on Android.
@@ -47,9 +53,13 @@ Android has been tried on one device (a Retroid Pocket 6).
   for GunValkyrie. Supports custom GPU drivers (like Turnip on Snapdragon).
 - **Shader cache:** shaders are built while you play the first time and
   saved for next time.
-- **Extras:** skip the boot logos or the launcher, an FPS counter,
-  fullscreen (Alt+Enter), portable by default, every setting on the command
-  line, and cheats for testing (start at any mission, god mode).
+- **Extras:** skip the boot logos (with a press, or always) or the
+  launcher, an FPS counter, fullscreen (Alt+Enter), portable by default,
+  and every setting on the command line.
+- **Save states:** F5 saves the game as it is, F9 loads it back, F6 and
+  F7 pick one of 10 slots (see below).
+- **Cheats** (see below): start a new game at any mission, god mode and
+  max GVP.
 - **Easy setup:** point the launcher at your disc image or game folder.
   No runtimes to install.
 - **Crash and freeze reports** written to a log, to attach to bug reports.
@@ -58,7 +68,8 @@ Android has been tried on one device (a Retroid Pocket 6).
 
 You need GunValkyrie (USA), either:
 
-- a disc image (`.iso` / `.xiso`), or
+- a disc image (`.iso`, `.xiso`, or a compressed `.chd` made with
+  `chdman createdvd`), or
 - a folder with the extracted game (`default.xbe`, the `data` folder and
   the rest of the disc).
 
@@ -81,7 +92,8 @@ folder instead.
 - Keyboard and mouse: WASD moves, the mouse aims, left click shoots (and
   picks in menus), right click or Left Shift boosts, Space jumps, F
   shoots, 1 2 3 weapons and grapple, R or middle click the special
-  attack, Q turns round, Tab map, F10 the FPS counter, F11 fullscreen.
+  attack, Q turns round, Tab map, F10 the FPS counter, F11 fullscreen,
+  F5 and F9 save and load a state, F6 and F7 the state's slot.
   With Left stick: Modern, A and D strafe and J and L turn. See
   F1 > Controls (and its More page) for the rest, and to change any of
   them.
@@ -103,6 +115,46 @@ folder instead.
   Linux / Steam Deck; or Android 11+ (preview, below). No Visual C++
   runtime needed on Windows. Linux needs glibc 2.35 or newer (Steam Deck,
   Ubuntu 22.04 and newer are fine).
+
+## Options and Cheats
+
+Press F1 (or Back + Start on a controller) for the options menu:
+
+- **Display:** resolution, anti-aliasing, texture filter, aspect ratio,
+  HUD (Edges or Centered in widescreen), Cutscenes (Wide or Zoom in
+  widescreen), fit to window, 2D filter (Sharp or Smooth HUD and text),
+  TV softening,
+  fullscreen and VSync (PC), frame rate (60 or 30), bloom, and Picture (CRT look,
+  brightness, contrast, gamma, saturation).
+- **Sound:** master volume; Output: Stereo, Mono, Headphones or 5.1; 3D
+  sound: the Xbox's own 3D filters (On, the default) or a plain pan.
+- **Gameplay:** vibration strength, Skip logos (Off, On: a press skips
+  them, Auto: always skipped), Skip launcher, and Cheats.
+- **Controls:** every button, and on its More page the special attack,
+  180 turn, swapping L3/R3 with RB/LB, the sticks (Original or Modern),
+  Invert Y, Look spring and the mouse.
+- **Advanced:** frame generation, how the game's graphics are drawn, the
+  FPS counter, the "Building shaders" note, and the GPU driver on Android.
+
+**Cheats** (F1 > Gameplay > Cheats), all off by default:
+
+- **Start mission:** New Game starts at the mission you pick, 1 to 25,
+  with its briefing, so you can play a later mission without playing up
+  to it.
+- **God mode:** hits take no health, so nothing can kill you.
+- **Max GVP:** your GVP (the money for new parts) stays at 99,999,999, so
+  you can buy anything in Power Up. Saving the game saves this GVP too.
+
+**Save states** (keys in F1 > Controls > More): F5 saves the game right
+where it is into the current slot, F9 loads it back, F6 and F7 change the
+slot (1 to 10). A message in the corner says what happened.
+
+- States are kept in memory while the game runs, about 100 MB each. They
+  are gone when you quit. To keep your progress, use the game's own Save.
+- A state loads in the same part of the game you saved it in, for example
+  the same run of a mission. If loading isn't safe there, nothing happens
+  and the message says "Can't load here". If it says "busy, try again",
+  press the key again a moment later.
 
 ## Android (preview)
 
@@ -198,6 +250,8 @@ Else:
   custom GPU drivers on Android
 - [glslang](https://github.com/KhronosGroup/glslang) (BSD and others, see
   its license): the game's vertex programs made into GPU shaders of their own
+- [libchdr](https://github.com/rtissera/libchdr) (BSD-3-Clause, with
+  LZMA SDK, miniz, Zstandard and dr_flac): CHD disc images
 - Mad Dash Recomp, Orta Recomp and Concept of Love: the code this port
   started from
 

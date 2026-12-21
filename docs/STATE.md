@@ -11,10 +11,11 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0052 (0001-0048 as Mad Dash Recomp's; 0049
+  xboxrecomp and patches 0001-0055 (0001-0048 as Mad Dash Recomp's; 0049
   NtAllocateVirtualMemory hands out whole pages, 0050 NtWriteFile answers
   STATUS_PENDING on an asynchronous handle, 0051 the directory search's
-  lock set up once, 0052 the kernel log's path, Orta's 0046). `.data`,
+  lock set up once, 0052 the kernel log's path, Orta's 0046; 0053 save
+  states, src/hle/savestate.c; 0054-0055 from upstream v0.19.0). `.data`,
   `EFFDATA` and `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump
   hash and the section layout (keep the two in step).
@@ -43,8 +44,14 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   translucent dimming is no backdrop; a full-screen draw of a render
   target is the frame. `GVR_HUD_LOG=frame` logs each draw's side.
 - Renderer, overlay, mixer: shared with Orta Recomp and Mad Dash Recomp
-  (see CLAUDE.md). Here: bump mapping reads (du, dv) from blue and green
-  as signed bytes (the water); interpolation blends only frames where the
+  (see CLAUDE.md). Here (not yet in the others): fixed-function specular
+  highlights (fvf.vert and light_vertex: per light N.H^power where
+  N.L > 0, the viewer the eye or camera space's -z), 2D filter Smooth,
+  centred 2D draws clipped to the 4:3 picture in widescreen, and 8-bit
+  bump maps with COLORSIGN read offset by 128 (Yggdrasill's walls), and
+  Cutscenes: Zoom (story events drawn 4:3, shown zoomed: F->zoom43). Here:
+  bump mapping reads (du, dv) from blue and green as signed bytes (the
+  water); interpolation blends only frames where the
   game set its 3D view up, and no flipbook texture-matrix step (the
   waterfalls).
 
@@ -54,8 +61,12 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    the ending.
 2. Modern sticks: turning while running is the game's slower rate
    (75 degrees a second); strafing plays the forward run.
-3. Issue 6's larger asks: save states (F5/F9), a smaller corner HUD,
-   tutorial tips, CHD images. A money (GVP) cheat: find where GVP is kept.
+3. Issue 6's larger asks left: a smaller corner HUD, tutorial tips.
+   Save states (src/hle/savestate.c) work on Windows in Valley 1; still
+   to try in more places (bosses, cutscenes, menus). Loads are refused
+   where a worker thread waits elsewhere, handles or vertex programs
+   changed. The first boost in a fresh data folder stalls ~0.5 s once
+   (its pixel shader and pipeline built); pipelines.bin keeps it after.
 4. Compare the picture with the console (xemu or hardware).
 5. Steam Deck: Gaming Mode and Steam Input. Release tarballs must be built
    on Ubuntu 22.04 (`tools/package.py` warns past glibc 2.35).

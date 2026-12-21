@@ -88,7 +88,8 @@ static const char help_text[] =
     "  --scale 1-8 (or 1.5x...)   --msaa 1|2|4|8      --fxaa 0|1\n"
     "  --anisotropy 1|2|4|8|16    --bloom off|low|high\n"
     "  --aspect 4:3|16:9|21:9     --hud-edges 0|1     --fit bars|stretch|zoom\n"
-    "  --soft-filter 0|1          --fullscreen 0|1    --vsync on|off|fast\n"
+    "  --soft-filter 0|1          --smooth-2d 0|1     --fullscreen 0|1\n"
+    "  --vsync on|off|fast        --cutscene-zoom 0|1\n"
     "  --frame-rate 60|30         --show-fps 0|1      --shader-note 0|1\n"
     "  --frame-interp 0|1         --lsfg-multiplier 1-4  --lsfg-performance 0|1\n"
     "  --gpu-vertex 0|1           --gpu-fixed 0|1\n"
@@ -98,7 +99,7 @@ static const char help_text[] =
     "  --mouse-aim 0|1            --mouse-speed 10-400   --rumble 0-100\n"
     "  --modern-left 0|1  --modern-right 0|1  --invert-aim 0|1  --look-spring 0|1\n"
     "  --skip-logos 0|1|2 (2 auto) --skip-launcher 0|1 --start-mission 0-25\n"
-    "  --god-mode 0|1\n"
+    "  --god-mode 0|1 --max-gvp 0|1\n"
     "The names are those in gvrecomp.ini (dashes or underscores).\n"
     "Example: GunValkyrieRecomp --boot --scale 4 --msaa 4 --aspect 16:9\n";
 

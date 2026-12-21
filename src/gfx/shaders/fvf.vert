@@ -43,10 +43,13 @@ layout(set = UBO_SET, binding = 0, std140) uniform Draw {
     vec4  material[4];   // diffuse, ambient, specular, emissive
     vec4  ambient;       // D3DRS_AMBIENT
     vec4  latched;       // the normal the hardware holds, for an FVF without one
-    vec4  light[56];     // 8 lights x 7: (type, range, falloff, -), diffuse,
+    vec4  spec;          // specular: material power, local viewer, SPECULARENABLE
+    vec4  eye;           // the eye in world space (local viewer)
+    vec4  to_viewer;     // camera space's (0, 0, -1) in world space (not a local viewer)
+    vec4  light[64];     // 8 lights x 8: (type, range, falloff, -), diffuse,
                          // ambient, position, direction (unit for directional:
                          // to the light), attenuation (a0, a1, a2, |direction|),
-                         // cone (cos theta/2, cos phi/2)
+                         // cone (cos theta/2, cos phi/2), specular
     // Interpolation (renderer.c, match_frames): x the matching draw's byte
     // base in the previous frame's streams (-1: none), y 1 if its matrices
     // are below, z 1 to tint it (GVR_INTERP_TINT: it could not pair);
@@ -125,7 +128,12 @@ vec4 tex_transform(int s, int n, vec4 tc)
     return o;
 }
 
-vec4 lighting(vec3 p, vec3 n, vec4 vd, vec4 vs, bool hd, bool hs)
+// Direct3D's lighting, in world space: emissive + global ambient x ambient
+// + per light (ambient + diffuse N.L) x attenuation; with SPECULARENABLE
+// also the specular colour, sum of specular x (N.H)^power x attenuation
+// where N.L > 0, H halfway between the light and the viewer (the eye, or
+// with no local viewer the camera's own direction).
+vec4 lighting(vec3 p, vec3 n, vec4 vd, vec4 vs, bool hd, bool hs, out vec3 so)
 {
     vec4 mat[4] = vec4[4](material[0], material[1], material[2], material[3]);
     bool cv = light_info.y != 0;
@@ -137,21 +145,29 @@ vec4 lighting(vec3 p, vec3 n, vec4 vd, vec4 vs, bool hd, bool hs)
         else if (cv && src == 2 && hs) mat[k] = vs;
     }
     o = mat[3].rgb + ambient.rgb * mat[1].rgb;
+    so = vec3(0.0);
+    bool sp = spec.z != 0.0;
+    vec3 tv = to_viewer.xyz;
+    if (sp && spec.y != 0.0) {
+        vec3 d = eye.xyz - p;
+        float dl = sqrt((d.x * d.x + d.y * d.y) + d.z * d.z);
+        tv = dl > 0.0 ? d / dl : d;
+    }
     for (int i = 0; i < light_info.x && i < 8; i++) {
-        vec4 info = light[i * 7], att4 = light[i * 7 + 5], cone = light[i * 7 + 6];
+        vec4 info = light[i * 8], att4 = light[i * 8 + 5], cone = light[i * 8 + 6];
         vec3 ldir;
         float att = 1.0;
         if (info.x == 3.0) {
-            ldir = light[i * 7 + 4].xyz;
+            ldir = light[i * 8 + 4].xyz;
         } else {
-            vec3 dv = light[i * 7 + 3].xyz - p;
+            vec3 dv = light[i * 8 + 3].xyz - p;
             float d2 = (dv.x * dv.x + dv.y * dv.y) + dv.z * dv.z, d = sqrt(d2);
             if (info.y > 0.0 && d > info.y) continue;
             ldir = d > 0.0 ? dv / d : dv;
             att = (att4.x + att4.y * d) + att4.z * d2;
             att = att > 0.0 ? 1.0 / att : 1.0;
             if (info.x == 2.0) {
-                vec3 dir = light[i * 7 + 4].xyz;
+                vec3 dir = light[i * 8 + 4].xyz;
                 float rho = 0.0;
                 if (att4.w > 0.0) {
                     rho -= ldir.x * dir.x / att4.w;
@@ -163,7 +179,14 @@ vec4 lighting(vec3 p, vec3 n, vec4 vd, vec4 vs, bool hd, bool hs)
             }
         }
         float ndotl = max((n.x * ldir.x + n.y * ldir.y) + n.z * ldir.z, 0.0);
-        o += att * (light[i * 7 + 2].rgb * mat[1].rgb + ndotl * light[i * 7 + 1].rgb * mat[0].rgb);
+        o += att * (light[i * 8 + 2].rgb * mat[1].rgb + ndotl * light[i * 8 + 1].rgb * mat[0].rgb);
+        if (sp && ndotl > 0.0) {
+            vec3 h = ldir + tv;
+            float hl = sqrt((h.x * h.x + h.y * h.y) + h.z * h.z);
+            float ndoth = hl > 0.0 ? max(((n.x * h.x + n.y * h.y) + n.z * h.z) / hl, 0.0) : 0.0;
+            if (ndoth > 0.0)
+                so += att * pow(ndoth, spec.x) * light[i * 8 + 7].rgb * mat[2].rgb;
+        }
     }
     return vec4(o, mat[0].a);
 }
@@ -238,8 +261,9 @@ void ff_vertex()
             float len = sqrt((wn.x * wn.x + wn.y * wn.y) + wn.z * wn.z);
             if (len > 0.0) wn /= len;
         }
-        diffuse = quantize(lighting(wp, wn, diffuse, specular, hd, hs));
-        specular = vec4(0.0);
+        vec3 so;
+        diffuse = quantize(lighting(wp, wn, diffuse, specular, hd, hs, so));
+        specular = quantize(vec4(so, 0.0));     // alpha 0: no fog from it, as before
     }
     o_diffuse = interp.z != 0 ? vec4(1.0, 0.0, 1.0, 1.0) : diffuse;
     o_specular = specular;

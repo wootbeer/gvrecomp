@@ -426,6 +426,25 @@ default.xbe's (the only one recognised).
   heap's next block shared the last page of such a region; on Windows the
   heap then faulted zeroing a DirectSound buffer it handed out there
   (guest 0x0164D300, page offset 0x300). Patch 0049 rounds to pages.
+- Save states (patch 0053) keep these protections per page and put them
+  back: in Valley 1 about 1.2 MB from 0x01091000 is read-only at a time,
+  and blocks are freed and handed out again while protected (patch 0008
+  makes a freed block read-write), so the map is cleared on a free.
+
+## Save states (src/hle/savestate.c, tests in Valley 1)
+
+- A state is about 102 MB: 64 MB of RAM plus 38 MB of the contiguous
+  window in use (the D3D push buffer and textures' memory among it).
+- At Swap the game thread's stack holds 9 return addresses from Swap up,
+  the same in the hub menu and in a mission (one loop dispatches both);
+  4 other guest threads wait (CRI's server, decoder and idle threads and
+  one more), each at the same kernel call between passes. A load right
+  after the save point was once refused because one of them was mid-pass
+  ("busy"); the next try loaded.
+- Saved at frame 5200, walked about 130 units, loaded at 5600: the player
+  is back at the saved position to the hundredth, and turns and fires
+  after; CRI's passes go on at 120 a second. A state saved in the hub
+  menu is refused in a mission (the vertex programs differ).
 
 ## Widescreen (Smilebit's CMGameGL, as JSRF's)
 
@@ -438,6 +457,17 @@ default.xbe's (the only one recognised).
 - Most 3D is fixed function (SetTransform), some vertex programs. 2D is
   pre-transformed (XYZRHW); the boot logos are full-screen quads (-192 to
   832) with the logo in the middle of a 1024x1024 texture.
+
+- Cutscenes are events: 0x00057870 (thiscall, the event index) loads one
+  from the table at 0x00202D30, pairs of directory and file: 0 pre_pu00,
+  1 p_up00, 2 pre_pu01, 3 p_up01 (power-ups), 4 Opening\\op.evb, 5-6
+  last_boss\\last_00/01, 7-8 Ending\\ending_00/01, 9 end_roll, 10
+  evbtest. The event task's update 0x00057930 (ecx = task) runs every
+  frame while it plays: state at ecx-16 (0, 1, 2 loading, 3 playing),
+  index at ecx-28. The opening plays after New Game (A once at the title
+  menu, then nothing: A or Start skips it); it is drawn full screen with
+  2D black bars over rows 0-83 and 396-479 (a 640x312 band), and its
+  flashbacks are a 4:3-wide picture over a full-screen fade.
 
 ## The HUD (seen at 16:9 in Valley 1, frame capture)
 
@@ -458,6 +488,23 @@ default.xbe's (the only one recognised).
   that frame.
 - In the cloud a new game needs Media\SOUNDADX.BIN and SOUNDWAV.BIN: without
   them the sound manager (0x0010CA70) waits for good at the stage load.
+
+## Lighting (frame captures, Valley 1)
+
+- Lit fixed-function draws turn SPECULARENABLE on (state 93; LOCALVIEWER
+  94 is 0, NORMALIZENORMALS 123 is 0, the normals are unit length). One
+  directional light. The level (FVF 0x2D2, from 0x00156901) takes its
+  specular colour from the vertices (SPECULARMATERIALSOURCE 2), power
+  20, light specular white: the shine on Valley 1's rock platforms. The
+  camera-attached pillars (0x001568AF, FVF 0x112) have material specular
+  0.30, 0.28, 0.21 at power 1 and 0.86 at power 10: a broad gold sheen.
+  Enemies (0x0015680C) power 100.
+- Enemies also add a 32x32 DXT1 ramp in stage 1 (ADD), its coordinates
+  generated from the camera-space normal (TEXCOORDINDEX 0x10000) through
+  a texture matrix whose two columns are both the light's direction:
+  u = v = N.L, so the ramp's corner lights the side facing the light.
+- The HUD's atlas draws ask for point filtering (MAG/MIN/MIP 1), address
+  CLAMP.
 
 ## Boot logos and stage start
 
@@ -501,6 +548,23 @@ default.xbe's (the only one recognised).
   blue and dv in green as two's complement bytes around 0, red a
   constant 0x84; the bump matrix is a rotation of magnitude 8 that turns
   each frame.
+- The pool's water quad maps the 64x64 target in texel coordinates the
+  game computes from the reflection pass's own projection (-45..109 both
+  ways at 4:3). With that projection squeezed for widescreen, u became
+  -26..90: the same picture from fewer texels. Views into a viewport
+  under 320x240 keep the game's projection (widescreen.c).
+- Yggdrasill's walls (mission 9, draws from 0x001568AF, a vertex
+  program, blended on top of the wall's first pass): texture modes
+  PROJECT2D, BUMPENVMAP, PROJECT2D. Stage 0 a 512x512 X8R8G8B8 bump map,
+  stage 1 a 64x64 X8R8G8B8 glint map (CLAMP), stage 2 the wall's colour
+  (DXT1 1024x1024); bump matrix 0.6, 0, 0, 0.6; the combiners give
+  v0 * (t1 + t2). The bump map holds du in blue and dv in green offset
+  by 128 (flat areas 0x80, slopes up to 0xF3, red a constant 0x80), with
+  D3DTSS_COLORSIGN (texture state 10) 0xF0000000 on stage 0. Valley 1's
+  water ripple map has the same COLORSIGN but is two's complement (see
+  above), so we read 8-bit channels offset by 128 and narrower ones as
+  two's complement. Read as two's complement, the walls' flat areas
+  sampled the glint map's cyan corner: a haze with hard outlines.
 - Waterfalls are flipbooks: a 512x512 DXT1 texture of 16 frames side by
   side (32 px each, each frame the one before 8 px further down), the
   stage's texture matrix scaling u by 1/16 and stepping its offset (third
@@ -608,9 +672,12 @@ default.xbe's (the only one recognised).
   while one is recorded); 0x0002ACD0 loads `reckey%02d.bin` for it. The
   demo replays recorded presses: two runs give the player the same path
   frame for frame, and Modern right stick or Invert Y don't change it.
-- GVP (the money for parts, "Your GVP will be used to buy parts") is not
-  found yet: not in the game state's first 0x400 bytes at a mission's
-  start.
+- GVP (the money for parts, "Your GVP will be used to buy parts") is the
+  int at MEM32(0x00233D30)+0x27DC (the progress block, 0x00fa25a0 in a
+  run; 0 on a new game). The results screen (0x0016D100, its values at
+  +0x27EC, each shown up to 99,999,999) adds a mission's GVP to it,
+  clamped to 0x7FFFFFFF by 0x0014B830. Power Up shows it in 8 digits:
+  99,999,999 fits. Writing it there shows at once in Power Up.
 
 ## Vibration
 
@@ -629,3 +696,12 @@ weapon and boosting).
   property (0x1CAAC0, size 0x18). It sends zero instead after 180 frames,
   or while bits 3 of byte +0x28 in 0x233D90's object are set. The device
   (0x0016A610) keeps them at +0x480, and the per-pad update (0x00169E80) calls XInputSetState when they change.
+
+## Boost effect
+
+The boost draws a full-screen effect through a pixel shader (one stage,
+d9301010...) into a 512x384 R5G6B5 render target at 0x01501000. The
+first boost in a data folder makes that shader and its pipeline (about
+136 ms and 400 ms on a Windows PC, 9 pictures held); `pipelines.bin`
+keeps the pipeline, so later runs build it in the background at start
+and the boost does not stall.

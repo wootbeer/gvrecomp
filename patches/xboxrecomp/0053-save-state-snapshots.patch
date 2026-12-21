@@ -1,0 +1,329 @@
+--- a/src/kernel/kernel.h
++++ b/src/kernel/kernel.h
+@@ -1132,6 +1132,20 @@
+ #define XBOX_LOG_THUNK   "THUNK"
+ #define XBOX_LOG_PATH    "PATH"
+ 
++/* Save states (kernel_bridge.c): where each other guest thread last gave
++ * the guest CPU up (site: the kernel ordinal it called, or what the title
++ * passed to xbox_guest_park_note; apcs: completions queued to it then).
++ * Returns how many there are; fills at most max. Call it holding the guest
++ * CPU. A title's host waits around guest_cpu_yield_begin call
++ * xbox_guest_park_note first. */
++typedef struct xbox_parked_thread {
++    uint32_t esp, ret, site, apcs;
++} xbox_parked_thread;
++void xbox_guest_park_note(uint32_t site);
++int xbox_guest_threads_parked(xbox_parked_thread *out, int max);
++uint64_t xbox_handle_table_fingerprint(void);
++uint32_t xbox_guest_stack_top(void);    /* the calling guest thread's */
++
+ #ifdef __cplusplus
+ }
+ #endif
+--- a/src/kernel/kernel_bridge.c
++++ b/src/kernel/kernel_bridge.c
+@@ -8023,6 +8023,7 @@
+         if (old_ptr)
+             BRIDGE_MEM32(old_ptr) = (uint32_t)old;
+         g_eax = 0;  /* STATUS_SUCCESS */
++        xbox_page_prot_note(base_va, size, new_prot);   /* for save states */
+     } else {
+         g_eax = 0xC0000005u;  /* STATUS_ACCESS_VIOLATION */
+     }
+@@ -10155,6 +10156,77 @@
+     }
+ }
+ 
++/* Where each guest thread last gave the guest CPU up, for a title's save
++ * states (xbox_guest_threads_parked): one entry per host thread, written by
++ * the thread itself while it still holds the CPU, as it goes into a kernel
++ * call (recomp_lookup_kernel) or a host wait of the title's
++ * (xbox_guest_park_note before guest_cpu_yield_begin). So while one guest
++ * thread holds the CPU, every other one's entry says where it waits.
++ * Entries are not freed: a thread that ended keeps its last one. */
++#define PARK_MAX 64
++static struct {
++    volatile LONG tid;                  /* 0: free */
++    uint32_t esp, ret, site, apcs;
++} g_park[PARK_MAX];
++static RECOMP_TLS int t_park = -1;
++
++void xbox_guest_park_note(uint32_t site)
++{
++    if (t_park < 0) {
++        LONG me = (LONG)GetCurrentThreadId();
++        for (int i = 0; i < PARK_MAX && t_park < 0; i++)
++            if (InterlockedCompareExchange(&g_park[i].tid, me, 0) == 0)
++                t_park = i;
++        if (t_park < 0)
++            return;
++    }
++    g_park[t_park].esp = g_esp;
++    g_park[t_park].ret = g_esp ? BRIDGE_MEM32(g_esp) : 0;
++    g_park[t_park].site = site;
++    g_park[t_park].apcs = t_apc_count;
++}
++
++int xbox_guest_threads_parked(xbox_parked_thread *out, int max)
++{
++    LONG me = (LONG)GetCurrentThreadId();
++    int n = 0;
++
++    for (int i = 0; i < PARK_MAX; i++) {
++        LONG tid = g_park[i].tid;
++        if (!tid || tid == me)
++            continue;
++        if (n < max) {
++                    out[n].esp = g_park[i].esp;
++            out[n].ret = g_park[i].ret;
++            out[n].site = g_park[i].site;
++            out[n].apcs = g_park[i].apcs;
++        }
++        n++;
++    }
++    return n;
++}
++
++/* The top of the calling guest thread's stack: its own (a thread the title
++ * made), or the main stack's. */
++uint32_t xbox_guest_stack_top(void)
++{
++    return g_thread_stack_top ? g_thread_stack_top : (uint32_t)XBOX_STACK_TOP;
++}
++
++/* The handle table's slots in use and what each holds, as one number: two
++ * equal ones mean (but for a collision) no handle was made or closed. */
++uint64_t xbox_handle_table_fingerprint(void)
++{
++    uint64_t h = 1469598103934665603ull;
++
++    for (int i = 1; i < BRIDGE_HANDLE_MAX; i++)
++        if (s_handle_table[i]) {
++            h = (h ^ (uint64_t)i) * 1099511628211ull;
++            h = (h ^ (uint64_t)(uintptr_t)s_handle_table[i]) * 1099511628211ull;
++        }
++    return h;
++}
++
+ /* ── Dispatch lookup ────────────────────────────────────── */
+ 
+ /**
+@@ -10167,6 +10239,7 @@
+         int slot = (xbox_va - KERNEL_VA_BASE) / 4;
+         if (slot >= 0 && slot < XBOX_KERNEL_THUNK_TABLE_SIZE) {
+             g_kernel_dispatch_slot = slot;
++            xbox_guest_park_note(g_slot_ordinals[slot]);
+             return kernel_thunk_dispatch;
+         }
+     }
+--- a/src/kernel/xbox_memory_layout.c
++++ b/src/kernel/xbox_memory_layout.c
+@@ -3671,6 +3671,7 @@
+             continue;
+         }
+         g_heap_blocks[i].free = 1;
++        xbox_page_prot_note(xbox_va, g_heap_blocks[i].size, PAGE_READWRITE);  /* patch 0008 */
+         if (++matched % 512 == 0) {
+             fprintf(stderr, "  [HEAP] frees=%d matched=%d blocks=%d\n",
+                     frees, matched, g_heap_block_count);
+@@ -3708,6 +3709,181 @@
+     ReleaseSRWLockExclusive(&g_heap_lock);
+ }
+ 
++/* ── Snapshots (a title's save states) ───────────────────────
++ *
++ * Guest memory as it is, with the allocators' books that say which of it is
++ * in use: RAM (its mirrors are views of it), the contiguous window up to its
++ * bump pointer, and the heap's overflow area up to its last block in use.
++ * Not the NV2A, MCPX or flash apertures: host threads own those, as hardware
++ * registers. Taken and put back by a guest thread holding the guest CPU, so
++ * no other guest thread allocates meanwhile; everything else the title's
++ * threads hold on the host (kernel objects, their stacks' C frames) is the
++ * caller's to keep in step. */
++#define SNAP_MAGIC 0x50414E53u  /* "SNAP" */
++
++/* What the title asked NtProtectVirtualMemory for, per RAM page: 0 for
++ * writable (as every page starts), else the PAGE_* value. Freeing a heap
++ * block makes it read-write again (patch 0008), and xbox_HeapFree says so
++ * here; a snapshot also leaves out a page in no block in use.
++ * ponytail: a decommit (MEM_DECOMMIT) of a protected block makes it
++ * read-write without a note here. */
++#define SNAP_PAGES (64u * 1024u * 1024u / 4096u)
++static uint32_t g_page_prot[SNAP_PAGES];
++
++void xbox_page_prot_note(uint32_t va, uint32_t size, uint32_t prot)
++{
++    uint32_t p0 = va / 4096u, p1 = (uint32_t)(((uint64_t)va + size + 4095u) / 4096u);
++
++    switch (prot & 0xFFu) {     /* writable, whatever the cache flags (0x200, 0x400) */
++    case 0x04: case 0x08: case 0x40: case 0x80:     /* read-write, write-copy, and execute too */
++        prot = 0;
++    }
++    for (uint32_t p = p0; p < p1 && p < SNAP_PAGES && p < g_memory_size / 4096u; p++)
++        g_page_prot[p] = prot;
++}
++
++/* Whether the page is in a heap block in use (or below the heap). */
++static int snap_page_held(uint32_t page)
++{
++    uint32_t va = page * 4096u;
++
++    if (va < XBOX_HEAP_BASE)
++        return 1;
++    for (int i = 0; i < g_heap_block_count; i++)
++        if (!g_heap_blocks[i].free && va + 4096u > g_heap_blocks[i].addr
++            && va < g_heap_blocks[i].addr + g_heap_blocks[i].size)
++            return 1;
++    return 0;
++}
++
++/* Read-write for the copy, or the snapshot's protections again. */
++static void snap_protect(const uint32_t *prot, int writable)
++{
++    DWORD was;
++
++    for (uint32_t p = 0; p < SNAP_PAGES && p < g_memory_size / 4096u; p++)
++        if (prot[p])
++            VirtualProtect((uint8_t *)g_memory_base + p * 4096u, 4096u,
++                           writable ? PAGE_READWRITE : prot[p], &was);
++}
++
++typedef struct snap_head {
++    uint32_t magic;
++    uint32_t lo;                        /* RAM from here (page zero kept out) */
++    uint64_t ram_bytes, contig_bytes, ovf_bytes;
++    uint32_t heap_next, contig_next, reserve_next;
++    int heap_block_count, heap_alloc_count, thread_stacks_used;
++    int contig_block_count, ovf_count;
++    uint32_t page_prot[SNAP_PAGES];
++} snap_head;
++
++static size_t snap_ovf_bytes(void)
++{
++    uint32_t end = g_ovf_lo;
++    for (int i = 0; i < g_ovf_count; i++)
++        if (!g_ovf[i].free && g_ovf[i].addr + g_ovf[i].size > end)
++            end = g_ovf[i].addr + g_ovf[i].size;
++    return end - g_ovf_lo;
++}
++
++void *xbox_memory_snapshot_take(size_t *bytes)
++{
++    static snap_head h;
++    size_t n;
++    uint8_t *b, *p;
++
++    if (!g_memory_base)
++        return NULL;
++    AcquireSRWLockExclusive(&g_heap_lock);
++    AcquireSRWLockExclusive(&g_contig_lock);
++    memset(&h, 0, sizeof h);
++    h.magic = SNAP_MAGIC;
++    h.lo = getenv("RECOMP_TRAP_NULL") ? 0x1000 : 0;
++    h.ram_bytes = g_memory_size - h.lo;
++    h.contig_bytes = g_contig_memory ? g_contig_next - XBOX_CONTIG_BASE : 0;
++    h.ovf_bytes = g_ovf_count ? snap_ovf_bytes() : 0;
++    h.heap_next = g_heap_next;
++    h.contig_next = g_contig_next;
++    h.reserve_next = g_reserve_next;
++    h.heap_block_count = g_heap_block_count;
++    h.heap_alloc_count = g_heap_alloc_count;
++    h.thread_stacks_used = g_thread_stacks_used;
++    h.contig_block_count = g_contig_block_count;
++    h.ovf_count = g_ovf_count;
++    for (uint32_t pg = 0; pg < SNAP_PAGES; pg++) {
++        if (g_page_prot[pg] && !snap_page_held(pg))
++            g_page_prot[pg] = 0;
++        h.page_prot[pg] = g_page_prot[pg];
++    }
++    n = sizeof h + h.heap_block_count * sizeof g_heap_blocks[0] + sizeof g_thread_stack_sizes
++        + h.contig_block_count * sizeof g_contig_blocks[0] + h.ovf_count * sizeof g_ovf[0]
++        + h.ram_bytes + h.contig_bytes + h.ovf_bytes;
++    b = p = (uint8_t *)malloc(n);
++    if (b) {
++#define SNAP_PUT(src, len) do { memcpy(p, (src), (len)); p += (len); } while (0)
++        SNAP_PUT(&h, sizeof h);
++        SNAP_PUT(g_heap_blocks, h.heap_block_count * sizeof g_heap_blocks[0]);
++        SNAP_PUT(g_thread_stack_sizes, sizeof g_thread_stack_sizes);
++        SNAP_PUT(g_contig_blocks, h.contig_block_count * sizeof g_contig_blocks[0]);
++        SNAP_PUT(g_ovf, h.ovf_count * sizeof g_ovf[0]);
++        snap_protect(h.page_prot, 1);       /* readable (a no-access page) */
++        SNAP_PUT((uint8_t *)g_memory_base + h.lo, h.ram_bytes);
++        snap_protect(h.page_prot, 0);
++        SNAP_PUT(g_contig_memory, h.contig_bytes);
++        SNAP_PUT((void *)((uintptr_t)g_ovf_lo + g_memory_offset), h.ovf_bytes);
++#undef SNAP_PUT
++        *bytes = n;
++    }
++    ReleaseSRWLockExclusive(&g_contig_lock);
++    ReleaseSRWLockExclusive(&g_heap_lock);
++    return b;
++}
++
++BOOL xbox_memory_snapshot_restore(const void *snap, size_t bytes)
++{
++    const uint8_t *p = (const uint8_t *)snap;
++    static snap_head h;
++
++    if (!g_memory_base || bytes < sizeof h)
++        return FALSE;
++    memcpy(&h, p, sizeof h);
++    if (h.magic != SNAP_MAGIC || h.ram_bytes != g_memory_size - h.lo
++        || (h.contig_bytes && !g_contig_memory) || (h.ovf_bytes && !g_ovf_count))
++        return FALSE;
++    p += sizeof h;
++    AcquireSRWLockExclusive(&g_heap_lock);
++    AcquireSRWLockExclusive(&g_contig_lock);
++#define SNAP_GET(dst, len) do { memcpy((dst), p, (len)); p += (len); } while (0)
++    SNAP_GET(g_heap_blocks, h.heap_block_count * sizeof g_heap_blocks[0]);
++    SNAP_GET(g_thread_stack_sizes, sizeof g_thread_stack_sizes);
++    SNAP_GET(g_contig_blocks, h.contig_block_count * sizeof g_contig_blocks[0]);
++    SNAP_GET(g_ovf, h.ovf_count * sizeof g_ovf[0]);
++    snap_protect(g_page_prot, 1);           /* as the title has them now: off */
++    SNAP_GET((uint8_t *)g_memory_base + h.lo, h.ram_bytes);
++    memcpy(g_page_prot, h.page_prot, sizeof g_page_prot);
++    snap_protect(g_page_prot, 0);           /* as the snapshot had them */
++    if (g_contig_memory) {
++        /* What was handed out since is free again, and zero as never used. */
++        size_t now = g_contig_next - XBOX_CONTIG_BASE;
++        SNAP_GET(g_contig_memory, h.contig_bytes);
++        if (now > h.contig_bytes)
++            memset((uint8_t *)g_contig_memory + h.contig_bytes, 0, now - h.contig_bytes);
++    }
++    SNAP_GET((void *)((uintptr_t)g_ovf_lo + g_memory_offset), h.ovf_bytes);
++#undef SNAP_GET
++    g_heap_next = h.heap_next;
++    g_contig_next = h.contig_next;
++    g_reserve_next = h.reserve_next;
++    g_heap_block_count = h.heap_block_count;
++    g_heap_alloc_count = h.heap_alloc_count;
++    g_thread_stacks_used = h.thread_stacks_used;
++    g_contig_block_count = h.contig_block_count;
++    g_ovf_count = h.ovf_count;
++    ReleaseSRWLockExclusive(&g_contig_lock);
++    ReleaseSRWLockExclusive(&g_heap_lock);
++    return TRUE;
++}
++
+ HANDLE xbox_GetMappingHandle(void)
+ {
+     return g_mapping_handle;
+--- a/src/kernel/xbox_memory_layout.h
++++ b/src/kernel/xbox_memory_layout.h
+@@ -489,6 +489,15 @@
+  */
+ HANDLE xbox_GetMappingHandle(void);
+ 
++/* Save states: a copy of guest memory and its allocators' books (malloc'd,
++ * its size in *bytes; NULL on failure), and putting one back. Called on a
++ * guest thread that holds the guest CPU; see xbox_memory_layout.c. */
++void *xbox_memory_snapshot_take(size_t *bytes);
++BOOL xbox_memory_snapshot_restore(const void *snap, size_t bytes);
++/* The title's protection of RAM pages (NtProtectVirtualMemory), which a
++ * snapshot keeps and puts back. */
++void xbox_page_prot_note(uint32_t va, uint32_t size, uint32_t prot);
++
+ #ifdef __cplusplus
+ }
+ #endif

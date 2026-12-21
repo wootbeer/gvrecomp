@@ -29,8 +29,8 @@
 #include "android/android_gpu.h"
 #endif
 
-enum { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS, ITEM_VOLUME,
-       ITEM_FPS, ITEM_BUILDING, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_LOGOS, ITEM_MISSION, ITEM_GOD, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
+enum { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_MOVIES, ITEM_SOFT, ITEM_SMOOTH2D, ITEM_CUTZOOM, ITEM_VSYNC, ITEM_RATE, ITEM_SHADOWS, ITEM_VOLUME,
+       ITEM_FPS, ITEM_BUILDING, ITEM_VSH, ITEM_FVF, ITEM_INTERP, ITEM_LSMODE, ITEM_LSDLL, ITEM_LOGOS, ITEM_MISSION, ITEM_GOD, ITEM_GVP, ITEM_LAUNCHER, ITEM_RUMBLE, ITEM_3D, ITEM_HRTF,
        ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_ABOUT, ITEM_CONTROLS, ITEM_CLOSE, ITEM_QUIT,
        /* the launcher's own */
        ITEM_START, ITEM_PICK, ITEM_GPU, ITEM_GPUDRV, ITEM_FULLSCREEN, ITEM_EXIT,
@@ -66,12 +66,12 @@ static const int launcher_main[] = { ITEM_START, ITEM_PICK, ITEM_GO_DISPLAY, ITE
 #ifdef __ANDROID__
 /* Always fullscreen there: no Fullscreen line; and always in step with the
  * screen (apply_vsync, renderer.c): no VSync line. */
-static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SOFT, ITEM_RATE,
+static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_CUTZOOM, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT, ITEM_RATE,
                                     ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
-static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SOFT,
+static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_CUTZOOM, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT,
                                         ITEM_RATE, ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
 #else
-static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE,
+static const int display_game[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_CUTZOOM, ITEM_FIT, ITEM_SMOOTH2D, ITEM_SOFT, ITEM_VSYNC, ITEM_RATE,
                                     ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
 static const int display_launcher[] = { ITEM_SCALE, ITEM_MSAA, ITEM_ANISO, ITEM_ASPECT, ITEM_HUD, ITEM_FIT, ITEM_FULLSCREEN, ITEM_SOFT,
                                         ITEM_VSYNC, ITEM_RATE, ITEM_PIC_BLOOM, ITEM_GO_PICTURE, ITEM_BACK };
@@ -85,7 +85,7 @@ static const int sound_items[] = { ITEM_VOLUME, ITEM_3D, ITEM_HRTF, ITEM_BACK };
 static const int gameplay_items[] = { ITEM_RUMBLE, ITEM_LOGOS, ITEM_LAUNCHER, ITEM_GO_CHEATS, ITEM_BACK };
 /* Cheats, for testing (src/guest/start_mission.c, cheats.c): a page under
  * Gameplay. */
-static const int cheats_items[] = { ITEM_MISSION, ITEM_GOD, ITEM_BACK };
+static const int cheats_items[] = { ITEM_MISSION, ITEM_GOD, ITEM_GVP, ITEM_BACK };
 /* Android's on-screen controls (src/android/touch_controls.c). */
 static const int touch_items[] = { ITEM_TOUCH, ITEM_TOUCH_SIZE, ITEM_TOUCH_ALPHA, ITEM_BACK };
 #ifdef __ANDROID__
@@ -142,7 +142,8 @@ static const int ctl_rows0[] = {
     CTL_MORE, CTL_RESET, CTL_BACK,
 };
 static const int ctl_rows1[] = {
-    GVR_IN_SPECIAL, GVR_IN_QTURN, GVR_IN_FPS, GVR_IN_FULLSCREEN, CTL_SWAP,
+    GVR_IN_SPECIAL, GVR_IN_QTURN, GVR_IN_FPS, GVR_IN_FULLSCREEN,
+    GVR_IN_STATE_SAVE, GVR_IN_STATE_LOAD, GVR_IN_STATE_PREV, GVR_IN_STATE_NEXT, CTL_SWAP,
     CTL_LSTICK, CTL_RSTICK, CTL_INVERT, CTL_SPRING, CTL_MOUSE, CTL_MSPEED, CTL_BACK,
 };
 static int ctl_page;        /* 0: the Xbox buttons, 1: More */
@@ -419,9 +420,12 @@ static void change(int dir)
     case ITEM_MOVIES: s->movie_fit = (s->movie_fit + GVR_MOVIE_COUNT + dir) % GVR_MOVIE_COUNT; break;
     case ITEM_HUD:    s->hud_edges = !s->hud_edges; break;
     case ITEM_SOFT:   s->soft_filter = !s->soft_filter; break;
+    case ITEM_SMOOTH2D: s->smooth_2d = !s->smooth_2d; break;
+    case ITEM_CUTZOOM: s->cutscene_zoom = !s->cutscene_zoom; break;
     case ITEM_VOLUME: s->master_volume = SDL_clamp(s->master_volume + 5 * dir, 0, 100); break;
     case ITEM_LOGOS:  s->skip_logos = (s->skip_logos + 3 + dir) % 3; break;
     case ITEM_GOD:    s->god_mode = !s->god_mode; break;
+    case ITEM_GVP:    s->max_gvp = !s->max_gvp; break;
     case ITEM_MISSION: {    /* Off, 1..25; 16 is the game's own first mission */
         int m = s->start_mission;
         do
@@ -657,6 +661,20 @@ static bool is_link(int item)
 }
 static float cols = 40;     /* the layer's width in characters: more in 16:9 (drawn narrower) */
 static bool building;       /* shaders are being made: a note in a corner while playing */
+/* A short message in the top-left corner (gvr_overlay_notice): save states. */
+static SDL_SpinLock notice_lock;
+static char notice_text[48];
+static Uint64 notice_until;
+static bool notice_shown;
+
+void gvr_overlay_notice(const char *msg)
+{
+    SDL_LockSpinlock(&notice_lock);
+    SDL_strlcpy(notice_text, msg, sizeof notice_text);
+    notice_until = SDL_GetTicks() + 2500;
+    notice_shown = false;       /* drawn again */
+    SDL_UnlockSpinlock(&notice_lock);
+}
 
 /* Clicks and taps (src/gfx/overlay.h, gvr_overlay_set_rect): where the
  * layer is in the window, the size of a character cell on it, and where
@@ -786,6 +804,8 @@ bool gvr_overlay_event(const SDL_Event *ev)
             return true;
         }
         if (!open_) {
+            if (!ev->key.repeat && gvr_savestate_key(ev->key.scancode))
+                return true;
             /* The FPS counter's key (F10; F1 > Controls > More) */
             SDL_Scancode fk = gvr_input_bindings()[GVR_IN_FPS].key;
             if (fk != SDL_SCANCODE_UNKNOWN && ev->key.scancode == fk && !ev->key.repeat) {
@@ -857,6 +877,14 @@ void gvr_overlay_frame(void)
             dirty = true;
         }
     }
+    SDL_LockSpinlock(&notice_lock);
+    if (!notice_shown && now < notice_until)
+        dirty = notice_shown = true;
+    else if (notice_shown && now >= notice_until) {
+        notice_shown = false;
+        dirty = true;
+    }
+    SDL_UnlockSpinlock(&notice_lock);
 
     if (!count_start)
         count_start = now;
@@ -873,7 +901,7 @@ void gvr_overlay_frame(void)
 
 bool gvr_overlay_visible(void)
 {
-    return open_ || gvr_settings_get()->show_fps || building;
+    return open_ || gvr_settings_get()->show_fps || building || notice_shown;
 }
 
 bool gvr_overlay_blocks_input(bool any_pressed)
@@ -1056,6 +1084,8 @@ static float value_of(int item, char *v, size_t n)
         break;
     }
     case ITEM_SOFT:   snprintf(v, n, "%s", s->soft_filter ? "On" : "Off"); break;
+    case ITEM_SMOOTH2D: snprintf(v, n, "%s", s->smooth_2d ? "Smooth" : "Sharp"); break;
+    case ITEM_CUTZOOM: snprintf(v, n, "%s", s->cutscene_zoom ? "Zoom" : "Wide"); break;
     case ITEM_FPS:    snprintf(v, n, "%s", s->show_fps ? "On" : "Off"); break;
     case ITEM_BUILDING: snprintf(v, n, "%s", s->show_building ? "On" : "Off"); break;
     case ITEM_FULLSCREEN: snprintf(v, n, "%s", s->fullscreen ? "On" : "Off"); break;
@@ -1075,6 +1105,7 @@ static float value_of(int item, char *v, size_t n)
         snprintf(v, n, "%s", s->skip_logos == GVR_SKIP_AUTO ? "Auto" : s->skip_logos == GVR_SKIP_PRESS ? "On" : "Off");
         break;
     case ITEM_GOD:    snprintf(v, n, "%s", s->god_mode ? "On" : "Off"); break;
+    case ITEM_GVP:    snprintf(v, n, "%s", s->max_gvp ? "On" : "Off"); break;
     case ITEM_MISSION:
         if (s->start_mission)
             snprintf(v, n, "%d", s->start_mission);
@@ -1158,6 +1189,8 @@ static const char *label_of(int item)
     case ITEM_MOVIES: return "Movies";
     case ITEM_HUD:    return "HUD";
     case ITEM_SOFT:   return "TV softening";
+    case ITEM_SMOOTH2D: return "2D filter";
+    case ITEM_CUTZOOM: return "Cutscenes";
     case ITEM_FPS:    return "Show FPS";
     case ITEM_BUILDING: return "Shader note";
     case ITEM_FULLSCREEN: return "Fullscreen";
@@ -1171,6 +1204,7 @@ static const char *label_of(int item)
     case ITEM_PIC_RESET:    return "Reset picture";
     case ITEM_LOGOS:  return "Skip logos";
     case ITEM_GOD:    return "God mode";
+    case ITEM_GVP:    return "Max GVP";
     case ITEM_MISSION: return "Start mission";
     case ITEM_LAUNCHER: return "Skip launcher";
     case ITEM_VSYNC:  return "VSync";
@@ -1226,6 +1260,8 @@ static const char *help_of(int item)
         return helps[gvr_settings_get()->movie_fit];
     }
     case ITEM_SOFT:   return "A slight TV-like blur.";
+    case ITEM_SMOOTH2D: return "HUD and text: Sharp as the game, or Smooth.";
+    case ITEM_CUTZOOM: return "Widescreen: Zoom fills it, black bars cut off.";
     case ITEM_FPS:    return "Frames per second, top left.";
     case ITEM_BUILDING: return "\"Building shaders\" bottom right while new ones are made.";
     case ITEM_FULLSCREEN: return "Fullscreen or a window.";
@@ -1239,6 +1275,7 @@ static const char *help_of(int item)
     case ITEM_PIC_RESET:    return "Back to the game's own picture.";
     case ITEM_LOGOS:  return "On: a press skips the logos. Auto: always.";
     case ITEM_GOD:    return "Hits take no health. For testing.";
+    case ITEM_GVP:    return "GVP stays at 99,999,999. Saves keep it.";
     case ITEM_MISSION: return "New Game starts there. For testing.";
     case ITEM_LAUNCHER: return "Start at once. Shift: launcher.";
     case ITEM_VSYNC:  return "Fast/Off: more fps. Off tears.";
@@ -1304,7 +1341,7 @@ static const char *help_of(int item)
     case ITEM_GO_PICTURE:  return "CRT look, brightness, color.";
     case ITEM_GO_SOUND:    return "Volume, stereo or 5.1.";
     case ITEM_GO_GAMEPLAY: return "Rumble, logos, launcher, cheats.";
-    case ITEM_GO_CHEATS:   return "For testing: start mission, god mode.";
+    case ITEM_GO_CHEATS:   return "Start mission, god mode, max GVP.";
     case ITEM_GO_ADVANCED: return "Frame generation and more.";
     case ITEM_GO_TOUCH:    return "On-screen buttons: when, size.";
     }
@@ -1428,7 +1465,7 @@ SDL_Surface *gvr_overlay_image(bool *changed)
         draw_controls();
     else if (open_)
         draw_menu();
-    if (gvr_settings_get()->show_fps || (building && !open_)) {
+    if (gvr_settings_get()->show_fps || (building && !open_) || (notice_shown && !open_)) {
         /* Smaller than the menu's text (they sit over the game): drawn at
          * SMALL of its size, so in these units the layer is wider. */
         float sq = (4.0f / 3.0f) / gvr_widescreen_ratio();
@@ -1442,6 +1479,18 @@ SDL_Surface *gvr_overlay_image(bool *changed)
             SDL_RenderFillRect(painter, &bg);
             SDL_SetRenderDrawColor(painter, 255, 255, 0, 255);
             text(0.4f, 0.4f, buf);
+        }
+        if (notice_shown && !open_) {
+            char buf[sizeof notice_text];
+            float y = gvr_settings_get()->show_fps ? 2.0f : 0.0f;
+            SDL_LockSpinlock(&notice_lock);
+            SDL_strlcpy(buf, notice_text, sizeof buf);
+            SDL_UnlockSpinlock(&notice_lock);
+            SDL_FRect bg = { 0, y * CHAR, (SDL_strlen(buf) + 0.8f) * CHAR, 1.75f * CHAR };
+            SDL_SetRenderDrawColor(painter, 0, 0, 0, 140);
+            SDL_RenderFillRect(painter, &bg);
+            SDL_SetRenderDrawColor(painter, 255, 255, 255, 255);
+            text(0.4f, y + 0.4f, buf);
         }
         if (building && !open_) {
             static const char note[] = "Building shaders";

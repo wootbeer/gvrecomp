@@ -26,6 +26,10 @@ typedef struct gvr_settings {
     int  fit;               /* GVR_FIT_*: how the picture fills the window */
     int  movie_fit;         /* GVR_MOVIE_*: how a movie's picture fills it (renderer.c) */
     bool soft_filter;       /* TV-like vertical softening at presentation */
+    bool smooth_2d;         /* the HUD, menus and text filtered smoothly where the game asks for
+                               sharp (point) filtering (d3d_hle.c) */
+    bool cutscene_zoom;     /* widescreen: cutscenes drawn 4:3 and zoomed to the window's width
+                               (src/guest/widescreen.c) */
     int  master_volume;     /* 0-100 % */
     bool show_fps;
     bool show_building;     /* "Building shaders" in the corner while they are made */
@@ -48,6 +52,7 @@ typedef struct gvr_settings {
     bool mouse_aim;         /* the mouse is the right stick, the aim (input_hle.c) */
     int  mouse_speed;       /* 10-400 % */
     bool god_mode;          /* the player's health kept full (src/guest/cheats.c) */
+    bool max_gvp;           /* GVP kept at 99,999,999 (src/guest/cheats.c) */
     int  start_mission;     /* 0 off, else New Game starts at that mission (src/guest/start_mission.c) */
     int  skip_logos;        /* GVR_SKIP_*: the boot logos skipped by a press, or at once (src/guest/intro_skip.c) */
     bool modern_left;       /* the left stick moves and strafes (src/guest/modern_sticks.c) */
@@ -92,12 +97,19 @@ enum { GVR_MOVIE_ORIGINAL, GVR_MOVIE_BARS, GVR_MOVIE_STRETCH, GVR_MOVIE_ZOOM, GV
  * start, and the shape its picture is meant to be shown at (4/3 when not
  * widescreen): src/guest/widescreen.c. */
 bool gvr_widescreen_active(void);
+/* Game thread: this frame is drawn wide (widescreen, and not a cutscene
+ * zoomed: drawn 4:3 and shown zoomed). */
+bool gvr_widescreen_drawn(void);
 float gvr_widescreen_ratio(void);
 /* The aspect setting asks for 4:3 in a widescreen game or the other way:
  * that takes a restart (16:9 and 21:9 switch at the next frame). */
 bool gvr_widescreen_needs_restart(void);
 /* Game thread, once a frame: applies a change between 16:9 and 21:9. */
 void gvr_widescreen_frame(void);
+void gvr_cheats_frame(void);            /* src/guest/cheats.c, at each Swap */
+void gvr_savestate_frame(void);         /* src/hle/savestate.c, at each Swap */
+#include <SDL3/SDL_scancode.h>
+bool gvr_savestate_key(SDL_Scancode sc);  /* main thread: a save state key? */
 
 /* The current settings: defaults until gvr_config_load reads the file. */
 gvr_settings *gvr_settings_get(void);

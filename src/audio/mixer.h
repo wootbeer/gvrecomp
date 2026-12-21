@@ -14,6 +14,7 @@
 #include "audio/reverb.h"
 
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #define GVR_MIX_RATE 48000
@@ -72,7 +73,11 @@ void gvr_mixer_apply_output(void);
 
 int  gvr_voice_create(const gvr_voice_desc *desc);  /* returns id > 0, or 0 */
 void gvr_voice_destroy(int id);
-void gvr_mixer_drop_voices(void);   /* every voice, none reporting (a warm reboot) */
+void gvr_mixer_drop_voices(void);
+/* Save states: the voices' state, copied out and back (src/hle/savestate.c). */
+size_t gvr_mixer_state_size(void);
+void gvr_mixer_state_save(void *to);
+void gvr_mixer_state_load(const void *from);   /* every voice, none reporting (a warm reboot) */
 
 /* All byte offsets and sizes are in the buffer's own format, as the game
  * sees them. */

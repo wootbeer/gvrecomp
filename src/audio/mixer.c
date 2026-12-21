@@ -1186,6 +1186,27 @@ void gvr_mixer_drop_voices(void)
     SDL_UnlockMutex(lock);
 }
 
+/* Save states (src/hle/savestate.c): every voice as it is, put back whole.
+ * Their buffers are guest memory, put back with it. */
+size_t gvr_mixer_state_size(void)
+{
+    return sizeof voices;
+}
+
+void gvr_mixer_state_save(void *to)
+{
+    SDL_LockMutex(lock);
+    memcpy(to, voices, sizeof voices);
+    SDL_UnlockMutex(lock);
+}
+
+void gvr_mixer_state_load(const void *from)
+{
+    SDL_LockMutex(lock);
+    memcpy(voices, from, sizeof voices);
+    SDL_UnlockMutex(lock);
+}
+
 #define WITH_VOICE(id, body) do {               \
         voice *v;                               \
         SDL_LockMutex(lock);                    \

@@ -254,7 +254,10 @@ typedef struct gvr_fvf_uniforms {
     float   material[4][4];      /* diffuse, ambient, specular, emissive */
     float   ambient[4];
     float   normal[4];           /* the latched normal, for an FVF without one */
-    float   light[8][7][4];      /* see shaders/fvf.vert */
+    float   spec[4];             /* specular: material power, local viewer, SPECULARENABLE */
+    float   eye[4];              /* the eye in world space (local viewer) */
+    float   to_viewer[4];        /* camera space's (0, 0, -1) in world space, unit */
+    float   light[8][8][4];      /* see shaders/fvf.vert */
     /* frame interpolation, filled by the renderer (match_frames) */
     int32_t interp[4];
     float   blend_t[4];
