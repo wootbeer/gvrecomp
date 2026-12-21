@@ -23,6 +23,11 @@
   the HUD's pipe on the loading screen, showed whole in the strips beside
   the picture. They are cut at the 4:3 picture's edge now, as on the
   Xbox.
+- **Yggdrasill's walls no longer covered in a pixelated haze**
+  (Discord). The walls' bumpy, shiny surface reads its bump map, and we
+  read that map with the wrong number format, so a bright cyan layer
+  with hard outlines covered much of the level. The walls now show
+  their stone with its shine.
 
 ## v0.1.4 (alpha)
 

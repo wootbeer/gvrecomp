@@ -40,7 +40,8 @@ layout(set = 3, binding = 0, std140) uniform FF {
     vec4  ps_fc0;
     vec4  ps_fc1;
     vec4  tc_scale[4];   // xy: texel -> normalised for linear textures; z: no alpha;
-                         // w: red and green signed (V8U8), stored offset by 128
+                         // w: 1 red and green signed (V8U8), stored offset by 128;
+                         // 2 a bump map's blue and green offset by 128
     ivec4 u_fog_mode;      // enable, D3DFOGMODE (0 NONE, 1 EXP, 2 EXP2, 3 LINEAR)
     vec4  fog_color;
     vec4  fog_params;    // start, end, density
@@ -104,7 +105,7 @@ vec4 sample_tex(int s, vec2 uv)
     else if (s == 2) c = texture(tex2, uv);
     else c = texture(tex3, uv);
     if (tc_scale[s].z != 0.0) c.a = 1.0;
-    if (tc_scale[s].w != 0.0) c.rg = clamp((c.rg * 255.0 - 128.0) / 127.0, -1.0, 1.0);
+    if (tc_scale[s].w == 1.0) c.rg = clamp((c.rg * 255.0 - 128.0) / 127.0, -1.0, 1.0);
     return c;
 }
 
@@ -370,6 +371,13 @@ float signed_byte(float x)
     return (b >= 128.0 ? b - 256.0 : b) / 127.0;
 }
 
+// A bump map's du or dv byte: offset by 128 (tc_scale.w 2), or else two's
+// complement.
+float bump_byte(int s, float x)
+{
+    return tc_scale[s].w == 2.0 ? (floor(x * 255.0 + 0.5) - 128.0) / 127.0 : signed_byte(x);
+}
+
 vec4 fetch_texel(int s, ivec2 p)
 {
     ivec2 n = tex_size(s);
@@ -393,8 +401,8 @@ vec2 bump_offset(int s, int mode)
     ivec2 i = ivec2(floor(p));
     vec4 a = fetch_texel(s, i), b = fetch_texel(s, i + ivec2(1, 0));
     vec4 c = fetch_texel(s, i + ivec2(0, 1)), d = fetch_texel(s, i + ivec2(1, 1));
-    vec2 sa = vec2(signed_byte(a.b), signed_byte(a.g)), sb = vec2(signed_byte(b.b), signed_byte(b.g));
-    vec2 sc = vec2(signed_byte(c.b), signed_byte(c.g)), sd = vec2(signed_byte(d.b), signed_byte(d.g));
+    vec2 sa = vec2(bump_byte(s, a.b), bump_byte(s, a.g)), sb = vec2(bump_byte(s, b.b), bump_byte(s, b.g));
+    vec2 sc = vec2(bump_byte(s, c.b), bump_byte(s, c.g)), sd = vec2(bump_byte(s, d.b), bump_byte(s, d.g));
     return mix(mix(sa, sb, f.x), mix(sc, sd, f.x), f.y);
 }
 
@@ -425,9 +433,9 @@ vec4 ps_texture(int s, int mode)
         // round, the reflection swirling.
         vec4 prev = tex_reg(s - 1);
         int pm = (ps_final.w >> (5 * (s - 1))) & 31;
-        vec2 d = tc_scale[s - 1].w != 0.0 ? prev.rg
+        vec2 d = tc_scale[s - 1].w == 1.0 ? prev.rg
                : pm == 1 || pm == 2 ? bump_offset(s - 1, pm)
-               : vec2(signed_byte(prev.b), signed_byte(prev.g));
+               : vec2(bump_byte(s - 1, prev.b), bump_byte(s - 1, prev.g));
         vec4 m = bump_mat[s];
         vec2 off = vec2(m.x * d.x + m.w * d.y, m.y * d.x + m.z * d.y);
         uv = (tc.xy + off) * tc_scale[s].xy;

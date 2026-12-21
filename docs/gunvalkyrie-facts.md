@@ -518,6 +518,18 @@ default.xbe's (the only one recognised).
   blue and dv in green as two's complement bytes around 0, red a
   constant 0x84; the bump matrix is a rotation of magnitude 8 that turns
   each frame.
+- Yggdrasill's walls (mission 9, draws from 0x001568AF, a vertex
+  program, blended on top of the wall's first pass): texture modes
+  PROJECT2D, BUMPENVMAP, PROJECT2D. Stage 0 a 512x512 X8R8G8B8 bump map,
+  stage 1 a 64x64 X8R8G8B8 glint map (CLAMP), stage 2 the wall's colour
+  (DXT1 1024x1024); bump matrix 0.6, 0, 0, 0.6; the combiners give
+  v0 * (t1 + t2). The bump map holds du in blue and dv in green offset
+  by 128 (flat areas 0x80, slopes up to 0xF3, red a constant 0x80), with
+  D3DTSS_COLORSIGN (texture state 10) 0xF0000000 on stage 0. Valley 1's
+  water ripple map has the same COLORSIGN but is two's complement (see
+  above), so we read 8-bit channels offset by 128 and narrower ones as
+  two's complement. Read as two's complement, the walls' flat areas
+  sampled the glint map's cyan corner: a haze with hard outlines.
 - Waterfalls are flipbooks: a 512x512 DXT1 texture of 16 frames side by
   side (32 px each, each frame the one before 8 px further down), the
   stage's texture matrix scaling u by 1/16 and stepping its offset (third

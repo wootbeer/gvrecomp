@@ -649,7 +649,7 @@ void sub_0019C850_enter(void)
  * 0x0019CF80, writes index 28; 4928 likewise). */
 enum {
     TSS_ADDRESSU = 0, TSS_ADDRESSV = 1, TSS_MAGFILTER = 3, TSS_MINFILTER = 4, TSS_MIPFILTER = 5,
-    TSS_COLOROP = 12, TSS_COLORARG0 = 13, TSS_COLORARG1 = 14, TSS_COLORARG2 = 15,
+    TSS_COLORSIGN = 10, TSS_COLOROP = 12, TSS_COLORARG0 = 13, TSS_COLORARG1 = 14, TSS_COLORARG2 = 15,
     TSS_ALPHAOP = 16, TSS_ALPHAARG0 = 17, TSS_ALPHAARG1 = 18, TSS_ALPHAARG2 = 19,
     TSS_RESULTARG = 20, TSS_TEXTURETRANSFORMFLAGS = 21, TSS_BUMPENVMAT00 = 22,
     TSS_TEXCOORDINDEX = 28,
@@ -1443,6 +1443,16 @@ static void fill_draw_state(gvr_draw *d, bool pretransformed)
                 d->ff.tc_scale[s][0] = 1.0f / (float)ti.width;
                 d->ff.tc_scale[s][1] = 1.0f / (float)ti.height;
             }
+            /* A bump map in 8-bit channels with D3DTSS_COLORSIGN's blue
+             * and green bits set holds (du, dv) offset by 128: Yggdrasill's
+             * walls (X8R8G8B8, flat areas 0x80, slopes up to 0xF3). Read
+             * as two's complement, flat was the largest negative offset, a
+             * cyan haze with hard outlines over the level. Valley 1's water
+             * (R5G6B5, the same COLORSIGN) is two's complement, so this is
+             * for 8-bit channels only. */
+            if ((ti.format == 0x06 || ti.format == 0x07 || ti.format == 0x12 || ti.format == 0x1E)
+                && (TS(s, TSS_COLORSIGN) & 0xC0000000u) == 0xC0000000u)
+                d->ff.tc_scale[s][3] = 2.0f;
             /* No alpha in the format: alpha reads as 1. Decoded textures
              * have it already; render targets (RGBA on our side) need it. */
             switch (ti.format) {
