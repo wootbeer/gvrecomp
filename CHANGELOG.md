@@ -33,6 +33,10 @@
 
 ### Fixed
 
+- Fewer stalls on Windows when the game streams music and data from
+  disk: files the game only reads now use Windows' file cache.
+- A new game thread no longer starts out marked as busy when it was made
+  at a busy moment; the game's sound and runtime code read that mark.
 - **Shiny surfaces now shine** (Discord). The game turns on specular
   highlights (the bright shine where light glances off a surface) for
   some things, such as the rock platforms in Valley 1, and we never drew

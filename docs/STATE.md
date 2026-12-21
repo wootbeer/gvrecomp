@@ -11,11 +11,11 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0053 (0001-0048 as Mad Dash Recomp's; 0049
+  xboxrecomp and patches 0001-0055 (0001-0048 as Mad Dash Recomp's; 0049
   NtAllocateVirtualMemory hands out whole pages, 0050 NtWriteFile answers
   STATUS_PENDING on an asynchronous handle, 0051 the directory search's
   lock set up once, 0052 the kernel log's path, Orta's 0046; 0053 save
-  states, src/hle/savestate.c). `.data`,
+  states, src/hle/savestate.c; 0054-0055 from upstream v0.19.0). `.data`,
   `EFFDATA` and `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump
   hash and the section layout (keep the two in step).
