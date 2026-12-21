@@ -14,6 +14,10 @@
   strip across the screen. With Zoom they are shown as on a 4:3 TV but
   made bigger to fill the screen's width, so most of the black bars are
   cut off. Wide, the way they were, is the default.
+- **The mouse cursor hides itself** after 2 seconds without moving,
+  when mouse aim is off or you gave the mouse back with Escape. Move or
+  click to bring it back. (With mouse aim on, it was already hidden in
+  play.)
 
 ### Fixed
 

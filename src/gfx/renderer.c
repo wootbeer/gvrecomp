@@ -5440,6 +5440,8 @@ static bool mouse_released;
 /* Mouse motion only, the rest left queued: while frame generation spaces
  * its pictures (lsfg_show) the main loop is not pumping, and the game would
  * read the mouse up to a game frame late. */
+static Uint64 mouse_moved_ns;       /* the last motion or click: the cursor's auto-hide */
+
 static void take_mouse_motion(void)
 {
     SDL_Event ev[16];
@@ -5447,9 +5449,11 @@ static void take_mouse_motion(void)
 
     SDL_PumpEvents();
     while ((n = SDL_PeepEvents(ev, 16, SDL_GETEVENT, SDL_EVENT_MOUSE_MOTION, SDL_EVENT_MOUSE_MOTION)) > 0)
-        for (int i = 0; i < n; i++)
+        for (int i = 0; i < n; i++) {
+            mouse_moved_ns = SDL_GetTicksNS();
             if (window && SDL_GetWindowRelativeMouseMode(window))
                 gvr_mouse_add(ev[i].motion.xrel, ev[i].motion.yrel);
+        }
 }
 
 bool gvr_gfx_pump_events(void)
@@ -5462,6 +5466,8 @@ bool gvr_gfx_pump_events(void)
     while (SDL_PollEvent(&ev)) {
         if (ev.type == SDL_EVENT_QUIT)
             keep_going = false;
+        if (ev.type == SDL_EVENT_MOUSE_MOTION || ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN)
+            mouse_moved_ns = SDL_GetTicksNS();
         if (ev.type == SDL_EVENT_MOUSE_MOTION && window && SDL_GetWindowRelativeMouseMode(window))
             gvr_mouse_add(ev.motion.xrel, ev.motion.yrel);
         if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE && !gvr_overlay_open())
@@ -5521,6 +5527,18 @@ bool gvr_gfx_pump_events(void)
         if (want != SDL_GetWindowRelativeMouseMode(window))
             SDL_SetWindowRelativeMouseMode(window, want);
         gvr_mouse_set_captured(want);
+        if (!want) {
+            /* Otherwise (no mouse aim, the mouse given back with Escape)
+             * the cursor hides after 2 seconds without moving, and comes
+             * back when it moves or clicks; the options menu keeps it. */
+            bool hide = !gvr_overlay_open() && SDL_GetTicksNS() - mouse_moved_ns > 2000000000ull;
+            if (hide == SDL_CursorVisible()) {
+                if (hide)
+                    SDL_HideCursor();
+                else
+                    SDL_ShowCursor();
+            }
+        }
     }
     return keep_going;
 }
