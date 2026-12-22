@@ -2740,6 +2740,8 @@ static void apply_vsync(void)
     for (int m = SDL_clamp(want, 0, 2); m >= 0; m--)
         if (m == 0 || SDL_WindowSupportsGPUPresentMode(dev, window, modes[m])) {
             if (SDL_SetGPUSwapchainParameters(dev, window, SDL_GPU_SWAPCHAINCOMPOSITION_SDR, modes[m])) {
+                if (m != SDL_clamp(want, 0, 2))
+                    SDL_Log("gfx: vsync %s is not offered by this GPU's driver here", names[SDL_clamp(want, 0, 2)]);
                 SDL_Log("gfx: vsync %s", names[m]);
                 return;
             }
@@ -3224,6 +3226,13 @@ static bool init_here(int width, int height)
             SDL_Log("gfx: frames in flight stay at SDL's default (%s)", SDL_GetError());
     }
 #endif
+    if (have_swapchain && getenv("GVR_FRAMES_IN_FLIGHT")) {
+        /* For latency tests: SDL lets 2 frames be queued for the GPU and
+         * the display; 1 shows each sooner when they pile up (vsync on). */
+        Uint32 n = (Uint32)SDL_clamp(atoi(getenv("GVR_FRAMES_IN_FLIGHT")), 1, 3);
+        if (SDL_SetGPUAllowedFramesInFlight(dev, n))
+            SDL_Log("gfx: %u frame%s in flight (GVR_FRAMES_IN_FLIGHT)", n, n == 1 ? "" : "s");
+    }
     if (have_swapchain && getenv("GVR_BENCHMARK") && atoi(getenv("GVR_BENCHMARK"))) {
         /* Not tied to the monitor's refresh, so the frame rate is the PC's. */
         SDL_GPUPresentMode m = SDL_WindowSupportsGPUPresentMode(dev, window, SDL_GPU_PRESENTMODE_IMMEDIATE)
