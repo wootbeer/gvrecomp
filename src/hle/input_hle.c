@@ -611,6 +611,17 @@ void sub_001B4A52(void)
     update_type();
     if (port < 0)
         RETURN(8, ERROR_DEVICE_NOT_CONNECTED);
+    {   /* The controllers as they are now: the main thread updates them when
+         * it pumps events, once a refresh, so the game read a state up to a
+         * refresh old. Safe from any thread (SDL_gamepad.h); once per 2 ms,
+         * the game asking for each port in turn. */
+        static Uint64 updated;
+        Uint64 now = SDL_GetTicksNS();
+        if (now - updated > 2000000ull) {
+            updated = now;
+            SDL_UpdateGamepads();
+        }
+    }
     read_port(port, &s);
     /* The packet number tells the game whether anything changed. */
     if (memcmp(&s, &last[port], sizeof s) != 0) {

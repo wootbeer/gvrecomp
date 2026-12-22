@@ -422,17 +422,19 @@ void sub_0019F030(void)
             gvr_android_perf_frame(t - worked_from);    /* the frame's working time */
     }
 #endif
-    if (swap_interval > 0) {
-        while (current_vblank() < last_vblank + (Uint64)swap_interval)
-            wait_vblank_for(true);
-        last_vblank = current_vblank();
-        if (!benchmark())
-            gvr_gfx_set_frame_time(epoch + last_vblank * vblank_ns() + gvr_gfx_paused_ns());   /* real time */
+    /* The frame goes to the screen as soon as it is finished, stamped with
+     * the vblank it is for, and the game waits for that vblank after: on
+     * the console the flip happens at the vblank, the frame already drawn.
+     * Handed over only after the wait, a frame reached the main thread at
+     * the vblank and was then drawn and queued for the display's next
+     * refresh: up to a refresh more between the game reading the pad and
+     * the picture. */
+    if (swap_interval > 0 && epoch && !benchmark()) {
+        Uint64 target = last_vblank + (Uint64)swap_interval, now_v = current_vblank();
+        if (now_v > target)
+            target = now_v;     /* late: the vblank the wait below will return at once */
+        gvr_gfx_set_frame_time(epoch + target * vblank_ns() + gvr_gfx_paused_ns());   /* real time */
     }
-#ifdef __ANDROID__
-    worked_from = SDL_GetTicksNS();
-#endif
-
     {
         Uint64 t = SDL_GetTicksNS();
         bool open = gvr_gfx_present();
@@ -442,6 +444,14 @@ void sub_0019F030(void)
             exit(0);
         }
     }
+    if (swap_interval > 0) {
+        while (current_vblank() < last_vblank + (Uint64)swap_interval)
+            wait_vblank_for(true);
+        last_vblank = current_vblank();
+    }
+#ifdef __ANDROID__
+    worked_from = SDL_GetTicksNS();
+#endif
     n = gvr_gfx_frame_count();
     {
         /* GVR_STALL=FRAME:MS stalls the game thread once, for testing how the
