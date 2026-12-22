@@ -33,6 +33,10 @@
 
 ### Fixed
 
+- **Math closer to the Xbox's processor.** Two quick math steps (one over
+  a number, and one over its square root) now give the Xbox's rough
+  answers instead of exact ones, as the game was made with. Other Xbox
+  ports found effects that showed late or not at all because of this.
 - Fewer stalls on Windows when the game streams music and data from
   disk: files the game only reads now use Windows' file cache.
 - A new game thread no longer starts out marked as busy when it was made

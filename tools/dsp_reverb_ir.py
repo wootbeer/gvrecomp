@@ -4,7 +4,7 @@ the game's own code produces it. Analysis only, for checking
 src/audio/reverb.c; nothing here runs in the game.
 
     python tools/dsp_reverb_ir.py default.xbe dsstdfx.bin [--preset play]
-        [--seconds 4] [--once] [--out build/reverb_ir.wav]
+        [--seconds 4] [--once] [--out build/reverb_ir.wav] [--params V x12]
 
 1. Loads effect 0 of the DSP image (tools/dsp_image.py) into the
    interpreter (tools/dsp56k_sim.py) at X 0x80, as the GP framework does,
@@ -187,6 +187,11 @@ def main():
     ap.add_argument('--once', action='store_true',
                     help='convert the delay lengths once, as meant')
     ap.add_argument('--out', help='write the response here (4-channel float WAV)')
+    ap.add_argument('--params', nargs=12, type=float, metavar='V',
+                    help='a listener of your own instead of a preset: lRoom lRoomHF '
+                         'flRoomRolloffFactor flDecayTime flDecayHFRatio lReflections '
+                         'flReflectionsDelay lReverb flReverbDelay flDiffusion flDensity '
+                         'flHFReference (as a GVR_DSOUND_TRACE=1 log prints them)')
     a = ap.parse_args()
     xbe = open(a.xbe, 'rb').read()
     cert = struct.unpack_from('<I', xbe, 0x118)[0] - struct.unpack_from('<I', xbe, 0x104)[0]
@@ -194,7 +199,8 @@ def main():
     if not title:
         sys.exit('an XBE this tool has no DirectSound addresses for')
     print('%s\'s DirectSound' % title[0])
-    out = run(xbe, open(a.image, 'rb').read(), PRESETS[a.preset], a.seconds, a.once, title[1:])
+    params = tuple(a.params) if a.params else PRESETS[a.preset]
+    out = run(xbe, open(a.image, 'rb').read(), params, a.seconds, a.once, title[1:])
     for name, x in zip(('FL', 'FR', 'BL', 'BR'), out):
         energy = sum(v * v for v in x)
         onset = next((i for i, v in enumerate(x) if abs(v) > 1e-6), 0)
