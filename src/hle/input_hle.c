@@ -612,9 +612,10 @@ void sub_001B4A52(void)
     if (port < 0)
         RETURN(8, ERROR_DEVICE_NOT_CONNECTED);
     {   /* The controllers as they are now: the main thread updates them when
-         * it pumps events, once a refresh, so the game read a state up to a
-         * refresh old. Safe from any thread (SDL_gamepad.h); once per 2 ms,
-         * the game asking for each port in turn. */
+         * it pumps events, every 4 ms while it waits for a frame but not
+         * while it draws one, so the game read a state a few ms old. Safe
+         * from any thread (SDL_gamepad.h); once per 2 ms, the game asking
+         * for each port in turn. */
         static Uint64 updated;
         Uint64 now = SDL_GetTicksNS();
         if (now - updated > 2000000ull) {

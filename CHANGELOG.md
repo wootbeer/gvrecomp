@@ -36,7 +36,7 @@
 - **Less input lag.** A finished picture now goes to the screen right away
   instead of waiting for the next refresh first, which could add up to
   one frame. The game also reads the controller as it is right then,
-  not as it was up to a frame earlier.
+  not as it was a few milliseconds earlier.
 - **Math closer to the Xbox's processor.** Two quick math steps (one over
   a number, and one over its square root) now give the Xbox's rough
   answers instead of exact ones, as the game was made with. Other Xbox
