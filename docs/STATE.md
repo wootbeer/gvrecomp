@@ -118,6 +118,9 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    Emusyne within 1.1 dB, facts). The chip's 8-point resampler,
    32-sample gain and HRTF glides, attenuation curve and pitch rounding
    (measured); DirectSound's 600 mB default headroom on 2D buffers.
+   3D settings wait for the game's commit (facts). Ours, off by default
+   and bit-exact then: night mode, 7.1, head size (from Concept of Love's
+   toolkit; its Windows spatial sound not ported).
    Shared with Orta, JSRF, Mad Dash.
 
 ## Testing

@@ -46,6 +46,15 @@ default.xbe's (the only one recognised).
   0, 0, 0 (8,838 and 639 calls in a run to a mission), so the Doppler
   term is always 0; it links no SetMin/MaxDistance, SetMode, cone or
   distance/Doppler factor functions.
+- All its 3D settings are DS3D_DEFERRED (apply 1). DirectSound writes them
+  down and works them out in CommitDeferredSettings (0x00190C3C), called at
+  the end of the sound update (0x0010CCBB) and, when asked, after one
+  sound's (0x0010DC68). Not deferred, a listener setting commits everything
+  (0x001914AC) and a buffer's only itself (0x00190E6A). Starting a stopped
+  3D buffer works out its own (0x001947FB, 0x0019482C). DirectSoundDoWork
+  does not (0x00192F4D: finished packets only).
+- Music level, power of the stereo mix over 10 ms up / 400 ms down: about
+  -21 dBFS in the menus, -25 in missions (night mode's middle: -24).
 - 3D algorithm: DirectSoundUseFullHRTF (0x001901F6, at sound start-up)
   installs XDK 4134's full HRTF functions (CHRTFSource_SetFullHRTF5Channel
   0x00190127 fills the table at 0x001994D8): position less the listener's

@@ -28,9 +28,11 @@
 #define MAX_PACKETS    64
 #define RING           32      /* the interpolator's window, frames (a power of 2) */
 /* Mixing columns: mixbins 0-10, the speaker bins, the 3D bins and the
- * reverb send. */
+ * reverb send; then 7.1's side speakers, which the Xbox has not. */
 #define SEND           GVR_BIN_I3DL2
-#define COLUMNS        (GVR_BIN_I3DL2 + 1)
+#define SIDE_LEFT      (GVR_BIN_I3DL2 + 1)
+#define SIDE_RIGHT     (GVR_BIN_I3DL2 + 2)
+#define COLUMNS        (GVR_BIN_I3DL2 + 3)
 
 typedef struct packet {
     uint32_t addr, bytes, tag;
@@ -49,7 +51,7 @@ typedef struct voice {
     /* 5.1 (gvr_voice_set_3d_surround): the 3D gain of each speaker bin
      * instead, the voice's front speakers' level spread over the corners. */
     bool           pan6;
-    float          g6[GVR_BIN_SPEAKERS];
+    float          g6[GVR_BIN_SPEAKERS], g_side[2];   /* 7.1: the sides' */
     /* Headphones (gvr_voice_set_3d_ears): a mono 3D voice heard through a
      * head -- each ear's delay, head-shadow filter and a cue for behind. */
     bool           ears;
@@ -62,7 +64,7 @@ typedef struct voice {
     /* The Xbox's HRTF (gvr_voice_set_3d_hrtf): each ear's FIR in place of
      * the model head's filter, fed from that ear's delayed samples. */
     bool           hrtf;
-    float          hrtf_front, hrtf_back;            /* 5.1: the front and back pairs' gains */
+    float          hrtf_front, hrtf_back, hrtf_side; /* 5.1: the front and back pairs' gains; 7.1: the sides' */
     float          hrtf_h[2][GVR_HRTF_TAPS];
     /* As the chip does, latched at each 32-sample frame and glided across
      * it like the gains: the taps and the delays. */
@@ -211,7 +213,7 @@ static void ramp_gains(voice *v, uint32_t n, float rg[2][COLUMNS])
 }
 static SDL_Mutex *lock;
 static SDL_AudioStream *stream;
-static int out_channels = 2;        /* 2, or 6 for 5.1 */
+static int out_channels = 2;        /* 2, 6 for 5.1 or 8 for 7.1 */
 static bool out_mono;               /* 2 channels, both the mono fold */
 static SDL_Thread *pacer;
 static SDL_AtomicInt pacer_quit;
@@ -376,6 +378,7 @@ static const uint8_t ear_of[COLUMNS] = {
     [GVR_BIN_LOW_FREQUENCY] = 2, [GVR_BIN_BACK_LEFT] = 0, [GVR_BIN_BACK_RIGHT] = 1,
     [GVR_BIN_3D_FRONT_LEFT] = 0, [GVR_BIN_3D_FRONT_RIGHT] = 1,
     [GVR_BIN_3D_BACK_LEFT] = 0, [GVR_BIN_3D_BACK_RIGHT] = 1, [SEND] = 2,
+    [SIDE_LEFT] = 0, [SIDE_RIGHT] = 1,
 };
 
 /* The 3D gain a speaker bin takes: left or right, both for the others. */
@@ -440,6 +443,16 @@ static void update_gains(voice *v)
             for (int b = 0; b < GVR_BIN_SPEAKERS; b++)
                 if (level * v->g6[b] > v->gain[ch][b])
                     v->gain[ch][b] = level * v->g6[b];
+            for (int k = 0; k < 2; k++)
+                if (level * v->g_side[k] > v->gain[ch][SIDE_LEFT + k])
+                    v->gain[ch][SIDE_LEFT + k] = level * v->g_side[k];
+        } else if (bin < GVR_BIN_SPEAKERS && v->hrtf && v->hrtf_side > 0.0f &&
+                   (bin == GVR_BIN_FRONT_LEFT || bin == GVR_BIN_FRONT_RIGHT)) {
+            /* HRTF on 7.1, beside the player: the side speaker as well */
+            float g = db100_to_gain(v->desc.bins[i].volume) * side_gain(v, bin) * v->direct;
+            v->gain[ch][bin] = g * v->hrtf_front;
+            v->gain[ch][bin == GVR_BIN_FRONT_LEFT ? GVR_BIN_BACK_LEFT : GVR_BIN_BACK_RIGHT] = g * v->hrtf_back;
+            v->gain[ch][bin == GVR_BIN_FRONT_LEFT ? SIDE_LEFT : SIDE_RIGHT] = g * v->hrtf_side;
         } else if (bin < GVR_BIN_SPEAKERS && v->hrtf && v->hrtf_back > 0.0f &&
                    (bin == GVR_BIN_FRONT_LEFT || bin == GVR_BIN_FRONT_RIGHT)) {
             /* HRTF on 5.1: a front bin's ear feeds the back speaker of its
@@ -857,7 +870,64 @@ static void chain(float bins[][COLUMNS], int frames)
     }
 }
 
-/* frames of chs floats (2 or 6). */
+/* Settings > Sound > Night mode (ours; from Concept of Love's toolkit):
+ * how loud the mix is over a moment is brought towards one level, quiet up
+ * and loud down. By short blocks, so nothing is held back; a block's own
+ * peak is seen before it is played and not let over full scale. */
+#define NIGHT_BLOCK 96
+static void night_block(float *out, int frames, int chs, int strength)
+{
+    static float level, gain = 1.0f;        /* the mixing thread's */
+    /* dB, left as it is: about this game's music (gunvalkyrie-facts.md) */
+    const float middle = -24.0f, full = 0.98f, k = 0.70710678f;
+    float power = 0.0f, peak = 0.0f, want = 1.0f, to, secs = (float)frames / GVR_MIX_RATE;
+    int glide;
+
+    if (!strength && gain == 1.0f) {
+        level = 0.0f;
+        return;
+    }
+    for (int i = 0; i < frames; i++) {      /* as two speakers would fold it */
+        const float *o = out + i * chs;
+        float l = o[0], r = o[1];
+        if (chs >= 6) {
+            l += k * (o[2] + o[4]);
+            r += k * (o[2] + o[5]);
+        }
+        if (chs >= 8) {
+            l += k * o[6];
+            r += k * o[7];
+        }
+        power += 0.5f * (l * l + r * r);
+        peak = SDL_max(peak, SDL_max(fabsf(l), fabsf(r)));
+        for (int c = 0; c < chs; c++)
+            peak = SDL_max(peak, fabsf(o[c]));
+    }
+    power /= (float)frames;
+    level += (power - level) * (1.0f - expf(-secs / (power > level ? 0.010f : 0.400f)));
+    if (strength) {
+        float db = 10.0f * log10f(level + 1e-12f);
+        float up = SDL_min((middle - db) * (strength >= 2 ? 0.7f : 0.45f), strength >= 2 ? 12.0f : 6.0f);
+        if (up > 0.0f)      /* what is all but silent stays so */
+            up *= SDL_clamp((db + 65.0f) / 15.0f, 0.0f, 1.0f);
+        want = powf(10.0f, up / 20.0f);
+    }
+    to = gain + (want - gain) * (1.0f - expf(-secs / (want < gain ? 0.005f : 0.150f)));
+    if (!strength && fabsf(to - 1.0f) < 0.001f)
+        to = 1.0f;
+    if (strength && peak * to > full)
+        to = full / peak;
+    /* down within the block's first third of a millisecond, up over all of it */
+    glide = to < gain ? SDL_min(frames, 16) : frames;
+    for (int i = 0; i < frames; i++) {
+        float g = i < glide ? gain + (to - gain) * (float)(i + 1) / (float)glide : to;
+        for (int c = 0; c < chs; c++)
+            out[i * chs + c] *= g;
+    }
+    gain = to;
+}
+
+/* frames of chs floats (2, 6 or 8). */
 static void mix_block(float *out, int frames, int chs)
 {
     static float bins[BLOCK_FRAMES][COLUMNS];
@@ -912,6 +982,18 @@ static void mix_block(float *out, int frames, int chs)
             memcpy(out + i * 6, bins[i], 6 * sizeof(float));
             out[i * 6 + GVR_BIN_LOW_FREQUENCY] = lfe_lowpass(bins[i][GVR_BIN_LOW_FREQUENCY]);
         }
+    } else if (chs == 8) {
+        /* The side pair (SDL's order: after the back one) goes past the
+         * effects chain, at the level the chain gives a sound that is half
+         * in front and half behind, and into LFE at half as the chain
+         * sends the other pairs. */
+        for (int i = 0; i < frames; i++) {
+            float sl = k * bins[i][SIDE_LEFT], sr = k * bins[i][SIDE_RIGHT];
+            memcpy(out + i * 8, bins[i], 6 * sizeof(float));
+            out[i * 8 + GVR_BIN_LOW_FREQUENCY] = lfe_lowpass(bins[i][GVR_BIN_LOW_FREQUENCY] + k * (sl + sr));
+            out[i * 8 + 6] = sl;
+            out[i * 8 + 7] = sr;
+        }
     } else {
         /* Fold the speaker bins as the Xbox does: its encoder DSP (EP)
          * runs DirectSound's stereo or mono program (gunvalkyrie-facts.md)
@@ -929,6 +1011,9 @@ static void mix_block(float *out, int frames, int chs)
         }
     }
     SDL_UnlockMutex(lock);
+
+    for (int i = 0; i < frames; i += NIGHT_BLOCK)
+        night_block(out + i * chs, SDL_min(NIGHT_BLOCK, frames - i), chs, gvr_settings_get()->night_mode);
 
     for (int i = 0; i < frames * chs; i++) {
         float x = out[i];
@@ -991,7 +1076,7 @@ void gvr_mixer_set_paused(bool on)
 
 static void SDLCALL stream_cb(void *userdata, SDL_AudioStream *s, int additional, int total)
 {
-    float buf[BLOCK_FRAMES * 6];
+    float buf[BLOCK_FRAMES * 8];
     /* The overlay's master volume, squared so the slider feels even. */
     float g = (float)gvr_settings_get()->master_volume / 100.0f;
     int chs = (int)(intptr_t)userdata, fb = 4 * chs;
@@ -1020,7 +1105,7 @@ static void SDLCALL stream_cb(void *userdata, SDL_AudioStream *s, int additional
  * the real rate, or streaming code waits forever. */
 static int SDLCALL pacer_main(void *unused)
 {
-    float buf[BLOCK_FRAMES * 6];
+    float buf[BLOCK_FRAMES * 8];
     Uint64 start = SDL_GetTicksNS(), mixed = 0;
 
     while (!SDL_GetAtomicInt(&pacer_quit)) {
@@ -1037,8 +1122,14 @@ static int SDLCALL pacer_main(void *unused)
 
 /* ── API ──────────────────────────────────────────────────────────────── */
 
-/* The device with as many channels as the setting wants: 6 for 5.1 (SDL
- * folds them down itself if the device has fewer), else 2. */
+/* As many channels as the setting wants. */
+static int wanted_channels(void)
+{
+    int out = gvr_settings_get()->audio_out;
+    return out == GVR_AUDIO_SURROUND71 ? 8 : out == GVR_AUDIO_SURROUND ? 6 : 2;
+}
+
+/* The device with them (SDL folds them down itself if it has fewer). */
 static SDL_AudioStream *open_output(void)
 {
     SDL_AudioSpec spec = { SDL_AUDIO_F32, 2, GVR_MIX_RATE };
@@ -1050,14 +1141,24 @@ static SDL_AudioStream *open_output(void)
     if (s) {
         SDL_ResumeAudioStreamDevice(s);
         SDL_Log("audio: %s, 48 kHz %s", SDL_GetCurrentAudioDriver(),
-                out_channels == 6 ? "5.1" : out_mono ? "mono" : "stereo");
+                out_channels == 8 ? "7.1" : out_channels == 6 ? "5.1" : out_mono ? "mono" : "stereo");
     }
     return s;
 }
 
+void gvr_mixer_hold(bool on)
+{
+    if (!lock)
+        return;
+    if (on)
+        SDL_LockMutex(lock);
+    else
+        SDL_UnlockMutex(lock);
+}
+
 void gvr_mixer_apply_output(void)
 {
-    int want = gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND ? 6 : 2;
+    int want = wanted_channels();
 
     SDL_LockMutex(lock);
     out_mono = gvr_settings_get()->audio_out == GVR_AUDIO_MONO;
@@ -1102,7 +1203,7 @@ bool gvr_mixer_init(void)
             lagrange[r][k + 3] = (float)(floor(w * 65536.0 + 0.5) / 65536.0);
         }
     stats = st && *st && *st != '0';
-    out_channels = gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND ? 6 : 2;
+    out_channels = wanted_channels();
     out_mono = gvr_settings_get()->audio_out == GVR_AUDIO_MONO;
     if (path && *path) {
         dump = SDL_IOFromFile(path, "wb");
@@ -1306,11 +1407,12 @@ void gvr_voice_set_3d_ears(int id, float gain, float lateral, float front)
 }
 
 static void set_hrtf(voice *v, float gain, float h[2][GVR_HRTF_TAPS], const float delay[2], float front,
-                     float back)
+                     float back, float side)
 {
     v->pan6 = false;
     v->hrtf_front = front;
     v->hrtf_back = back;
+    v->hrtf_side = side;
     if (v->desc.channels != 1) {    /* stereo 3D buffers: no HRTF (the APU's is for mono voices) */
         v->ears = v->hrtf = false;
         v->g3d[0] = v->g3d[1] = gain * 0.70710678f;
@@ -1335,29 +1437,41 @@ static void set_hrtf(voice *v, float gain, float h[2][GVR_HRTF_TAPS], const floa
 }
 
 void gvr_voice_set_3d_hrtf(int id, float gain, float h[2][GVR_HRTF_TAPS], const float delay[2], float front,
-                           float back)
+                           float back, float side)
 {
-    WITH_VOICE(id, set_hrtf(v, gain, h, delay, front, back));
+    WITH_VOICE(id, set_hrtf(v, gain, h, delay, front, back, side));
 }
 
-/* Pairwise constant-power panning around the four corner speakers, by the
- * source's angle from straight ahead (positive to the right). */
+/* Pairwise constant-power panning around the four corner speakers (7.1:
+ * and the side pair), by the source's angle from straight ahead (positive
+ * to the right). */
 static void set_surround(voice *v, float gain, float lateral, float front)
 {
-    static const struct { int bin; float deg; } ring[] = {
+    typedef struct { int bin; float deg; } speaker;
+    static const speaker ring51[] = {
         { GVR_BIN_BACK_LEFT, -110.0f }, { GVR_BIN_FRONT_LEFT, -30.0f }, { GVR_BIN_FRONT_RIGHT, 30.0f },
         { GVR_BIN_BACK_RIGHT, 110.0f }, { GVR_BIN_BACK_LEFT, 250.0f },
     };
+    static const speaker ring71[] = {
+        { GVR_BIN_BACK_LEFT, -150.0f }, { SIDE_LEFT, -90.0f }, { GVR_BIN_FRONT_LEFT, -30.0f },
+        { GVR_BIN_FRONT_RIGHT, 30.0f }, { SIDE_RIGHT, 90.0f }, { GVR_BIN_BACK_RIGHT, 150.0f },
+        { GVR_BIN_BACK_LEFT, 210.0f },
+    };
+    const speaker *ring = out_channels == 8 ? ring71 : ring51;
+    int n = out_channels == 8 ? 6 : 4;
     float az = (lateral == 0.0f && front == 0.0f) ? 0.0f : atan2f(lateral, front) * 57.29578f;
 
-    if (az < -110.0f)
+    if (az < ring[0].deg)
         az += 360.0f;                   /* behind on the left: between BR and BL */
     memset(v->g6, 0, sizeof v->g6);
-    for (int i = 0; i < 4; i++)
+    memset(v->g_side, 0, sizeof v->g_side);
+    for (int i = 0; i < n; i++)
         if (az >= ring[i].deg && az <= ring[i + 1].deg) {
             float p = (az - ring[i].deg) / (ring[i + 1].deg - ring[i].deg) * 1.5707963f;
-            v->g6[ring[i].bin] += gain * cosf(p);
-            v->g6[ring[i + 1].bin] += gain * sinf(p);
+            for (int e = 0; e < 2; e++) {
+                int bin = ring[i + e].bin;
+                *(bin >= SIDE_LEFT ? &v->g_side[bin - SIDE_LEFT] : &v->g6[bin]) += gain * (e ? sinf(p) : cosf(p));
+            }
             break;
         }
     v->ears = v->hrtf = false;

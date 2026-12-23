@@ -77,7 +77,17 @@ static struct {
     float pos[3], min_dist, max_dist;
     float rolloff;          /* its own rolloff factor (SetRolloffFactor); < 0: the listener's */
     uint32_t mode;
+    bool  dirty, levels;    /* settings held for the commit; levels: direct and room too */
+    int32_t direct, room;   /* I3DL2 source levels held */
 } src3d[MAX_3D];
+
+/* The listener's settings held for the commit, and its environment. */
+static bool listener_dirty, env_held, env_conv;
+static gvr_i3dl2 held_env;
+static uint32_t held_conv[GVR_REVERB_CONV_WORDS];
+static void commit_3d(void);
+static void commit_source(int id);
+#define DS3D_DEFERRED 1u
 
 static int trace_on(void)
 {
@@ -266,7 +276,11 @@ void sub_00190BF8(void)
 }
 
 /* IDirectSound_CommitDeferredSettings(pDS) */
-void sub_001911C4(void) { RETURN(4, DS_OK); }
+void sub_001911C4(void)
+{
+    commit_3d();
+    RETURN(4, DS_OK);
+}
 
 /* ── DSP effects image ─────────────────────────────────────────────────
  * The title loads a DSP program (reverb and the like) and then reads and
@@ -408,9 +422,15 @@ static bool convert_i3dl2(uint32_t params, uint32_t *conv)
  *  - the HRTF pair for the azimuth (0x00192399, below).
  * Sound > 3D sound Off keeps the distance and pans instead (equal power;
  * on Headphones a model head, on 5.1 around the four corners). No cones or
- * Doppler: the game sets neither. Deferred settings apply at once, a
- * commit early (the game sets its I3DL2 listener deferred, and only when
- * its environment changed: a flag at +0x7FC, 0x0010CC35). */
+ * Doppler: the game sets neither.
+ *
+ * Every 3D setting the game makes is DS3D_DEFERRED: DirectSound notes it
+ * and works nothing out until CommitDeferredSettings (0x00190C3C), which
+ * the game calls once its sound update is done (0x0010CCBB, 0x0010DC68), so
+ * the listener and all the sounds move together. A setting on the listener
+ * that is not deferred commits everything (0x001914AC), one on a buffer
+ * only that buffer (0x00190E6A); so does starting a stopped 3D buffer
+ * (0x0019482C). DirectSoundDoWork leaves them alone (0x00192F4D). */
 
 static float fget(uint32_t va)
 {
@@ -502,6 +522,41 @@ static void hrtf_filters(float az, bool surround, float scale, float h[2][GVR_HR
     }
 }
 
+/* Settings > Sound > Head size (ours): the filters are of one head; for a
+ * larger one the far ear hears a sound later and the ears' peaks and notches
+ * are lower, both by its size. The taps are read at another speed (band
+ * limited, as loud at the bottom). Normal leaves them alone. */
+static void fit_head(float h[2][GVR_HRTF_TAPS], float delay[2])
+{
+    static const float sizes[GVR_HEAD_COUNT] = { 0.84f, 0.92f, 1.0f, 1.09f, 1.18f };
+    static float k[GVR_HRTF_TAPS][GVR_HRTF_TAPS];
+    static int made = GVR_HEAD_NORMAL;
+    int head = gvr_settings_get()->head_size;
+
+    if (head == GVR_HEAD_NORMAL || head < 0 || head >= GVR_HEAD_COUNT)
+        return;
+    if (head != made) {
+        float size = sizes[head], band = size < 1.0f ? size : 1.0f;
+        for (int n = 0; n < GVR_HRTF_TAPS; n++)
+            for (int i = 0; i < GVR_HRTF_TAPS; i++) {
+                float x = 3.14159265f * band * ((float)n / size - (float)i);
+                k[n][i] = (fabsf(x) < 1e-4f ? 1.0f : sinf(x) / x) * band / size;
+            }
+        made = head;
+    }
+    for (int ear = 0; ear < 2; ear++) {
+        float from[GVR_HRTF_TAPS];
+        memcpy(from, h[ear], sizeof from);
+        for (int n = 0; n < GVR_HRTF_TAPS; n++) {
+            float sum = 0.0f;
+            for (int i = 0; i < GVR_HRTF_TAPS; i++)
+                sum += from[i] * k[n][i];
+            h[ear][n] = sum;
+        }
+        delay[ear] = floorf(delay[ear] * sizes[head] + 0.5f);
+    }
+}
+
 /* 0x0019223C, on 5.1: the back pair's share of the power, |az| / 90 - 0.5
  * held to 0..1 (all front within 45 degrees of ahead, all back within 45
  * of behind); a source nearer than half a unit (its distance times the
@@ -566,11 +621,20 @@ static void apply_3d(int id)
             az = -az;
     }
     if (gvr_settings_get()->hrtf && hrtf_scale() > 0.0f) {
-        bool surround = gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND;
+        bool surround = GVR_AUDIO_IS_SURROUND(gvr_settings_get()->audio_out);
         float h[2][GVR_HRTF_TAPS], delay[2], back = surround ? back_share(az, d) : 0.0f;
+        float front = 1.0f - back, side = 0.0f;
 
+        /* 7.1 (ours): what the Xbox plays from both pairs, for a sound
+         * beside the player, has speakers of its own. */
+        if (gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND71) {
+            side = 1.0f - fabsf(2.0f * back - 1.0f);
+            front = 1.0f - 2.0f * back;
+            back = 2.0f * back - 1.0f;
+        }
         hrtf_filters(az, surround, hrtf_scale(), h, delay);
-        gvr_voice_set_3d_hrtf(id, g, h, delay, share_gain(1.0f - back), share_gain(back));
+        fit_head(h, delay);
+        gvr_voice_set_3d_hrtf(id, g, h, delay, share_gain(front), share_gain(back), share_gain(side));
         return;
     }
     /* 3D sound Off: Headphones (a model head) and 5.1 (around four
@@ -583,7 +647,7 @@ static void apply_3d(int id)
         gvr_voice_set_3d_ears(id, g, x, fz);
         return;
     }
-    if (gvr_settings_get()->audio_out == GVR_AUDIO_SURROUND) {
+    if (GVR_AUDIO_IS_SURROUND(gvr_settings_get()->audio_out)) {
         gvr_voice_set_3d_surround(id, g, x, fz);
         return;
     }
@@ -591,13 +655,44 @@ static void apply_3d(int id)
     gvr_voice_set_3d(id, g * sqrtf(0.5f * (1.0f - x)), g * sqrtf(0.5f * (1.0f + x)));
 }
 
-static void apply_3d_all(void)
+/* What a buffer was set to and holds. */
+static void commit_source(int id)
 {
-    for (int id = 1; id < MAX_3D; id++)
-        if (src3d[id].used)
-            apply_3d(id);
+    if (src3d[id].levels)
+        gvr_voice_set_i3dl2(id, src3d[id].direct, src3d[id].room);
+    apply_3d(id);
+    src3d[id].dirty = src3d[id].levels = false;
 }
 
+/* CommitDeferredSettings: all at once, no block mixed in between. */
+static void commit_3d(void)
+{
+    gvr_mixer_hold(true);
+    if (env_held)
+        gvr_mixer_set_i3dl2(&held_env, env_conv ? held_conv : NULL);
+    for (int id = 1; id < MAX_3D; id++)
+        if (src3d[id].used && (listener_dirty || src3d[id].dirty))
+            commit_source(id);
+    env_held = listener_dirty = false;
+    gvr_mixer_hold(false);
+}
+
+static void listener_set(uint32_t apply)
+{
+    listener_dirty = true;
+    if (!(apply & DS3D_DEFERRED))
+        commit_3d();
+}
+
+static void source_set(int id, uint32_t apply)
+{
+    src3d[id].dirty = true;
+    if (!(apply & DS3D_DEFERRED)) {
+        gvr_mixer_hold(true);
+        commit_source(id);
+        gvr_mixer_hold(false);
+    }
+}
 
 /* IDirectSound_SetOrientation(pDS, xFront, yFront, zFront, xTop, yTop, zTop, apply) */
 void sub_00191865(void)
@@ -606,7 +701,7 @@ void sub_00191865(void)
         listener.front[k] = fval(ARG(1 + k));
         listener.top[k] = fval(ARG(4 + k));
     }
-    apply_3d_all();
+    listener_set(ARG(7));
     RETURN(32, DS_OK);
 }
 
@@ -616,7 +711,7 @@ void sub_001918AF(void)
     for (int k = 0; k < 3; k++)
         listener.pos[k] = fval(ARG(1 + k));
     TRACE("listener SetPosition %g %g %g", listener.pos[0], listener.pos[1], listener.pos[2]);
-    apply_3d_all();
+    listener_set(ARG(4));
     RETURN(20, DS_OK);
 }
 
@@ -638,8 +733,11 @@ void sub_00191919(void)
             .reverb_delay = fval(MEM32(p + 32)), .diffusion = fval(MEM32(p + 36)),
             .density = fval(MEM32(p + 40)), .hf_reference = fval(MEM32(p + 44)),
         };
-        uint32_t conv[GVR_REVERB_CONV_WORDS];
-        gvr_mixer_set_i3dl2(&env, convert_i3dl2(p, conv) ? conv : NULL);
+        held_env = env;
+        env_conv = convert_i3dl2(p, held_conv);
+        env_held = true;
+        if (!(ARG(2) & DS3D_DEFERRED))
+            commit_3d();
     }
     if (p)
         TRACE("SetI3DL2Listener room %d hf %d rolloff %.2f decay %.2f s hf ratio %.2f "
@@ -724,6 +822,11 @@ void sub_00190B14(void)
     int id = voice_of(ARG(0));
     if (!id)
         RETURN(16, DSERR_INVALIDCALL);
+    if (id < MAX_3D && src3d[id].used && !gvr_voice_playing(id, NULL)) {
+        gvr_mixer_hold(true);   /* a 3D buffer takes what it holds as it starts */
+        commit_source(id);
+        gvr_mixer_hold(false);
+    }
     if (ARG(3) & 2)             /* DSBPLAY_FROMSTART */
         gvr_voice_set_position(id, 0);
     gvr_voice_play(id, (ARG(3) & 1) != 0);
@@ -857,7 +960,7 @@ void sub_001911F8(void)
             src3d[id].pos[k] = fval(ARG(1 + k));
         TRACE("3D 0x%08x SetPosition %g %g %g apply %u", ARG(0), src3d[id].pos[0], src3d[id].pos[1],
               src3d[id].pos[2], ARG(4));
-        apply_3d(id);
+        source_set(id, ARG(4));
     }
     RETURN(20, DS_OK);
 }
@@ -874,7 +977,7 @@ void sub_00191262(void)
         if (ro >= 0.0f && ro != src3d[id].rolloff) {
             TRACE("3D 0x%08x SetRolloffFactor %g", ARG(0), ro);
             src3d[id].rolloff = ro;
-            apply_3d(id);
+            source_set(id, ARG(2));
         }
     }
     RETURN(12, DS_OK);
@@ -912,9 +1015,12 @@ void sub_00191286(void)
     /* The levels count only for a 3D buffer: DirectSound's per-bin volumes
      * (0x001938E5) add the source's direct and room levels inside the 3D
      * terms, which a 2D buffer skips. */
-    if (ARG(1) && id > 0 && id < MAX_3D && src3d[id].used)
-        gvr_voice_set_i3dl2(id, (int32_t)MEM32(ARG(1)), (int32_t)MEM32(ARG(1) + 8));
-    else if (ARG(1))
+    if (ARG(1) && id > 0 && id < MAX_3D && src3d[id].used) {
+        src3d[id].direct = (int32_t)MEM32(ARG(1));
+        src3d[id].room = (int32_t)MEM32(ARG(1) + 8);
+        src3d[id].levels = true;
+        source_set(id, ARG(2));
+    } else if (ARG(1))
         note_once("the game sets I3DL2 source levels on a 2D buffer (no effect, as on the Xbox)");
     RETURN(12, DS_OK);
 }
@@ -931,6 +1037,7 @@ void gvr_dsound_reboot(void)
     the_dsound = 0;
     fx_desc = 0;
     memset(src3d, 0, sizeof src3d);
+    listener_dirty = env_held = false;
     listener.pos[0] = listener.pos[1] = listener.pos[2] = 0.0f;
     listener.front[0] = 0.0f; listener.front[1] = 0.0f; listener.front[2] = 1.0f;
     listener.top[0] = 0.0f; listener.top[1] = 1.0f; listener.top[2] = 0.0f;
@@ -953,4 +1060,6 @@ void gvr_dsound_state_load(const void *from)
 {
     memcpy(&listener, from, sizeof listener);
     memcpy(src3d, (const char *)from + sizeof listener, sizeof src3d);
+    listener_dirty = true;      /* worked out again at the next commit */
+    env_held = false;
 }

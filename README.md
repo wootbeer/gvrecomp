@@ -126,7 +126,8 @@ Press F1 (or Back + Start on a controller) for the options menu:
   TV softening,
   fullscreen and VSync (PC), frame rate (60 or 30), bloom, and Picture (CRT look,
   brightness, contrast, gamma, saturation).
-- **Sound:** master volume; Output: Stereo, Mono, Headphones or 5.1; 3D
+- **Sound:** master volume; Output: Stereo, Mono, Headphones, 5.1 or 7.1;
+  Night mode; Head size (of the 3D sound); 3D
   sound: the Xbox's own 3D filters (On, the default) or a plain pan.
 - **Gameplay:** vibration strength, Skip logos (Off, On: a press skips
   them, Auto: always skipped), Skip launcher, and Cheats.

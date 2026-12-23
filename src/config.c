@@ -26,7 +26,7 @@ char gvr_log_file[GVR_PATH_MAX];
 static gvr_settings settings = { .render_scale2 = 2, .msaa = 1, .aspect = GVR_ASPECT_4_3, .fit = GVR_FIT_BARS,
                                   .master_volume = 100, .gpu_vertex = true, .gpu_fixed = true,
                                   .lsfg_multiplier = 1, .anisotropy = 1, .mouse_aim = true, .mouse_speed = 100, .look_spring = true, .show_building = true,
-                                  .skip_logos = GVR_SKIP_PRESS, .rumble = 100, .touch_size = 100, .touch_opacity = 30, .hrtf = true, .depth_reversed = GVR_DEPTH_REVERSED_DEFAULT, .pic_contrast = 100,
+                                  .skip_logos = GVR_SKIP_PRESS, .rumble = 100, .touch_size = 100, .touch_opacity = 30, .hrtf = true, .head_size = GVR_HEAD_NORMAL, .depth_reversed = GVR_DEPTH_REVERSED_DEFAULT, .pic_contrast = 100,
                                   .pic_gamma = 100, .pic_saturation = 100 };
 
 gvr_settings *gvr_settings_get(void)
@@ -338,9 +338,14 @@ static bool load_setting(gvr_config *cfg, const char *line, const char *value)
         else if (strcmp(line, "audio_3d") == 0)    /* the key kept from when it was 3D only */
             settings.audio_out = strcmp(value, "headphones") == 0 ? GVR_AUDIO_HEADPHONES
                                : strcmp(value, "mono") == 0 ? GVR_AUDIO_MONO
-                               : strcmp(value, "surround") == 0 ? GVR_AUDIO_SURROUND : GVR_AUDIO_STEREO;
+                               : strcmp(value, "surround") == 0 ? GVR_AUDIO_SURROUND
+                               : strcmp(value, "surround71") == 0 ? GVR_AUDIO_SURROUND71 : GVR_AUDIO_STEREO;
         else if (strcmp(line, "audio_hrtf") == 0)
             settings.hrtf = SDL_atoi(value) != 0;
+        else if (strcmp(line, "audio_head") == 0)
+            settings.head_size = clamp_int(SDL_atoi(value), 0, GVR_HEAD_COUNT - 1);
+        else if (strcmp(line, "night_mode") == 0)
+            settings.night_mode = strcmp(value, "high") == 0 ? 2 : strcmp(value, "low") == 0 ? 1 : 0;
         else
             return false;
     }
@@ -405,7 +410,9 @@ static int config_text(const gvr_config *cfg, char *text, size_t cap)
                  "picture_gamma=%d\n"
                  "picture_saturation=%d\n"
                  "audio_3d=%s\n"
-                 "audio_hrtf=%d\n",
+                 "audio_hrtf=%d\n"
+                 "audio_head=%d\n"
+                 "night_mode=%s\n",
                  cfg->game_dir, settings.render_scale2 / 2.0, settings.msaa,
                  settings.aspect == GVR_ASPECT_16_9 ? "16:9" : settings.aspect == GVR_ASPECT_21_9 ? "21:9" : "4:3",
                  settings.fit == GVR_FIT_STRETCH ? "stretch" : settings.fit == GVR_FIT_ZOOM ? "zoom" : "bars",
@@ -427,8 +434,10 @@ static int config_text(const gvr_config *cfg, char *text, size_t cap)
                  settings.picture_crt, settings.pic_brightness, settings.pic_contrast, settings.pic_gamma,
                  settings.pic_saturation, settings.audio_out == GVR_AUDIO_HEADPHONES ? "headphones"
                  : settings.audio_out == GVR_AUDIO_MONO ? "mono"
-                 : settings.audio_out == GVR_AUDIO_SURROUND ? "surround" : "speakers",
-                 settings.hrtf);
+                 : settings.audio_out == GVR_AUDIO_SURROUND ? "surround"
+                 : settings.audio_out == GVR_AUDIO_SURROUND71 ? "surround71" : "speakers",
+                 settings.hrtf, settings.head_size,
+                 settings.night_mode == 2 ? "high" : settings.night_mode == 1 ? "low" : "off");
     if (n < 0 || (size_t)n >= cap)
         return -1;
     return n + (int)gvr_input_save(text + n, cap - (size_t)n);
