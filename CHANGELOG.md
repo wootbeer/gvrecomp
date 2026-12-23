@@ -33,6 +33,11 @@
 
 ### Fixed
 
+- **Walls and objects missing for a moment** (Discord). The first time
+  something new came into view, it could be missing until its shader was
+  ready, for seconds on some graphics cards. This left holes in places
+  like Civilian Base 2. The game now pauses briefly until it is ready, so
+  the first time can hitch a little. Shaders are saved for the next time.
 - **Less input lag.** A finished picture now goes to the screen right away
   instead of waiting for the next refresh first, which could add up to
   one frame. The game also reads the controller as it is right then,

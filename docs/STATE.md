@@ -132,6 +132,10 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   forward (`3600:lsu:240`) brings up the first tutorial text. gdb (`thread
   apply all bt`) on a stuck run names the game functions; hardware
   watchpoints do not work in the cloud VM.
+- A picture whose draws lack pipelines waits for them (`pipelines_wait`,
+  4 s at most) and Swap holds the game: `GVR_PIPE_WAIT=0` is the old way
+  (holes), `GVR_SLOW_PIPELINES=370` acts like AMD's Windows driver, an
+  empty `--data-dir` starts with no saved pipelines.
 - Before pushing C changes, check that they build for Windows:
   `x86_64-w64-mingw32-gcc -fsyntax-only` on the changed files (package
   gcc-mingw-w64-x86-64, the include paths from `build/dev/build.ninja`).

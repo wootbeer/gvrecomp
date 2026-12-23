@@ -271,6 +271,9 @@ typedef struct gvr_fvf_uniforms {
 bool gvr_gfx_depth_reversed(void);
 /* Shaders are being made for draws that wait for them: the overlay's note. */
 bool gvr_gfx_building(void);
+/* The picture waits for pipelines its draws need: the game should too, or it
+ * plays on unseen (d3d_hle.c, Swap). */
+bool gvr_gfx_making(void);
 
 enum { GVR_FVF_PRE = 1, GVR_FVF_DIFFUSE = 2, GVR_FVF_SPECULAR = 4, GVR_FVF_NORMAL = 8,
        GVR_FVF_LIT = 16, GVR_FVF_FOGTABLE = 32,
