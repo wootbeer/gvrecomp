@@ -36,6 +36,12 @@ default.xbe's (the only one recognised).
   4134, SJ 6.02, CVFS 2.23, SVM 1.06, WXCI 1.17, MFCI 1.02, RNA 3.18
   (RNADS 3.05: ADX output through DirectSound). No Sofdec (no MWSFD): no
   CRI movies.
+- It never boots itself again. XLaunchNewImage (0x0013ADEC) has two
+  callers: XAPI's own return to the dashboard (0x0013E59D) and the game's
+  exit (0x000652A0), whose path is the pointer at 0x0024C32C plus 12, or
+  none (the dashboard) when that is 0. Nothing sets it but a 0 at start-up
+  (0x00065336). So Loons Recomp's later fix to patch 0047 (a warm reboot
+  that hangs on a lock a thread of the old boot took) is not needed here.
 - Music `bgm01.adx`-`bgm21.adx`, voices `VOICE_*.adx`, sound effects in
   `Media\SOUNDADX.BIN`, DSP image `dsstdfx.bin`.
 - 3D sound: the listener is the camera (0x0010CB30 sends the LookAt eye
