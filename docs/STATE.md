@@ -133,7 +133,8 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   apply all bt`) on a stuck run names the game functions; hardware
   watchpoints do not work in the cloud VM.
 - A picture whose draws lack pipelines waits for them (`pipelines_wait`,
-  4 s at most) and Swap holds the game: `GVR_PIPE_WAIT=0` is the old way
+  4 s at most) with the game's clock and sound held as by F1:
+  `GVR_PIPE_WAIT=0` is the old way
   (holes), `GVR_SLOW_PIPELINES=370` acts like AMD's Windows driver, an
   empty `--data-dir` starts with no saved pipelines.
 - Before pushing C changes, check that they build for Windows:

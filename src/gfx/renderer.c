@@ -1016,8 +1016,7 @@ static uint32_t pic_building;   /* draws it left out while their pipelines are m
 #define MAX_NEED 256
 static gvr_pipeline_state need[MAX_NEED];
 static uint32_t nneed, need_unknown;
-/* The picture is waiting for them: the game holds too (gvr_gfx_making). */
-static SDL_AtomicInt making;
+static bool replay_again;       /* the same picture recorded once more: not a new frame */
 /* The same, counted here: async_skipped is the log's, emptied by
  * gvr_gfx_take_vsh_counts at any time, which made this frame's count wrap
  * below 0 (the picture then held back as if building, a hitch). */
@@ -1976,58 +1975,80 @@ static void bg_collect(void)
  * Windows driver, 370 ms a pipeline and dozens to make, walls were missing
  * for seconds the first time they came into view. At most PIPE_WAIT_MS
  * from one complete picture to the next (GVR_PIPE_WAIT=ms, 0: never), for
- * a driver that takes forever: then the holes, as before. */
+ * a driver that takes forever: then the holes, as before.
+ * The game's clock stops meanwhile, as with the menu open, and the sound
+ * too in a wait that can be heard, or cutscenes would fall behind it. */
 #define PIPE_WAIT_MS 4000
+#define PIPE_WAIT_SOUND_MS 50
 static Uint64 pipe_waited;              /* since the last complete picture */
 static uint32_t pipe_waits;             /* for the log */
 static Uint64 pipe_wait_ns;
+static uint32_t pipe_gave_up;
 
-static bool pipelines_wait(void)
+static void clock_hold(void);
+static void clock_go(void);
+
+static Uint64 pipe_wait_limit(void)
 {
     static int most = -1;
-    Uint64 t0 = SDL_GetTicksNS(), limit;
-
     if (most < 0) {
         const char *e = SDL_getenv("GVR_PIPE_WAIT");
         most = e && *e ? SDL_max(SDL_atoi(e), 0) : PIPE_WAIT_MS;
     }
-    limit = (Uint64)most * 1000000;
-    if (pipe_waited >= limit)
-        return false;
-    SDL_SetAtomicInt(&making, 1);
-    if (bg_thread)      /* not started: only shaders asked for so far */
-        SDL_LockMutex(bg_lock);
-    for (uint32_t k = 0, to = 0; k < bg_ntodo; k++)
-        for (uint32_t i = 0; i < nneed; i++)
-            if (!memcmp(&bg_todo[k].ps, &need[i], sizeof need[i])) {
-                bg_job j = bg_todo[k];
-                memmove(bg_todo + to + 1, bg_todo + to, (k - to) * sizeof *bg_todo);
-                bg_todo[to++] = j;
-                break;
-            }
-    if (bg_thread)
-        SDL_UnlockMutex(bg_lock);
-    for (;;) {
-        Uint64 spent;
-        uint32_t left = 0;
-        SDL_Delay(1);
-        bg_collect();
-        for (uint32_t i = 0; i < nneed; i++)
-            left += !find_pipeline(&need[i]) && !pipeline_failed(&need[i]);
-        spent = SDL_GetTicksNS() - t0;
-        /* What is not known yet is only seen by recording again. */
-        if ((!left && (!need_unknown || spent >= 30000000ull)) || pipe_waited + spent >= limit) {
-            pipe_waited += spent;
-            pipe_waits++;
-            pipe_wait_ns += spent;
-            return true;
-        }
-    }
+    return (Uint64)most * 1000000;
 }
 
-bool gvr_gfx_making(void)
+/* How many of the pipelines needed are still being made. */
+static uint32_t needs_coming(void)
 {
-    return SDL_GetAtomicInt(&making) != 0;
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < nneed; i++) {
+        if (find_pipeline(&need[i]) || pipeline_failed(&need[i]))
+            continue;
+        for (uint32_t k = 0; k < bg_nasked; k++)    /* else dropped (bg_watch): it will not come */
+            if (!memcmp(&bg_asked[k], &need[i], sizeof need[i])) {
+                n++;
+                break;
+            }
+    }
+    return n;
+}
+
+/* tries: how often this picture was recorded again already. */
+static bool pipelines_wait(uint32_t tries)
+{
+    Uint64 t0 = SDL_GetTicksNS(), limit = pipe_wait_limit(), spent;
+    /* What is not known yet is only seen by recording again: less and less often. */
+    Uint64 look = 10000000ull << SDL_min(tries, 8u);
+
+    if (pipe_waited >= limit || (!needs_coming() && !need_unknown))
+        return false;
+    if (bg_thread) {        /* else only shaders were asked for so far */
+        SDL_LockMutex(bg_lock);
+        for (uint32_t k = 0, to = 0; k < bg_ntodo; k++)
+            for (uint32_t i = 0; i < nneed; i++)
+                if (!memcmp(&bg_todo[k].ps, &need[i], sizeof need[i])) {
+                    bg_job j = bg_todo[k];
+                    memmove(bg_todo + to + 1, bg_todo + to, (k - to) * sizeof *bg_todo);
+                    bg_todo[to++] = j;
+                    break;
+                }
+        SDL_UnlockMutex(bg_lock);
+    }
+    do {
+        SDL_Delay(1);
+        bg_collect();
+        spent = SDL_GetTicksNS() - t0;
+        if (pipe_waited + spent >= PIPE_WAIT_SOUND_MS * 1000000ull)
+            gvr_mixer_set_paused(true);
+    } while ((needs_coming() || (need_unknown && spent < look)) && pipe_waited + spent < limit);
+    if (pipe_waited + spent >= limit && pipe_gave_up++ < 50)
+        SDL_Log("gfx: waited %.0f ms for a picture's pipelines: shown without %u of them",
+                (double)(pipe_waited + spent) / 1e6, needs_coming());
+    pipe_waited += spent;
+    pipe_waits++;
+    pipe_wait_ns += spent;
+    return true;
 }
 
 static struct { uint32_t key; SDL_GPUSampler *s; } samplers[MAX_SAMPLERS];
@@ -3103,7 +3124,7 @@ static int SDLCALL watchdog(void *unused)
     for (;;) {
         uint64_t now = *(volatile uint64_t *)&frames;
         SDL_Delay(1000);
-        if (now != seen || paused) {
+        if (now != seen || paused || SDL_GetAtomicInt(&pause_on)) {
             seen = now;
             still = 0;
         } else if ((++still == 3 || still == 15) && seen > 0) {
@@ -4718,7 +4739,8 @@ static void replay(SDL_GPUCommandBuffer *cmd)
         prof_cut(&cmd, 5);
     }
     cur_target = NULL;
-    replay_frames++;
+    if (!replay_again)      /* target_redrawn counts pictures */
+        replay_frames++;
     bg_collect();
     vkcache_maybe_save();
     if (bloom)
@@ -4968,7 +4990,8 @@ static void replay(SDL_GPUCommandBuffer *cmd)
                         bg_ask_urgent(&ps);
                     async_skipped++;
                     pic_skipped++;
-                    note_need(&ps);
+                    /* The interpreters' (slow to make) only when its own will not come. */
+                    note_need(wanted ? &want : own_fs ? NULL : &ps);
                     note_building();
                     continue;               /* left out until its pipeline is made */
                 }
@@ -5183,7 +5206,7 @@ static void replay(SDL_GPUCommandBuffer *cmd)
             SDL_Log("gfx: frame %llu %s left out %u of %u draws: %u pipelines building, %u no pipeline, %u no "
                     "vertices; pre-pass outputs for %u of %u program draws%s", (unsigned long long)F->frame,
                     P ? "(in between)" : "(as drawn)", out, pic_draws, building, pic_nopipe, pic_novert, nvout,
-                    nvsh, "");
+                    nvsh, building && pipe_waited < pipe_wait_limit() ? "; waiting for them" : "");
     }
     if (bloom_at == F->ncmds && replay_limit >= F->ncmds)     /* the last 3D draw was the frame's last command */
         bloom_pass(cmd, bloom);
@@ -8009,11 +8032,19 @@ static void draw_frame_main(frame_data *f, frame_data *prev, float t)
         replay(cmd);
         /* Draws left out: their pipelines first, then the frame again over
          * it (as it is drawn again for every picture, interpolating). */
-        while (pic_building && !prof_frame && pipelines_wait())
-            replay(cmd);
+        if (pic_building && !prof_frame && pipe_waited < pipe_wait_limit()) {
+            clock_hold();
+            for (uint32_t tries = 0; pic_building && pipelines_wait(tries); tries++) {
+                async_skipped -= SDL_min(async_skipped, pic_building);  /* not shown: not for the log */
+                replay_again = true;
+                replay(cmd);
+                replay_again = false;
+            }
+            gvr_mixer_set_paused(false);
+            clock_go();
+        }
         if (!pic_building)
             pipe_waited = 0;
-        SDL_SetAtomicInt(&making, 0);
         if (can_hold) {
             Uint64 now = SDL_GetTicksNS();
             if (pic_building == 0) {
@@ -8101,6 +8132,23 @@ static void draw_frame(frame_data *f, frame_data *prev, float t)
     tls_drawing = false;
 }
 
+/* The game's clock stops, and it waits at its next vblank (d3d_hle.c). */
+static void clock_hold(void)
+{
+    SDL_LockSpinlock(&pause_lock);
+    pause_start_ns = SDL_GetTicksNS();
+    SDL_SetAtomicInt(&pause_on, 1);
+    SDL_UnlockSpinlock(&pause_lock);
+}
+
+static void clock_go(void)
+{
+    SDL_LockSpinlock(&pause_lock);
+    paused_total_ns += SDL_GetTicksNS() - pause_start_ns;
+    SDL_SetAtomicInt(&pause_on, 0);
+    SDL_UnlockSpinlock(&pause_lock);
+}
+
 /* The options menu is open: the game waits at its next Swap and the sound
  * holds, while the last frame is shown with the menu over it. */
 static void hold_for_overlay(void)
@@ -8108,10 +8156,7 @@ static void hold_for_overlay(void)
     SDL_LockMutex(q_lock);
     paused = true;
     SDL_UnlockMutex(q_lock);
-    SDL_LockSpinlock(&pause_lock);
-    pause_start_ns = SDL_GetTicksNS();
-    SDL_SetAtomicInt(&pause_on, 1);
-    SDL_UnlockSpinlock(&pause_lock);
+    clock_hold();
     gvr_mixer_set_paused(true);
     while (gvr_overlay_open()) {
         SDL_GPUCommandBuffer *cmd;
@@ -8130,10 +8175,7 @@ static void hold_for_overlay(void)
             SDL_Delay(16);
     }
     gvr_mixer_set_paused(false);
-    SDL_LockSpinlock(&pause_lock);
-    paused_total_ns += SDL_GetTicksNS() - pause_start_ns;
-    SDL_SetAtomicInt(&pause_on, 0);
-    SDL_UnlockSpinlock(&pause_lock);
+    clock_go();
     SDL_LockMutex(q_lock);
     paused = false;
     SDL_BroadcastCondition(q_cond);

@@ -449,15 +449,6 @@ void sub_0019F030(void)
             wait_vblank_for(true);
         last_vblank = current_vblank();
     }
-    if (gvr_gfx_making()) {     /* the screen stands still while pipelines are made: so does the game */
-        int held;
-        xbox_guest_park_note(PARK_VBLANK);
-        held = guest_cpu_yield_begin();
-        while (gvr_gfx_making())
-            SDL_Delay(1);
-        guest_cpu_yield_end(held);
-        last_vblank = current_vblank();
-    }
 #ifdef __ANDROID__
     worked_from = SDL_GetTicksNS();
 #endif
