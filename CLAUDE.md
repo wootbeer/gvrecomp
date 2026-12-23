@@ -27,14 +27,16 @@ address or name instead.
 - **xboxrecomp patches must not overlap.** `recomp.py` and CMake decide a
   patch is applied with `git apply --reverse --check`, one patch at a time.
   To change lines an earlier patch added, edit that patch instead.
-  There are 56 now: 0001-0048 as Mad Dash Recomp's (0001-0043 from Orta
+  There are 57 now: 0001-0048 as Mad Dash Recomp's (0001-0043 from Orta
   Recomp, 0044-0048 found in Mad Dash), 0049-0051 found here, 0052 from
   Orta Recomp (its 0046, the kernel log's path), 0053 here (save states:
   memory snapshots, where each guest thread waits, page protections),
   0054-0055 from upstream v0.19.0 (its PRs 396 and 366: a new thread's
   IRQL byte, read-only opens use the host cache), 0056 from Concept of
   Love (its 0044: rcpss/rsqrtss as the Pentium III's 12-bit
-  approximations, not exact). Upstream v0.19.0 was
+  approximations, not exact), 0057 from Loons
+  Recomp (its 0051, with a guard added here: lost function starts, and
+  branches back into gap aliases). Upstream v0.19.0 was
   checked against GV in Dec 2026: nothing else there changes GV, and
   most of our patches would need redoing to move to it.
 - **Third-party projects** (Cxbx-Reloaded and its XbSymbolDatabase, xemu,
