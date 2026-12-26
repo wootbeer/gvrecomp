@@ -51,6 +51,8 @@
   black with the doors.
 - **Android: fixed a crash when coming back to the app.** Leaving the game
   and returning could close it.
+- **Android: the game now pauses while the app is in the background** and
+  goes on where it was when you come back. It used to run on out of sight.
 - **Less input lag.** A finished picture now goes to the screen right away
   instead of waiting for the next refresh first, which could add up to
   one frame. The game also reads the controller as it is right then,
