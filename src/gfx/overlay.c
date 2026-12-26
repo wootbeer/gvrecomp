@@ -636,11 +636,14 @@ static bool capture_event(const SDL_Event *ev)
         /* FPS, Fullscreen: a key only; a controller or a click waits on */
         return ev->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || ev->type == SDL_EVENT_GAMEPAD_BUTTON_UP ||
                ev->type == SDL_EVENT_KEY_UP || ev->type == SDL_EVENT_GAMEPAD_AXIS_MOTION ||
-               ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP;
+               ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev->type == SDL_EVENT_MOUSE_BUTTON_UP ||
+               ev->type == SDL_EVENT_MOUSE_WHEEL;
     } else if (ev->type == SDL_EVENT_GAMEPAD_BUTTON_DOWN) {
         b->pad = ev->gbutton.button;
     } else if (ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN && ev->button.button >= 1 && ev->button.button <= 5) {
         b->mouse = ev->button.button;     /* left, middle, right, side buttons (x1, x2) */
+    } else if (ev->type == SDL_EVENT_MOUSE_WHEEL && ev->wheel.y != 0.0f) {
+        b->mouse = gvr_mouse_wheel_y(&ev->wheel) > 0.0f ? GVR_WHEEL_UP : GVR_WHEEL_DOWN;
     } else if (ev->type == SDL_EVENT_GAMEPAD_AXIS_MOTION &&
                (ev->gaxis.axis == SDL_GAMEPAD_AXIS_LEFT_TRIGGER || ev->gaxis.axis == SDL_GAMEPAD_AXIS_RIGHT_TRIGGER) &&
                ev->gaxis.value > 16000) {
@@ -1005,18 +1008,18 @@ static void draw_controls(void)
 
     frame(x0, y0, w, h, ctl_page ? "MORE CONTROLS" : "CONTROLS");
     COLOR(COL_DIM);
-    text(x0 + 3, y0 + 3.0f, "button    key       pad       mouse");
+    text(x0 + 3, y0 + 3.0f, "button   key       pad       mouse");
     for (int r = 0; r < ctl_count(); r++) {
         float y = ctl_row_y(r);
         int i = ctl_item(r);
         char line[64];
         if (i < GVR_IN_ALL) {
             const char *k = b[i].key != SDL_SCANCODE_UNKNOWN ? SDL_GetScancodeName(b[i].key) : "-";
-            snprintf(line, sizeof line, "%-9s %-9.9s %-9.9s %.6s", gvr_input_button_name(i), k[0] ? k : "?",
+            snprintf(line, sizeof line, "%-8s %-9.9s %-9.9s %.6s", gvr_input_button_name(i), k[0] ? k : "?",
                      gvr_input_pad_label(b[i].pad), gvr_input_mouse_name(b[i].mouse));
             if (r == selected && capture)
-                snprintf(line, sizeof line, "%-9s %s", gvr_input_button_name(i),
-                         gvr_input_key_only(i) ? "press a key" : "press a key/button/click");
+                snprintf(line, sizeof line, "%-8s %s", gvr_input_button_name(i),
+                         gvr_input_key_only(i) ? "press a key" : "press key/pad/click/wheel");
         } else if (i == CTL_SWAP) {
             /* input_map.c: the L stick's click with RB, the R stick's with LB */
             snprintf(line, sizeof line, "Swap L3/R3 with RB/LB");

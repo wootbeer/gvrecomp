@@ -32,10 +32,13 @@ enum {
  * (GVR_PAD_AXIS + SDL_GamepadAxis), or none (-1). */
 #define GVR_PAD_AXIS 100
 
+/* The mouse wheel, as two more mouse buttons after SDL's five. */
+enum { GVR_WHEEL_UP = SDL_BUTTON_X2 + 1, GVR_WHEEL_DOWN };
+
 typedef struct gvr_binding {
     SDL_Scancode key;       /* SDL_SCANCODE_UNKNOWN: none */
     int          pad;
-    int          mouse;     /* SDL_BUTTON_LEFT..X2, 0: none */
+    int          mouse;     /* SDL_BUTTON_LEFT..X2, GVR_WHEEL_UP/DOWN, 0: none */
 } gvr_binding;
 
 gvr_binding *gvr_input_bindings(void);          /* GVR_IN_ALL of them */
@@ -59,7 +62,11 @@ void gvr_mouse_take(float *dx, float *dy);
 /* Whether the game has the mouse (held in the window): mouse buttons play
  * the game only then, so the click that takes the mouse back does not. */
 void gvr_mouse_set_captured(bool on);
-SDL_MouseButtonFlags gvr_mouse_buttons(void);    /* none while not captured */
+SDL_MouseButtonFlags gvr_mouse_buttons(void);    /* none while not captured; the wheel's too */
+/* The wheel turned (renderer.c, from its events; up is positive): each
+ * notch is one short press of GVR_WHEEL_UP or GVR_WHEEL_DOWN. */
+void gvr_mouse_wheel(const SDL_MouseWheelEvent *ev);
+float gvr_mouse_wheel_y(const SDL_MouseWheelEvent *ev);     /* up positive, natural scrolling undone */
 
 /* Settings file lines (config.c): key_<button>=<key name>,
  * pad_<button>=<controller input name>. */

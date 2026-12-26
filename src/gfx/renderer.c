@@ -5601,6 +5601,8 @@ bool gvr_gfx_pump_events(void)
             mouse_moved_ns = SDL_GetTicksNS();
         if (ev.type == SDL_EVENT_MOUSE_MOTION && window && SDL_GetWindowRelativeMouseMode(window))
             gvr_mouse_add(ev.motion.xrel, ev.motion.yrel);
+        if (ev.type == SDL_EVENT_MOUSE_WHEEL)
+            gvr_mouse_wheel(&ev.wheel);
         if (ev.type == SDL_EVENT_KEY_DOWN && ev.key.key == SDLK_ESCAPE && !gvr_overlay_open())
             mouse_released = true;      /* Escape gives the mouse back */
         if (ev.type == SDL_EVENT_MOUSE_BUTTON_DOWN || ev.type == SDL_EVENT_WINDOW_FOCUS_LOST)

@@ -1,5 +1,13 @@
 # Changelog
 
+## Next version (not released yet)
+
+### Added
+
+- **Mouse wheel** (GitHub issue 6). Wheel up and wheel down can each be
+  set to a button in F1, Controls, such as changing weapons. Each notch
+  is one press. Nothing is on the wheel until you set it.
+
 ## v0.1.5 (alpha)
 
 ### Added
