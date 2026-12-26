@@ -15,7 +15,7 @@
   default. Saving the game saves this GVP too.
 - **CHD disc images** (GitHub issue 6). Besides `.iso` and `.xiso`, the
   game files can come from a compressed `.chd` image (made with MAME's
-  `chdman createdvd`), which takes about half the space.
+  `chdman createdvd` or `createcd`), which takes about half the space.
 - **Night mode** (F1, Sound: Off, Low or High). Makes quiet sounds louder
   and loud ones quieter, for playing at low volume. Off by default.
 - **7.1 speakers** (F1, Sound, Output). Sounds beside you get their own

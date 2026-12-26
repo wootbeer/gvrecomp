@@ -69,7 +69,7 @@ Android has been tried on one device (a Retroid Pocket 6).
 You need GunValkyrie (USA), either:
 
 - a disc image (`.iso`, `.xiso`, or a compressed `.chd` made with
-  `chdman createdvd`), or
+  `chdman createdvd` or `createcd`), or
 - a folder with the extracted game (`default.xbe`, the `data` folder and
   the rest of the disc).
 
