@@ -49,6 +49,8 @@
   The loading picture slides shut over the title like two doors, but the
   title stayed in view in the strips at the sides. The strips now go
   black with the doors.
+- **Android: fixed a crash when coming back to the app.** Leaving the game
+  and returning could close it.
 - **Less input lag.** A finished picture now goes to the screen right away
   instead of waiting for the next refresh first, which could add up to
   one frame. The game also reads the controller as it is right then,
