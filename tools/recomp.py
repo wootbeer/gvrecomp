@@ -201,11 +201,18 @@ def missed_targets(disasm_dir, xbe):
                 return len(list(md.disasm(image[o:o + 32], va, 4))) == 4
         return False
 
+    def jumped_filler(va):
+        """va follows an assembler's alignment filler, `jmp va; lea ecx,
+        [ecx]`, in a gap no function covers. GunValkyrie's 0x0015E060, named
+        in D3DX's table of routines, follows a ret and two of these."""
+        return (not inside(va) and [byte_at(va - k) for k in (5, 4, 3, 2, 1)]
+                == [0xEB, 0x03, 0x8D, 0x49, 0x00])
+
     def taken_address(va):
         """A function start that only a pointer leads to."""
         return (va % 16 == 0 and va not in starts and any(a <= va < b for a, b in code)
                 and (byte_at(va - 1) in (0xCC, 0x90, 0xC3) or byte_at(va - 3) == 0xC2
-                     or after_jump_table(info, image, va))
+                     or after_jump_table(info, image, va) or jumped_filler(va))
                 and decodes(va))
 
     missed = set()

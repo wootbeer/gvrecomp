@@ -1,9 +1,9 @@
 /*
  * A title launching an image (from Orta Recomp, whose disc had two
  * programs; then from Mad Dash Recomp, whose one program launches itself
- * again to load every level). GunValkyrie has one program; whether it
- * relaunches itself is not known yet. A launch of the dashboard or of an
- * image this build does not have exits.
+ * again to load every level). GunValkyrie has one program and only ever
+ * launches the dashboard (gunvalkyrie-facts.md), which exits, as does an
+ * image this build does not have: the reboot below is kept, never used.
  *
  * A title boots an image with XLaunchNewImage: it fills the kernel's launch
  * data page (type, title, path, then 3 KB of its own data) and asks

@@ -1,0 +1,204 @@
+From: GunValkyrie Recomp
+Subject: [PATCH] disasm: lost function starts, and branches back into gap aliases
+
+From Loons Recomp (wootbeer/loonsrecomp), its patch 0051, with one thing
+added: a seed inside an instruction that a known function's own flow runs
+is still rejected (_flow_runs_over). Without it GunValkyrie's 0x0016E0E0
+was cut in two at 0x0016E360, four bytes into an fmul whose address operand
+has a 0xCC byte right before it, read as padding.
+---
+diff --git a/tools/disasm/disasm.py b/tools/disasm/disasm.py
+--- a/tools/disasm/disasm.py
++++ b/tools/disasm/disasm.py
+@@ -70,9 +70,60 @@
+         Yes when a run reached it (observed_seeds), or when it decodes as a
+         prologue, which means the sweep is the one out of phase. See the
+         seeding loop in run() for the cases behind each.
++
++        Or when it sits where the linker puts a function and reads as one:
++        on a 16-byte boundary, right after a ret or padding, decoding to a
++        ret or a tail jump. A bad seed inside an instruction has neither.
++        Loons' 0x0016ADC0 opens with the C++ exception frame (`push -1;
++        push handler; mov eax, fs:[0]`, no prologue the probe knows) and the
++        sweep came to it out of phase from a switch table; stubbed, a
++        weapon's model was never loaded, and the game later followed the
++        null pointer. 0x000650E0, a callback, was lost the same way.
++
++        Unless a known function's own control flow runs the instruction it
++        sits in: then that instruction is real, and the "padding" is one of
++        its operand's bytes. GunValkyrie's 0x0016E360, a value in a data
++        table, is four bytes into `fmul dword ptr [0x001ECCF8]`, after its
++        0xCC, and cut the function 0x0016E0E0 in two.
+         """
+         return (addr in self.observed_seeds
+-                or self.engine.probes_as_prologue(addr))
++                or self.engine.probes_as_prologue(addr)
++                or (addr % 16 == 0 and self._after_function_end(addr)
++                    and self.engine.probes_as_function_body(addr)
++                    and not self._flow_runs_over(addr)))
++
++    def _after_function_end(self, addr: int) -> bool:
++        """The bytes before addr are a ret, `ret n` or padding."""
++        before = self.image.read_bytes_at_va(addr - 3, 3)
++        return bool(before) and len(before) == 3 and (
++            before[2] in (0xC3, 0xCC, 0x90) or before[0] == 0xC2)
++
++    def _flow_runs_over(self, addr: int, max_insns: int = 20000) -> bool:
++        """Does the flow of a function known to start before addr run the
++        instruction that covers it? Followed from the nearest direct call
++        targets on a 16-byte boundary, through branches and measured switch
++        tables; bytes past a ret or a jump, such as the table a sweep walked
++        as code, are not reached."""
++        starts = sorted((t for t in self.engine.get_call_targets()
++                         if t % 16 == 0 and addr - 0x10000 < t < addr),
++                        reverse=True)[:8]
++        for start in starts:
++            seen, work = set(), [start]
++            while work and len(seen) < max_insns:
++                at = work.pop()
++                insn = self.engine.instructions.get(at)
++                if insn is None or at in seen or not start <= at < addr:
++                    continue
++                if insn.end_address > addr:
++                    return True
++                seen.add(at)
++                if insn.is_branch and insn.jump_target is not None:
++                    work.append(insn.jump_target)
++                if insn.is_jump and insn.jump_table is not None:
++                    work.extend(self.engine.jump_table_entries(insn.jump_table))
++                if not insn.is_terminator and insn.mnemonic != "int3":
++                    work.append(insn.end_address)
++        return False
+ 
+     def run(self) -> bool:
+         """
+diff --git a/tools/disasm/functions.py b/tools/disasm/functions.py
+--- a/tools/disasm/functions.py
++++ b/tools/disasm/functions.py
+@@ -162,12 +162,40 @@
+         self._pass_seed_aliases()
+ 
+         self._build_alias_entries()
++        self._close_gap_alias_branches()
+ 
+         # Populate call graph
+         self._build_call_graph()
+ 
+         return len(self.functions)
+ 
++    def _close_gap_alias_branches(self) -> None:
++        """_close_alias_branches again, with the aliases themselves as bodies.
++
++        _build_alias_entries looks for the body a branch lands in among the
++        functions known before any alias was built. An alias in a gap (a
++        method only a vtable names) is a body like them once built, and a
++        piece cut from it can branch back into it. Loons' stream refill
++        0x001A4AE0 is one: the back-edge of its loop, at 0x001A4BA1 in the
++        piece 0x001A4B8B, went to a stub for 0x001A4B20, so a refill that had
++        a second buffer to fill returned without its epilogue, and its caller
++        walked on with the wrong registers. Go over every branch with all the
++        bodies there are, until nothing new turns up.
++        """
++        while True:
++            # The outermost bodies: aliases overlap what they sit in, and the
++            # lookup takes the nearest start.
++            bodies = []
++            for start, end in sorted((f.start, f.end) for f in self.functions.values()):
++                if not bodies or start >= bodies[-1][1]:
++                    bodies.append((start, end))
++            starts = [b[0] for b in bodies]
++            work = [(f.start, f.end) for f in self.functions.values()]
++            if not self._close_alias_branches(bodies, starts, work):
++                return
++            while self._build_alias_functions(bodies, starts):
++                pass
++
+     def _pass_gap_prologues(self, sections: List[SectionInfo]) -> bool:
+         """A function that starts right after a ret, with no padding between.
+ 
+diff --git a/tools/disasm/test_lost_function_starts.py b/tools/disasm/test_lost_function_starts.py
+new file mode 100644
+--- /dev/null
++++ b/tools/disasm/test_lost_function_starts.py
+@@ -0,0 +1,81 @@
++"""A seed the sweep reached out of phase: a lost function start, or a bad seed?
++
++Both land inside a decoded instruction, right after a byte that reads as
++padding. What tells them apart is whether a known function's own flow runs
++that instruction. See Disassembler._trust_mid_instruction_seed.
++"""
++import os
++import sys
++import unittest
++
++sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
++
++from tools.disasm.disasm import Disassembler  # noqa: E402
++from tools.disasm.engine import DisasmEngine  # noqa: E402
++
++BASE = 0x00010000
++
++
++class _Section:
++    name = ".text"
++    executable = True
++    virtual_addr = BASE
++
++
++class _Image:
++    base_address = BASE
++
++    def __init__(self, code):
++        self.image_size = len(code)
++        self.code = code
++        self.section = _Section()
++        self.section.virtual_size = self.section.raw_size = len(code)
++
++    def get_section_at_va(self, va):
++        return self.section if 0 <= va - BASE < len(self.code) else None
++
++    def get_section_data(self, section):
++        return self.code
++
++    def read_bytes_at_va(self, va, n):
++        return self.code[va - BASE:va - BASE + n]
++
++
++def _disasm(code, sweep):
++    """sweep: where to decode from, in order, standing in for the sweep."""
++    d = Disassembler.__new__(Disassembler)
++    d.observed_seeds = set()
++    d.image = _Image(code)
++    d.engine = DisasmEngine(d.image)
++    for off in sweep:
++        d.engine.decode_at(BASE + off)
++    return d
++
++
++# call 0x10010; ret; padding
++CALLER = bytes.fromhex("e80b000000c3") + b"\xcc" * 10
++
++
++class LostFunctionStartTest(unittest.TestCase):
++    def test_start_after_a_table_is_kept(self):
++        # 0x10010: ret; a data table whose last bytes (03 90) swallow the
++        # start of the function at 0x10020 as `add edx, [eax + ...]`.
++        code = (CALLER + b"\xc3" + b"\x04" * 13 + b"\x03\x90"
++                + bytes.fromhex("8b44240c33c0c20400") + b"\xcc" * 7)
++        d = _disasm(code, (0, 0x10, 0x1E))
++        self.assertIsNotNone(d.engine.instruction_covering(BASE + 0x20))
++        self.assertTrue(d._trust_mid_instruction_seed(BASE + 0x20))
++
++    def test_operand_byte_is_not_padding(self):
++        # 0x10010: nops, then `fmul dword ptr [0x4090CCF8]` at 0x1001C: its
++        # 0xCC comes right before 0x10020, where the rest decodes to a ret.
++        code = (CALLER + b"\x90" * 12 + bytes.fromhex("d80df8cc9040")
++                + bytes.fromhex("33c0c3") + b"\xcc" * 11)
++        d = _disasm(code, (0, 0x10))
++        self.assertTrue(d._after_function_end(BASE + 0x20))
++        self.assertTrue(d.engine.probes_as_function_body(BASE + 0x20))
++        self.assertFalse(d._trust_mid_instruction_seed(BASE + 0x20))
++
++
++if __name__ == "__main__":
++    unittest.main()

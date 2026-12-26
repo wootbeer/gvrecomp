@@ -1,6 +1,6 @@
 # Current state
 
-v0.1.4 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
+v0.1.5 (alpha); v0.1.0 was the first public release. The game recompiles (12,258
 functions, 0 failed) and plays on Windows from the start through the
 first stages, with sound, widescreen, frame interpolation and the F1
 menu; nobody has played it through yet. Linux builds and runs (every
@@ -11,11 +11,14 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
 ## How it fits together
 
 - `tools/recomp.py`: the USA `default.xbe` (or the ISO) -> `gen/` through
-  xboxrecomp and patches 0001-0055 (0001-0048 as Mad Dash Recomp's; 0049
+  xboxrecomp and patches 0001-0057 (0001-0048 as Mad Dash Recomp's; 0049
   NtAllocateVirtualMemory hands out whole pages, 0050 NtWriteFile answers
   STATUS_PENDING on an asynchronous handle, 0051 the directory search's
   lock set up once, 0052 the kernel log's path, Orta's 0046; 0053 save
-  states, src/hle/savestate.c; 0054-0055 from upstream v0.19.0). `.data`,
+  states, src/hle/savestate.c; 0054-0055 from upstream v0.19.0; 0056
+  rcpss/rsqrtss as the Pentium III's approximations, Concept of Love's 0044; 0057
+  lost function starts, Loons Recomp's 0051 plus a guard: its plain form
+  cut 0x0016E0E0 in two here). `.data`,
   `EFFDATA` and `DOLBY` are left out of the code sweep. Seeds: `tools/gvr_seeds.json`.
 - `src/xbe.c`, `tools/recomp.py`: title ID 5345000B, the one known dump
   hash and the section layout (keep the two in step).
@@ -115,6 +118,9 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
    Emusyne within 1.1 dB, facts). The chip's 8-point resampler,
    32-sample gain and HRTF glides, attenuation curve and pitch rounding
    (measured); DirectSound's 600 mB default headroom on 2D buffers.
+   3D settings wait for the game's commit (facts). Ours, off by default
+   and bit-exact then: night mode, 7.1, head size (from Concept of Love's
+   toolkit; its Windows spatial sound not ported).
    Shared with Orta, JSRF, Mad Dash.
 
 ## Testing
@@ -129,6 +135,11 @@ plays on a Retroid Pocket 6 (120 fps at 1x-2x with Turnip). Facts about the game
   forward (`3600:lsu:240`) brings up the first tutorial text. gdb (`thread
   apply all bt`) on a stuck run names the game functions; hardware
   watchpoints do not work in the cloud VM.
+- A picture whose draws lack pipelines waits for them (`pipelines_wait`,
+  4 s at most) with the game's clock and sound held as by F1:
+  `GVR_PIPE_WAIT=0` is the old way
+  (holes), `GVR_SLOW_PIPELINES=370` acts like AMD's Windows driver, an
+  empty `--data-dir` starts with no saved pipelines.
 - Before pushing C changes, check that they build for Windows:
   `x86_64-w64-mingw32-gcc -fsyntax-only` on the changed files (package
   gcc-mingw-w64-x86-64, the include paths from `build/dev/build.ninja`).

@@ -36,6 +36,12 @@ default.xbe's (the only one recognised).
   4134, SJ 6.02, CVFS 2.23, SVM 1.06, WXCI 1.17, MFCI 1.02, RNA 3.18
   (RNADS 3.05: ADX output through DirectSound). No Sofdec (no MWSFD): no
   CRI movies.
+- It never boots itself again. XLaunchNewImage (0x0013ADEC) has two
+  callers: XAPI's own return to the dashboard (0x0013E59D) and the game's
+  exit (0x000652A0), whose path is the pointer at 0x0024C32C plus 12, or
+  none (the dashboard) when that is 0. Nothing sets it but a 0 at start-up
+  (0x00065336). So Loons Recomp's later fix to patch 0047 (a warm reboot
+  that hangs on a lock a thread of the old boot took) is not needed here.
 - Music `bgm01.adx`-`bgm21.adx`, voices `VOICE_*.adx`, sound effects in
   `Media\SOUNDADX.BIN`, DSP image `dsstdfx.bin`.
 - 3D sound: the listener is the camera (0x0010CB30 sends the LookAt eye
@@ -46,6 +52,15 @@ default.xbe's (the only one recognised).
   0, 0, 0 (8,838 and 639 calls in a run to a mission), so the Doppler
   term is always 0; it links no SetMin/MaxDistance, SetMode, cone or
   distance/Doppler factor functions.
+- All its 3D settings are DS3D_DEFERRED (apply 1). DirectSound writes them
+  down and works them out in CommitDeferredSettings (0x00190C3C), called at
+  the end of the sound update (0x0010CCBB) and, when asked, after one
+  sound's (0x0010DC68). Not deferred, a listener setting commits everything
+  (0x001914AC) and a buffer's only itself (0x00190E6A). Starting a stopped
+  3D buffer works out its own (0x001947FB, 0x0019482C). DirectSoundDoWork
+  does not (0x00192F4D: finished packets only).
+- Music level, power of the stereo mix over 10 ms up / 400 ms down: about
+  -21 dBFS in the menus, -25 in missions (night mode's middle: -24).
 - 3D algorithm: DirectSoundUseFullHRTF (0x001901F6, at sound start-up)
   installs XDK 4134's full HRTF functions (CHRTFSource_SetFullHRTF5Channel
   0x00190127 fills the table at 0x001994D8): position less the listener's
@@ -468,6 +483,16 @@ default.xbe's (the only one recognised).
   menu, then nothing: A or Start skips it); it is drawn full screen with
   2D black bars over rows 0-83 and 396-479 (a 640x312 band), and its
   flashbacks are a 4:3-wide picture over a full-screen fade.
+
+## The loading screen
+
+- Its picture is one 1024x1024 DXT1 atlas, drawn after New Game as two
+  halves the screen's width (2 quads, 4 while they move) that slide shut
+  from above and below in 15 frames, over the title, which the game goes on
+  drawing under them until its scene ends; then the picture is the frame's
+  first draw. They slide open again over the stage. Blended (source alpha),
+  alpha test on. The boot logos are the only other textured pictures as
+  wide as the screen (title, demo and missions 1, 4 and 9 looked at).
 
 ## The HUD (seen at 16:9 in Valley 1, frame capture)
 

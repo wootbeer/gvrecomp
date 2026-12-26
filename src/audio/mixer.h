@@ -68,8 +68,10 @@ void gvr_mixer_shutdown(void);
 /* Hold every voice (silence, no cursor moves) while the options overlay is open. */
 void gvr_mixer_set_paused(bool on);
 /* The output setting changed (Stereo, Headphones, 5.1): reopens the device
- * with two or six channels as needed. */
+ * with two, six or eight channels as needed. */
 void gvr_mixer_apply_output(void);
+/* Changes to several voices at once: no block is mixed between true and false. */
+void gvr_mixer_hold(bool on);
 
 int  gvr_voice_create(const gvr_voice_desc *desc);  /* returns id > 0, or 0 */
 void gvr_voice_destroy(int id);
@@ -111,12 +113,13 @@ void gvr_voice_set_3d_ears(int id, float gain, float lateral, float front);
  * 31-tap FIR at 48 kHz (index 0 the newest sample; 0 left, 1 right) and
  * each ear's delay in samples; front and back, the gains of the front and
  * back speaker pairs on 5.1 (each ear feeds its side of both; 1 and 0 on
- * stereo). Stereo voices are panned to the middle. */
+ * stereo); side, that of 7.1's side pair (0 on the others). Stereo voices
+ * are panned to the middle. */
 #define GVR_HRTF_TAPS 31
 void gvr_voice_set_3d_hrtf(int id, float gain, float h[2][GVR_HRTF_TAPS], const float delay[2], float front,
-                           float back);
+                           float back, float side);
 /* 5.1: a 3D voice panned between the two nearest of the four corner
- * speakers (front +-30, back +-110 degrees), as the Xbox's 3D mixing did
+ * speakers (front +-30, back +-110 degrees; 7.1: sides +-90, back +-150), as the Xbox's 3D mixing did
  * on surround; same arguments as the ears. */
 void gvr_voice_set_3d_surround(int id, float gain, float lateral, float front);
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version (not released yet)
+## v0.1.5 (alpha)
 
 ### Added
 
@@ -15,7 +15,14 @@
   default. Saving the game saves this GVP too.
 - **CHD disc images** (GitHub issue 6). Besides `.iso` and `.xiso`, the
   game files can come from a compressed `.chd` image (made with MAME's
-  `chdman createdvd`), which takes about half the space.
+  `chdman createdvd` or `createcd`), which takes about half the space.
+- **Night mode** (F1, Sound: Off, Low or High). Makes quiet sounds louder
+  and loud ones quieter, for playing at low volume. Off by default.
+- **7.1 speakers** (F1, Sound, Output). Sounds beside you get their own
+  side speakers. Not tried on real 7.1 speakers yet.
+- **Head size** (F1, Sound). The Xbox's 3D sound was made for one size of
+  head; on headphones, a smaller or larger one may make it easier to
+  tell where a sound comes from. Normal is the same as the Xbox.
 - **2D filter** (Settings, Display, 2D filter: Sharp or Smooth). The game
   draws its HUD, menus and text sharp, which looks blocky at higher
   resolutions. Smooth blends them instead. Sharp, as the game draws them,
@@ -31,8 +38,40 @@
   click to bring it back. (With mouse aim on, it was already hidden in
   play.)
 
+### Changed
+
+- **Sound takes about a quarter less processor time** and sounds exactly
+  the same. This helps slower devices and battery life.
+
 ### Fixed
 
+- **Walls and objects missing for a moment** (Discord). The first time
+  something new came into view, it could be missing until its shader was
+  ready, for seconds on some graphics cards. This left holes in places
+  like Civilian Base 2. The game now pauses briefly until it is ready, so
+  the first time can hitch a little. Shaders are saved for the next time.
+- **Widescreen: the title no longer shows beside the loading screen.**
+  The loading picture slides shut over the title like two doors, but the
+  title stayed in view in the strips at the sides. The strips now go
+  black with the doors.
+- **Android: fixed a crash when coming back to the app.** Leaving the game
+  and returning could close it.
+- **Android: the game now pauses while the app is in the background** and
+  goes on where it was when you come back. It used to run on out of sight.
+- **Less input lag.** A finished picture now goes to the screen right away
+  instead of waiting for the next refresh first, which could add up to
+  one frame. The game also reads the controller as it is right then,
+  not as it was a few milliseconds earlier.
+- **3D sounds move together with the camera.** The game sends all its 3D
+  sound changes for a frame as one group, as on the Xbox, instead of
+  each one taking effect right away.
+- **Two missing pieces of the game's code are back.** When we translate the
+  game's code, two of its functions were skipped by mistake. We have not
+  seen anything in the game go wrong because of it.
+- **Math closer to the Xbox's processor.** Two quick math steps (one over
+  a number, and one over its square root) now give the Xbox's rough
+  answers instead of exact ones, as the game was made with. Other Xbox
+  ports found effects that showed late or not at all because of this.
 - Fewer stalls on Windows when the game streams music and data from
   disk: files the game only reads now use Windows' file cache.
 - A new game thread no longer starts out marked as busy when it was made

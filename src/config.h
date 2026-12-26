@@ -74,14 +74,19 @@ typedef struct gvr_settings {
     int  pic_gamma;         /* 50..200: 100 as is, more brightens the midtones */
     int  pic_saturation;    /* 0..200 % */
     int  audio_out;         /* GVR_AUDIO_*: stereo; mono; headphones (with hrtf off, a model head);
-                               or 5.1, 3D sounds around four speakers (mixer.c) */
+                               5.1, 3D sounds around four speakers (mixer.c); or 7.1, six */
     bool hrtf;              /* 3D sounds through the Xbox's HRTF filters (on 5.1 shared front and
                                back), else a pan, the model head or the corners (dsound_hle.c) */
+    int  head_size;         /* GVR_HEAD_*: the head the HRTF is fitted to (dsound_hle.c) */
+    int  night_mode;        /* 0 off, 1 low, 2 high: quiet up, loud down (mixer.c) */
 } gvr_settings;
 
 /* 21:9 is the game's widescreen mode made wider (2.37:1, 64:27). */
 enum { GVR_ASPECT_4_3, GVR_ASPECT_16_9, GVR_ASPECT_21_9, GVR_ASPECT_COUNT };
-enum { GVR_AUDIO_STEREO, GVR_AUDIO_MONO, GVR_AUDIO_HEADPHONES, GVR_AUDIO_SURROUND, GVR_AUDIO_COUNT };
+enum { GVR_AUDIO_STEREO, GVR_AUDIO_MONO, GVR_AUDIO_HEADPHONES, GVR_AUDIO_SURROUND, GVR_AUDIO_SURROUND71,
+       GVR_AUDIO_COUNT };
+#define GVR_AUDIO_IS_SURROUND(o) ((o) == GVR_AUDIO_SURROUND || (o) == GVR_AUDIO_SURROUND71)
+enum { GVR_HEAD_SMALLEST, GVR_HEAD_SMALL, GVR_HEAD_NORMAL, GVR_HEAD_LARGE, GVR_HEAD_LARGEST, GVR_HEAD_COUNT };
 /* Android's on-screen controls: hidden while a gamepad is connected, always shown, or never. */
 enum { GVR_TOUCH_AUTO, GVR_TOUCH_ALWAYS, GVR_TOUCH_OFF, GVR_TOUCH_COUNT };
 /* The whole picture with bars; stretched to the window; zoomed to fill it,
