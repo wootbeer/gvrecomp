@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version (not released yet)
+## v0.1.5 (alpha)
 
 ### Added
 
@@ -38,6 +38,11 @@
   click to bring it back. (With mouse aim on, it was already hidden in
   play.)
 
+### Changed
+
+- **Sound takes about a quarter less processor time** and sounds exactly
+  the same. This helps slower devices and battery life.
+
 ### Fixed
 
 - **Walls and objects missing for a moment** (Discord). The first time
@@ -60,6 +65,9 @@
 - **3D sounds move together with the camera.** The game sends all its 3D
   sound changes for a frame as one group, as on the Xbox, instead of
   each one taking effect right away.
+- **Two missing pieces of the game's code are back.** When we translate the
+  game's code, two of its functions were skipped by mistake. We have not
+  seen anything in the game go wrong because of it.
 - **Math closer to the Xbox's processor.** Two quick math steps (one over
   a number, and one over its square root) now give the Xbox's rough
   answers instead of exact ones, as the game was made with. Other Xbox

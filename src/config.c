@@ -567,6 +567,8 @@ bool gvr_settings_set(const gvr_config *cfg, const char *name, const char *value
     if (strcmp(key, "audio_3d") == 0) {     /* the values the menu shows, too */
         if (strcmp(value, "5.1") == 0)
             value = "surround";
+        else if (strcmp(value, "7.1") == 0)
+            value = "surround71";
         else if (strcmp(value, "stereo") == 0)
             value = "speakers";
     }
