@@ -484,6 +484,16 @@ default.xbe's (the only one recognised).
   2D black bars over rows 0-83 and 396-479 (a 640x312 band), and its
   flashbacks are a 4:3-wide picture over a full-screen fade.
 
+## The loading screen
+
+- Its picture is one 1024x1024 DXT1 atlas, drawn after New Game as two
+  halves the screen's width (2 quads, 4 while they move) that slide shut
+  from above and below in 15 frames, over the title, which the game goes on
+  drawing under them until its scene ends; then the picture is the frame's
+  first draw. They slide open again over the stage. Blended (source alpha),
+  alpha test on. The boot logos are the only other textured pictures as
+  wide as the screen (title, demo and missions 1, 4 and 9 looked at).
+
 ## The HUD (seen at 16:9 in Valley 1, frame capture)
 
 - The gauges are a handful of pre-transformed 2D draws at the end of the

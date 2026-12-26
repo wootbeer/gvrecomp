@@ -2365,6 +2365,7 @@ static bool hud_sprite(uint32_t base, uint32_t stride, uint32_t first, uint32_t 
 #define HUD_SPLIT_MAX 256             /* vertices: a batch up to 64 quads is split */
 static float hud_vertex_anchor[HUD_SPLIT_MAX];
 static bool hud_split;                  /* the draw's anchor is per vertex, in hud_vertex_anchor */
+static bool hud_doors;                  /* a picture that covers what is under it: the strips beside it too */
 
 /* The side a HUD piece from x0 to x1 goes to: by its middle; a piece
  * wider than half the screen (the dialogue panel the left gauge turns into,
@@ -2469,7 +2470,7 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
 
     *k = 1.0f;
     *anchor = 0.0f;
-    hud_split = false;
+    hud_split = hud_doors = false;
     bool frame_first = hud_frame_draws++ == 0;
     if (!hud_sprite(base, stride, first, count, b))
         return;
@@ -2533,6 +2534,12 @@ static void hud_squeeze(bool quads, uint32_t base, uint32_t stride, uint32_t fir
          * there. They are cleared to black, as the window's bars are. */
         if (frame_first && b[1] <= 0.5f && b[3] >= (float)rth - 1.5f)
             gvr_gfx_clear(0xF0u, 0xFF000000u, 1.0f, 0);
+        /* Drawn over the frame instead: the loading screen's picture is two
+         * halves that slide shut over the title, which the game goes on
+         * drawing under them, and open again over the stage. The strips
+         * showed the title beside the closed picture. They are covered in
+         * black as far as the picture covers its part (submit_draw). */
+        hud_doors = opaque && RS(RS_ALPHABLENDENABLE) && RS(RS_SRCBLEND) == 0x302 && RS(RS_DESTBLEND) == 0x303;
         return;
     }
     *k = (4.0f / 3.0f) / gvr_widescreen_ratio();
@@ -2884,6 +2891,23 @@ static void submit_draw(uint32_t type, uint32_t base, uint32_t stride, uint32_t 
          * the next frame. */
         gvr_gfx_set_draw_source((const void *)XBOX_PTR(base + first * stride));
         gvr_gfx_draw(&d, vbuf, count, ibuf, ni);
+        if (hud_doors) {
+            /* The same picture as wide as the screen and black, clipped to
+             * the strip at each side: its own alpha and pipeline. */
+            int rtw, rth;
+            int16_t in[2] = { d.scissor[0], d.scissor[2] };
+            target_size(&rtw, &rth);
+            for (uint32_t i = 0; i < count; i++) {
+                vbuf[i].pos[0] /= hud_k;
+                vbuf[i].diffuse &= 0xFF000000u;
+            }
+            d.no_blend = true;
+            for (int side = 0; side < 2; side++) {
+                d.scissor[0] = side ? in[1] : 0;
+                d.scissor[2] = side ? (int16_t)rtw : in[0];
+                gvr_gfx_draw(&d, vbuf, count, ibuf, ni);
+            }
+        }
     }
     draws_drawn++;
 }
