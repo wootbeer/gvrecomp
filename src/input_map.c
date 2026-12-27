@@ -53,12 +53,13 @@ static SDL_AtomicInt mouse_held;
 /* Quick taps (input_map.h). "noted" is filled by the event watch, "now" is
  * what the game sees for one frame of its own. */
 #define TAP_PADS     8
-#define TAP_STALE_MS 500        /* nothing read for this long (loading): too old to press */
+#define TAP_STALE_MS 100        /* unread for this long (loading): too old to press */
 #define TAP_HOLD_MS  33         /* reads with no new frame: a tap still ends */
+/* When each was pressed (SDL_GetTicks; 0: not). */
 typedef struct taps {
-    Uint32 key[SDL_SCANCODE_COUNT / 32 + 1];
-    SDL_MouseButtonFlags mouse;
-    struct { SDL_JoystickID id; Uint32 buttons; } pad[TAP_PADS];
+    Uint64 key[SDL_SCANCODE_COUNT];
+    Uint64 mouse[SDL_BUTTON_X2 + 1];
+    struct { SDL_JoystickID id; Uint64 button[SDL_GAMEPAD_BUTTON_COUNT]; } pad[TAP_PADS];
 } taps;
 static SDL_SpinLock tap_lock;
 static taps tap_noted, tap_now;
@@ -75,6 +76,8 @@ void gvr_taps_clear(void)
 
 bool SDLCALL gvr_taps_event(void *unused, SDL_Event *ev)
 {
+    Uint64 t = SDL_max(SDL_GetTicks(), 1);
+
     (void)unused;
     if (ev->type == SDL_EVENT_WINDOW_FOCUS_LOST) {
         gvr_taps_clear();
@@ -101,34 +104,44 @@ bool SDLCALL gvr_taps_event(void *unused, SDL_Event *ev)
         /* Alt+Enter is the fullscreen toggle (renderer.c), not a button */
         if (!ev->key.repeat && ev->key.scancode > SDL_SCANCODE_UNKNOWN && ev->key.scancode < SDL_SCANCODE_COUNT &&
             !(ev->key.scancode == SDL_SCANCODE_RETURN && (ev->key.mod & SDL_KMOD_ALT)))
-            tap_noted.key[ev->key.scancode / 32] |= 1u << (ev->key.scancode % 32);
+            tap_noted.key[ev->key.scancode] = t;
     } else if (ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
         /* not the click that takes the mouse (gvr_mouse_set_captured) */
         if (SDL_GetAtomicInt(&mouse_held) == 1 && ev->button.button >= 1 && ev->button.button <= SDL_BUTTON_X2)
-            tap_noted.mouse |= SDL_BUTTON_MASK(ev->button.button);
-    } else if (ev->gbutton.button < 32) {
+            tap_noted.mouse[ev->button.button] = t;
+    } else if (ev->gbutton.button < SDL_GAMEPAD_BUTTON_COUNT) {
         int slot = -1;
         for (int i = 0; i < TAP_PADS; i++)
             if (tap_noted.pad[i].id == ev->gbutton.which || (slot < 0 && !tap_noted.pad[i].id))
                 slot = i;
         if (slot >= 0) {
             tap_noted.pad[slot].id = ev->gbutton.which;
-            tap_noted.pad[slot].buttons |= 1u << ev->gbutton.button;
+            tap_noted.pad[slot].button[ev->gbutton.button] = t;
         }
     }
     SDL_UnlockSpinlock(&tap_lock);
     return true;
 }
 
+static void drop_stale(Uint64 *at, int n, Uint64 t)
+{
+    for (int i = 0; i < n; i++)
+        if (at[i] && t - at[i] > TAP_STALE_MS)
+            at[i] = 0;
+}
+
 void gvr_taps_frame(uint64_t frame)
 {
-    Uint64 t = SDL_GetTicks();
+    Uint64 t;
 
     SDL_LockSpinlock(&tap_lock);
+    t = SDL_GetTicks();
     if (frame != tap_frame || t - tap_taken > TAP_HOLD_MS) {
-        if (t - tap_taken > TAP_STALE_MS)
-            SDL_zero(tap_noted);
         tap_now = tap_noted;
+        drop_stale(tap_now.key, SDL_arraysize(tap_now.key), t);
+        drop_stale(tap_now.mouse, SDL_arraysize(tap_now.mouse), t);
+        for (int i = 0; i < TAP_PADS; i++)
+            drop_stale(tap_now.pad[i].button, SDL_arraysize(tap_now.pad[i].button), t);
         SDL_zero(tap_noted);
         tap_frame = frame;
         tap_taken = t;
@@ -143,7 +156,7 @@ bool gvr_key_pressed(SDL_Scancode key)
     if (key <= SDL_SCANCODE_UNKNOWN || key >= SDL_SCANCODE_COUNT)
         return false;
     SDL_LockSpinlock(&tap_lock);
-    tapped = (tap_now.key[key / 32] >> (key % 32)) & 1;
+    tapped = tap_now.key[key] != 0;
     SDL_UnlockSpinlock(&tap_lock);
     return tapped || SDL_GetKeyboardState(NULL)[key];
 }
@@ -153,10 +166,10 @@ bool gvr_key_pressed(SDL_Scancode key)
  * are separate presses. The press starts when the game first reads it: a
  * slow frame cannot lose one. No more than 2 notches wait, so the presses
  * stop soon after the wheel does, and a turn the other way drops them; so
- * does half a second in which the game read nothing (loading). */
+ * does a quarter second in which the game read nothing (loading). */
 #define WHEEL_MS       50
 #define WHEEL_WAITING  2
-#define WHEEL_STALE_MS 500
+#define WHEEL_STALE_MS 250      /* 2 notches take 200 */
 static float  wheel_part;           /* less than a notch, from fine wheels */
 static int    wheel_notches;        /* waiting: up positive */
 static int    wheel_down;           /* the button pressed now, 0: none */
@@ -249,7 +262,9 @@ SDL_MouseButtonFlags gvr_mouse_buttons(void)
     /* a mouse's sixth and seventh buttons are not the wheel */
     b &= SDL_BUTTON_MASK(GVR_WHEEL_UP) - 1;
     SDL_LockSpinlock(&tap_lock);
-    b |= tap_now.mouse;
+    for (int i = SDL_BUTTON_LEFT; i <= SDL_BUTTON_X2; i++)
+        if (tap_now.mouse[i])
+            b |= SDL_BUTTON_MASK(i);
     SDL_UnlockSpinlock(&tap_lock);
     return b | wheel_buttons();
 }
@@ -346,12 +361,12 @@ int gvr_input_pad_level(SDL_Gamepad *g, int pad)
         int v = SDL_GetGamepadAxis(g, (SDL_GamepadAxis)(pad - GVR_PAD_AXIS));
         return v > 0 ? v * 255 / 32767 : 0;
     }
-    if (pad < 32) {
+    if (pad < SDL_GAMEPAD_BUTTON_COUNT) {
         SDL_JoystickID id = SDL_GetGamepadID(g);
         bool tapped = false;
         SDL_LockSpinlock(&tap_lock);
         for (int i = 0; i < TAP_PADS; i++)
-            if (tap_now.pad[i].id == id && (tap_now.pad[i].buttons >> pad & 1))
+            if (tap_now.pad[i].id == id && tap_now.pad[i].button[pad])
                 tapped = true;
         SDL_UnlockSpinlock(&tap_lock);
         if (tapped)
