@@ -111,6 +111,7 @@ static void input_init(void)
     if (ready)
         return;
     ready = true;
+    SDL_AddEventWatch(gvr_taps_event, NULL);
     if (!SDL_InitSubSystem(SDL_INIT_GAMEPAD))
         SDL_Log("input: gamepads unavailable: %s", SDL_GetError());
 }
@@ -234,9 +235,9 @@ static bool script_holds(const char *name)
     return false;
 }
 
-static int16_t axis_from_keys(const bool *k, SDL_Scancode neg, SDL_Scancode pos)
+static int16_t axis_from_keys(SDL_Scancode neg, SDL_Scancode pos)
 {
-    return (int16_t)((k[pos] ? 32767 : 0) - (k[neg] ? 32767 : 0));
+    return (int16_t)((gvr_key_pressed(pos) ? 32767 : 0) - (gvr_key_pressed(neg) ? 32767 : 0));
 }
 
 static int16_t clamp16(int v)
@@ -302,6 +303,7 @@ static void read_port(int port, pad_state *s)
     SDL_Gamepad *g = pads[port];
 
     memset(s, 0, sizeof *s);
+    gvr_taps_frame(gvr_gfx_frame_count());
     /* Without the focus SDL stops updating the controllers, and a stick
      * left tilted kept a menu scrolling: the game sees nothing pressed. */
     if (!gvr_gfx_window_focused()) {
@@ -321,7 +323,7 @@ static void read_port(int port, pad_state *s)
             [GVR_IN_LTHUMB] = { XB_LTHUMB, -1 }, [GVR_IN_RTHUMB] = { XB_RTHUMB, -1 },
         };
         const gvr_binding *bind = gvr_input_bindings();
-        const bool *k = port == 0 ? SDL_GetKeyboardState(NULL) : NULL;
+        const bool k = port == 0;
         /* With Alt held, Enter is the fullscreen toggle (renderer.c), not a button. */
         bool alt = (SDL_GetModState() & SDL_KMOD_ALT) != 0;
         SDL_MouseButtonFlags mb = k ? gvr_mouse_buttons() : 0;
@@ -329,7 +331,7 @@ static void read_port(int port, pad_state *s)
             int level = gvr_input_pad_level(g, bind[i].pad);
             if (bind[i].mouse && (mb & SDL_BUTTON_MASK(bind[i].mouse)))
                 level = 255;
-            if (k && bind[i].key != SDL_SCANCODE_UNKNOWN && k[bind[i].key] &&
+            if (k && gvr_key_pressed(bind[i].key) &&
                 !(alt && bind[i].key == SDL_SCANCODE_RETURN))
                 level = 255;
             if (port == 0 && (i == GVR_IN_SPECIAL || i == GVR_IN_QTURN) &&
@@ -377,16 +379,14 @@ static void read_port(int port, pad_state *s)
     }
 
     if (port == 0) {
-        const bool *k = SDL_GetKeyboardState(NULL);
-
         apply_script(s);            /* GVR_INPUT_SCRIPT: as a controller would */
         int16_t lx, ly, rx, ry;
 
         /* Keys win over a resting stick, not over a held one. */
-        lx = axis_from_keys(k, SDL_SCANCODE_A, SDL_SCANCODE_D);
-        ly = axis_from_keys(k, SDL_SCANCODE_S, SDL_SCANCODE_W);
-        rx = axis_from_keys(k, SDL_SCANCODE_J, SDL_SCANCODE_L);
-        ry = axis_from_keys(k, SDL_SCANCODE_K, SDL_SCANCODE_I);
+        lx = axis_from_keys(SDL_SCANCODE_A, SDL_SCANCODE_D);
+        ly = axis_from_keys(SDL_SCANCODE_S, SDL_SCANCODE_W);
+        rx = axis_from_keys(SDL_SCANCODE_J, SDL_SCANCODE_L);
+        ry = axis_from_keys(SDL_SCANCODE_K, SDL_SCANCODE_I);
         if (lx) s->thumb[0] = lx;
         if (ly) s->thumb[1] = ly;
         {   /* The aim (the right stick: its x twists the upper body, about

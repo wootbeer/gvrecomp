@@ -222,6 +222,7 @@ static void set_open(bool on)
     dirty = true;
     quit_armed = false;
     if (on) {
+        gvr_taps_clear();       /* the press that opened them (Start + Back) */
         selected = 0;
         page = PAGE_MAIN;
         controls = capture = false;

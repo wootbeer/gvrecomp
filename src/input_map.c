@@ -10,6 +10,7 @@
  */
 
 #include "input_map.h"
+#include "gfx/overlay.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -48,6 +49,104 @@ static gvr_binding bindings[GVR_IN_ALL];
 static SDL_SpinLock mouse_lock;
 static float mouse_dx, mouse_dy;
 static SDL_AtomicInt mouse_held;
+
+/* Quick taps (input_map.h). "noted" is filled by the event watch, "now" is
+ * what the game sees for one frame of its own. */
+#define TAP_PADS     8
+#define TAP_STALE_MS 500        /* nothing read for this long (loading): too old to press */
+#define TAP_HOLD_MS  33         /* reads with no new frame: a tap still ends */
+typedef struct taps {
+    Uint32 key[SDL_SCANCODE_COUNT / 32 + 1];
+    SDL_MouseButtonFlags mouse;
+    struct { SDL_JoystickID id; Uint32 buttons; } pad[TAP_PADS];
+} taps;
+static SDL_SpinLock tap_lock;
+static taps tap_noted, tap_now;
+static uint64_t tap_frame;
+static Uint64 tap_taken;
+
+void gvr_taps_clear(void)
+{
+    SDL_LockSpinlock(&tap_lock);
+    SDL_zero(tap_noted);
+    SDL_zero(tap_now);
+    SDL_UnlockSpinlock(&tap_lock);
+}
+
+bool SDLCALL gvr_taps_event(void *unused, SDL_Event *ev)
+{
+    (void)unused;
+    if (ev->type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+        gvr_taps_clear();
+        return true;
+    }
+    if (ev->type == SDL_EVENT_GAMEPAD_REMOVED) {
+        SDL_LockSpinlock(&tap_lock);
+        for (int i = 0; i < TAP_PADS; i++) {
+            if (tap_noted.pad[i].id == ev->gdevice.which)
+                SDL_zero(tap_noted.pad[i]);
+            if (tap_now.pad[i].id == ev->gdevice.which)
+                SDL_zero(tap_now.pad[i]);
+        }
+        SDL_UnlockSpinlock(&tap_lock);
+        return true;
+    }
+    if (ev->type != SDL_EVENT_KEY_DOWN && ev->type != SDL_EVENT_MOUSE_BUTTON_DOWN &&
+        ev->type != SDL_EVENT_GAMEPAD_BUTTON_DOWN)
+        return true;
+    if (gvr_overlay_open())             /* the options' press, closing them included */
+        return true;
+    SDL_LockSpinlock(&tap_lock);
+    if (ev->type == SDL_EVENT_KEY_DOWN) {
+        /* Alt+Enter is the fullscreen toggle (renderer.c), not a button */
+        if (!ev->key.repeat && ev->key.scancode > SDL_SCANCODE_UNKNOWN && ev->key.scancode < SDL_SCANCODE_COUNT &&
+            !(ev->key.scancode == SDL_SCANCODE_RETURN && (ev->key.mod & SDL_KMOD_ALT)))
+            tap_noted.key[ev->key.scancode / 32] |= 1u << (ev->key.scancode % 32);
+    } else if (ev->type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+        /* not the click that takes the mouse (gvr_mouse_set_captured) */
+        if (SDL_GetAtomicInt(&mouse_held) == 1 && ev->button.button >= 1 && ev->button.button <= SDL_BUTTON_X2)
+            tap_noted.mouse |= SDL_BUTTON_MASK(ev->button.button);
+    } else if (ev->gbutton.button < 32) {
+        int slot = -1;
+        for (int i = 0; i < TAP_PADS; i++)
+            if (tap_noted.pad[i].id == ev->gbutton.which || (slot < 0 && !tap_noted.pad[i].id))
+                slot = i;
+        if (slot >= 0) {
+            tap_noted.pad[slot].id = ev->gbutton.which;
+            tap_noted.pad[slot].buttons |= 1u << ev->gbutton.button;
+        }
+    }
+    SDL_UnlockSpinlock(&tap_lock);
+    return true;
+}
+
+void gvr_taps_frame(uint64_t frame)
+{
+    Uint64 t = SDL_GetTicks();
+
+    SDL_LockSpinlock(&tap_lock);
+    if (frame != tap_frame || t - tap_taken > TAP_HOLD_MS) {
+        if (t - tap_taken > TAP_STALE_MS)
+            SDL_zero(tap_noted);
+        tap_now = tap_noted;
+        SDL_zero(tap_noted);
+        tap_frame = frame;
+        tap_taken = t;
+    }
+    SDL_UnlockSpinlock(&tap_lock);
+}
+
+bool gvr_key_pressed(SDL_Scancode key)
+{
+    bool tapped;
+
+    if (key <= SDL_SCANCODE_UNKNOWN || key >= SDL_SCANCODE_COUNT)
+        return false;
+    SDL_LockSpinlock(&tap_lock);
+    tapped = (tap_now.key[key / 32] >> (key % 32)) & 1;
+    SDL_UnlockSpinlock(&tap_lock);
+    return tapped || SDL_GetKeyboardState(NULL)[key];
+}
 
 /* The wheel has no held state, only notches. A press lasts 50 ms (3 of the
  * game's frames) and a rest as long follows it, so notches turned quickly
@@ -149,6 +248,9 @@ SDL_MouseButtonFlags gvr_mouse_buttons(void)
     }
     /* a mouse's sixth and seventh buttons are not the wheel */
     b &= SDL_BUTTON_MASK(GVR_WHEEL_UP) - 1;
+    SDL_LockSpinlock(&tap_lock);
+    b |= tap_now.mouse;
+    SDL_UnlockSpinlock(&tap_lock);
     return b | wheel_buttons();
 }
 
@@ -243,6 +345,17 @@ int gvr_input_pad_level(SDL_Gamepad *g, int pad)
     if (pad >= GVR_PAD_AXIS) {      /* triggers are 0..32767 in SDL */
         int v = SDL_GetGamepadAxis(g, (SDL_GamepadAxis)(pad - GVR_PAD_AXIS));
         return v > 0 ? v * 255 / 32767 : 0;
+    }
+    if (pad < 32) {
+        SDL_JoystickID id = SDL_GetGamepadID(g);
+        bool tapped = false;
+        SDL_LockSpinlock(&tap_lock);
+        for (int i = 0; i < TAP_PADS; i++)
+            if (tap_now.pad[i].id == id && (tap_now.pad[i].buttons >> pad & 1))
+                tapped = true;
+        SDL_UnlockSpinlock(&tap_lock);
+        if (tapped)
+            return 255;
     }
     return SDL_GetGamepadButton(g, (SDL_GamepadButton)pad) ? 255 : 0;
 }

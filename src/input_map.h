@@ -73,4 +73,18 @@ float gvr_mouse_wheel_y(const SDL_MouseWheelEvent *ev);     /* up positive, natu
 bool gvr_input_load_line(const char *name, const char *value);
 size_t gvr_input_save(char *out, size_t cap);
 
+/* Quick taps. The game looks at what is held once a frame, so a press let
+ * go again before that look was lost. Each press is noted and counts for
+ * one of the game's frames, held or not.
+ * gvr_taps_event: SDL's event watch, called as SDL's own held state changes
+ *   (from whichever thread pumped), not when the event is handled: later,
+ *   a press already read as held could count again.
+ * gvr_taps_frame: before each read, with the game's frame number; reads in
+ *   one frame see the same taps.
+ * gvr_taps_clear: the options opened, or the window lost the focus. */
+bool SDLCALL gvr_taps_event(void *unused, SDL_Event *ev);
+void gvr_taps_frame(uint64_t frame);
+void gvr_taps_clear(void);
+bool gvr_key_pressed(SDL_Scancode key);         /* held or tapped (never SDL_SCANCODE_UNKNOWN) */
+
 #endif

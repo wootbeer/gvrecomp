@@ -8,6 +8,12 @@
   set to a button in F1, Controls, such as changing weapons. Each notch
   is one press. Nothing is on the wheel until you set it.
 
+### Fixed
+
+- **Very quick taps are no longer lost.** A key, mouse button or
+  controller button pressed and let go within one frame of the game could
+  be missed. Now every tap counts, once.
+
 ## v0.1.5 (alpha)
 
 ### Added
