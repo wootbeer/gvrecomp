@@ -1,0 +1,37 @@
+diff --git a/src/gpu/vulkan/SDL_gpu_vulkan.c b/src/gpu/vulkan/SDL_gpu_vulkan.c
+index ad76aa7..76c3f80 100644
+--- a/src/gpu/vulkan/SDL_gpu_vulkan.c
++++ b/src/gpu/vulkan/SDL_gpu_vulkan.c
+@@ -4717,11 +4717,14 @@ static Uint32 VULKAN_INTERNAL_CreateSwapchain(
+     windowData->width = swapchainSupportDetails.capabilities.currentExtent.width;
+     windowData->height = swapchainSupportDetails.capabilities.currentExtent.height;
+ #else
++    /* GunValkyrie Recomp (patches/SDL/0006): the size this one is made for */
++    const Uint32 createWidth = windowData->swapchainCreateWidth;
++    const Uint32 createHeight = windowData->swapchainCreateHeight;
+     windowData->width = SDL_clamp(
+-        windowData->swapchainCreateWidth,
++        createWidth,
+         swapchainSupportDetails.capabilities.minImageExtent.width,
+         swapchainSupportDetails.capabilities.maxImageExtent.width);
+-    windowData->height = SDL_clamp(windowData->swapchainCreateHeight,
++    windowData->height = SDL_clamp(createHeight,
+         swapchainSupportDetails.capabilities.minImageExtent.height,
+         swapchainSupportDetails.capabilities.maxImageExtent.height);
+ #endif
+@@ -4941,6 +4944,15 @@ static Uint32 VULKAN_INTERNAL_CreateSwapchain(
+     }
+ 
+     windowData->needsSwapchainRecreate = false;
++#ifndef SDL_PLATFORM_APPLE
++    /* GunValkyrie Recomp (patches/SDL/0006): a resize from another thread
++     * (Android) while this one was made: its flag was just cleared. */
++    int nowWidth = 0, nowHeight = 0;
++    if (SDL_GetWindowSizeInPixels(windowData->window, &nowWidth, &nowHeight) && nowWidth > 0 && nowHeight > 0 &&
++        ((Uint32)nowWidth != createWidth || (Uint32)nowHeight != createHeight)) {
++        windowData->needsSwapchainRecreate = true;
++    }
++#endif
+     return true;
+ }
+ 
