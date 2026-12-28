@@ -2360,6 +2360,40 @@ static rtarget *target_of(const gvr_surface *s, const gvr_surface *z)
     return target_for_surface(&scratch);
 }
 
+/* About how much video memory the frame, the render targets and the game's
+ * textures take, for the log: none of them is given back while playing, and
+ * the game puts its effects' pictures at other addresses from one stage to
+ * the next. The textures are the game thread's, counted as they are now. */
+static void targets_log(const char *why)
+{
+    const double mb = 1048576.0, z = depth_format == SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT ? 4 : 8;
+    double frame = (double)sc(frame_w) * sc(frame_h) *
+                   (8 + (frame_alt ? 4 : 0) + z * nsamples + (frame_ms ? 4 * nsamples : 0));    /* and the output */
+    double all = 0, tex = 0;
+    char sizes[400] = "";
+    size_t n = 0;
+
+    for (int i = 0; i < ntargets; i++) {
+        const rtarget *t = &targets[i];
+        double px = (double)t->pw * t->ph;
+        int same = 0;
+        bool first = true;
+        all += px * (4 + (t->depth ? z * (t->ms ? nsamples : 1) : 0) + (t->ms ? 4 * nsamples : 0));
+        for (int j = 0; j < ntargets; j++)
+            if (targets[j].pw == t->pw && targets[j].ph == t->ph) {
+                same++;
+                first &= j >= i;
+            }
+        if (first && n < sizeof sizes)
+            n += (size_t)snprintf(sizes + n, sizeof sizes - n, "%s%dx %ux%u", n ? ", " : "", same, t->pw, t->ph);
+    }
+    for (int i = 0; i < ntextures; i++)
+        tex += (double)textures[i].w * textures[i].h *
+               (textures[i].bc == 1 ? 0.5 : textures[i].bc ? 1.0 : 4.0) * (4.0 / 3.0);
+    SDL_Log("gfx: %s: about %.0f MB in %d render targets (%s), %.0f MB for the frame, %.0f MB in %d textures",
+            why, all / mb, ntargets, sizes, frame / mb, tex / mb, ntextures);
+}
+
 static rtarget *target_for_surface_as(const gvr_surface *s, bool depth_only)
 {
     rtarget *r;
@@ -2405,6 +2439,7 @@ static rtarget *target_for_surface_as(const gvr_surface *s, bool depth_only)
             gvr_xtex_format_name((s->format_word >> 8) & 0xFF),
             depth_only ? ", depth only: a shadow map" : "", r->pw, r->ph);
     ntargets++;
+    targets_log("video memory");
     return r;
 }
 
@@ -2958,6 +2993,7 @@ static void apply_quality(void)
     warm_pipelines();
     SDL_Log("gfx: rendering at %gx (%dx%d), %d sample%s", (double)rscale, sc(frame_w), sc(frame_h),
             nsamples, nsamples > 1 ? "s" : "");
+    targets_log("video memory");
 }
 
 static bool init_present(void)
