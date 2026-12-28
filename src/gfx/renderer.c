@@ -5686,6 +5686,32 @@ static Uint32 pre_sw, pre_sh;
 
 static SDL_GPUTexture *lsfg_target(Uint32 *w, Uint32 *h);
 
+/* Android: the size of the picture the window gave us beside the window's
+ * own, logged when either changes. Hiding the system bars resizes the window
+ * at startup; a picture left at the old size is stretched (patches/SDL/0005).
+ * GVR_LOG_WINDOW does the same elsewhere. */
+static void log_window_size(Uint32 sw, Uint32 sh)
+{
+    static Uint32 last[4];
+    Uint32 now[4] = { sw, sh, 0, 0 };
+    int ww = 0, wh = 0;
+#ifndef __ANDROID__
+    static int on = -1;
+    if (on < 0)
+        on = getenv("GVR_LOG_WINDOW") != NULL;
+    if (!on)
+        return;
+#endif
+    SDL_GetWindowSizeInPixels(window, &ww, &wh);
+    now[2] = (Uint32)ww;
+    now[3] = (Uint32)wh;
+    if (memcmp(now, last, sizeof now) == 0)
+        return;
+    memcpy(last, now, sizeof last);
+    SDL_Log("gfx: swapchain %ux%u, window %dx%d%s", sw, sh, ww, wh,
+            sw == now[2] && sh == now[3] ? "" : " (they differ)");
+}
+
 static void present_to_window(SDL_GPUCommandBuffer *cmd)
 {
     const gvr_settings *st = gvr_settings_get();
@@ -5732,6 +5758,8 @@ static void present_to_window(SDL_GPUCommandBuffer *cmd)
     {   /* Blocks while the GPU still has the frames in flight: GPU-bound time. */
         Uint64 t0 = SDL_GetTicksNS();
         bool ok = pre_swap || ls_draw ? true : SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window, &swap, &sw, &sh);
+        if (ok && swap)
+            log_window_size(sw, sh);
         if (ls_draw)
             swap = lsfg_target(&sw, &sh);
         if (pre_swap) {
@@ -5938,6 +5966,8 @@ static int lsfg_show(uint32_t generated)
         t0 = SDL_GetTicksNS();
         if (!SDL_WaitAndAcquireGPUSwapchainTexture(c, window, &swap, &sw, &sh))
             swap = NULL;
+        if (swap)
+            log_window_size(sw, sh);
         swap_wait_ns += SDL_GetTicksNS() - t0;
         main_wait_ns += SDL_GetTicksNS() - t0;
         if (swap)
@@ -7989,6 +8019,8 @@ static void draw_frame_main(frame_data *f, frame_data *prev, float t)
             Uint64 t0 = SDL_GetTicksNS();
             if (!SDL_WaitAndAcquireGPUSwapchainTexture(cmd, window, &pre_swap, &pre_sw, &pre_sh))
                 pre_swap = NULL;
+            if (pre_swap)
+                log_window_size(pre_sw, pre_sh);
             swap_wait_ns += SDL_GetTicksNS() - t0;
             main_wait_ns += SDL_GetTicksNS() - t0;
         }

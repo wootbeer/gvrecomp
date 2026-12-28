@@ -13,6 +13,10 @@
 - **Very quick taps are no longer lost.** A key, mouse button or
   controller button pressed and let go within one frame of the game could
   be missed. Now every tap counts, once.
+- **Android: a stretched picture with black bars at the sides.** This
+  could happen if the system bars went away at just the wrong moment
+  while the game was starting. (Seen in another of our ports, not in
+  this one.)
 
 ## v0.1.5 (alpha)
 
