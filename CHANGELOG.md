@@ -17,6 +17,12 @@
   could happen if the system bars went away at just the wrong moment
   while the game was starting. (Seen in another of our ports, not in
   this one.)
+- **Less video memory used in long sessions.** The game makes new
+  pictures for its effects (such as the boost's heat haze) from level to
+  level, and each one kept all of its memory until you quit. At high
+  resolution with anti-aliasing that could fill the graphics card. Now
+  most of it is given back a few seconds after a picture stops being
+  used.
 
 ## v0.1.5 (alpha)
 

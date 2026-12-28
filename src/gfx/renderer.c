@@ -2175,7 +2175,8 @@ typedef struct rtarget {
     uint32_t data;            /* guest data address, 0x80000000 masked off */
     uint32_t w, h;            /* the game's size */
     uint32_t pw, ph;          /* ours: times rscale */
-    SDL_GPUTexture *color, *depth, *ms;
+    SDL_GPUTexture *color, *depth, *ms;     /* depth and ms: NULL until drawn to (target_buffers),
+                                               and again when no longer drawn to (targets_trim) */
     bool stale;
     bool depth_only;          /* a shadow map: keyed by its depth surface,
                                  single-sampled, depth readable by shaders */
@@ -2242,13 +2243,15 @@ static rtarget *find_target(uint32_t data, uint32_t w, uint32_t h)
     return NULL;
 }
 
-/* A target's textures at our size: the sampled color, depth, and with
- * multisampling the multisampled color (depth is multisampled then too). */
+/* A target's textures at our size: the sampled color (color NULL: it has
+ * that one), depth, and with multisampling the multisampled color (depth is
+ * multisampled then too). */
 static bool make_target_as(Uint32 w, Uint32 h, SDL_GPUTexture **color, SDL_GPUTexture **depth,
                            SDL_GPUTexture **ms, bool depth_only)
 {
     SDL_GPUTextureCreateInfo ti;
     int n = depth_only ? 1 : nsamples;
+    bool made;
 
     SDL_zero(ti);
     ti.type = SDL_GPU_TEXTURETYPE_2D;
@@ -2258,7 +2261,7 @@ static bool make_target_as(Uint32 w, Uint32 h, SDL_GPUTexture **color, SDL_GPUTe
     ti.height = h;
     ti.layer_count_or_depth = 1;
     ti.num_levels = 1;
-    *color = SDL_CreateGPUTexture(dev, &ti);
+    made = !color || (*color = SDL_CreateGPUTexture(dev, &ti)) != NULL;
     *ms = NULL;
     if (n > 1) {
         ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
@@ -2271,13 +2274,37 @@ static bool make_target_as(Uint32 w, Uint32 h, SDL_GPUTexture **color, SDL_GPUTe
         ti.usage |= SDL_GPU_TEXTUREUSAGE_SAMPLER;
     ti.sample_count = n > 1 ? sample_count : SDL_GPU_SAMPLECOUNT_1;
     *depth = SDL_CreateGPUTexture(dev, &ti);
-    if (*color && *depth && (n == 1 || *ms))
+    if (made && *depth && (n == 1 || *ms))
         return true;
-    SDL_ReleaseGPUTexture(dev, *color);
+    if (color) {
+        SDL_ReleaseGPUTexture(dev, *color);
+        *color = NULL;
+    }
     SDL_ReleaseGPUTexture(dev, *depth);
     SDL_ReleaseGPUTexture(dev, *ms);
-    *color = *depth = *ms = NULL;
+    *depth = *ms = NULL;
     return false;
+}
+
+/* A render target's textures when it is new: only its color, the rest when
+ * it is drawn to (target_buffers); a shadow map's depth is its picture. */
+static bool make_new_target(rtarget *r)
+{
+    SDL_GPUTextureCreateInfo ti;
+
+    if (r->depth_only)
+        return make_target_as(r->pw, r->ph, &r->color, &r->depth, &r->ms, true);
+    SDL_zero(ti);
+    ti.type = SDL_GPU_TEXTURETYPE_2D;
+    ti.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    ti.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET | SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    ti.width = r->pw;
+    ti.height = r->ph;
+    ti.layer_count_or_depth = 1;
+    ti.num_levels = 1;
+    r->color = SDL_CreateGPUTexture(dev, &ti);
+    r->depth = r->ms = NULL;
+    return r->color != NULL;
 }
 
 static bool make_target(Uint32 w, Uint32 h, SDL_GPUTexture **color, SDL_GPUTexture **depth,
@@ -2361,15 +2388,15 @@ static rtarget *target_of(const gvr_surface *s, const gvr_surface *z)
 }
 
 /* About how much video memory the frame, the render targets and the game's
- * textures take, for the log: none of them is given back while playing, and
- * the game puts its effects' pictures at other addresses from one stage to
- * the next. The textures are the game thread's, counted as they are now. */
+ * textures take, for the log. The textures are the game thread's, counted as
+ * they are now. */
 static void targets_log(const char *why)
 {
     const double mb = 1048576.0, z = depth_format == SDL_GPU_TEXTUREFORMAT_D24_UNORM_S8_UINT ? 4 : 8;
     double frame = (double)sc(frame_w) * sc(frame_h) *
                    (8 + (frame_alt ? 4 : 0) + z * nsamples + (frame_ms ? 4 * nsamples : 0));    /* and the output */
     double all = 0, tex = 0;
+    int full = 0;
     char sizes[400] = "";
     size_t n = 0;
 
@@ -2378,6 +2405,7 @@ static void targets_log(const char *why)
         double px = (double)t->pw * t->ph;
         int same = 0;
         bool first = true;
+        full += t->depth != NULL;
         all += px * (4 + (t->depth ? z * (t->ms ? nsamples : 1) : 0) + (t->ms ? 4 * nsamples : 0));
         for (int j = 0; j < ntargets; j++)
             if (targets[j].pw == t->pw && targets[j].ph == t->ph) {
@@ -2390,8 +2418,65 @@ static void targets_log(const char *why)
     for (int i = 0; i < ntextures; i++)
         tex += (double)textures[i].w * textures[i].h *
                (textures[i].bc == 1 ? 0.5 : textures[i].bc ? 1.0 : 4.0) * (4.0 / 3.0);
-    SDL_Log("gfx: %s: about %.0f MB in %d render targets (%s), %.0f MB for the frame, %.0f MB in %d textures",
-            why, all / mb, ntargets, sizes, frame / mb, tex / mb, ntextures);
+    SDL_Log("gfx: %s: about %.0f MB in %d render targets (%s), %d of them with depth, %.0f MB for the frame, %.0f MB in "
+            "%d textures", why, all / mb, ntargets, sizes, full, frame / mb, tex / mb, ntextures);
+}
+
+/* Before a pass on r: its depth and samples, if it has none. The picture it
+ * has is drawn into the samples by the pass (stale); the depth is at the
+ * far end and the stencil 0, as after a clear. */
+static bool target_buffers(SDL_GPUCommandBuffer *cmd, rtarget *r)
+{
+    SDL_GPUColorTargetInfo ct;
+    SDL_GPUDepthStencilTargetInfo dt;
+
+    if (r->depth)
+        return true;
+    if (!make_target_as(r->pw, r->ph, NULL, &r->depth, &r->ms, false)) {
+        static bool told;
+        if (!told)
+            SDL_Log("gfx: no memory to draw to a %ux%u render target (%s)", r->pw, r->ph, SDL_GetError());
+        told = true;
+        return false;
+    }
+    SDL_zero(ct);
+    ct.texture = r->ms;
+    ct.load_op = SDL_GPU_LOADOP_CLEAR;
+    ct.store_op = SDL_GPU_STOREOP_STORE;
+    ct.clear_color.a = 1.0f;
+    SDL_zero(dt);
+    dt.texture = r->depth;
+    dt.load_op = dt.stencil_load_op = SDL_GPU_LOADOP_CLEAR;
+    dt.store_op = dt.stencil_store_op = SDL_GPU_STOREOP_STORE;
+    dt.clear_depth = depth_rev ? 0.0f : 1.0f;
+    SDL_EndGPURenderPass(SDL_BeginGPURenderPass(cmd, &ct, r->ms ? 1 : 0, &dt));
+    r->stale = r->ms != NULL;
+    targets_log("video memory, a target drawn to");
+    return true;
+}
+
+/* The game puts its effects' pictures (the dash's heat haze, 512x384) at
+ * another address from one stage to the next, and each target kept its depth
+ * and samples to the end: 675 MB for one of those at 6x with 8x MSAA. Those
+ * not drawn to for a while give them back and keep their picture; a shadow
+ * map's depth is its picture. (Orta Recomp's fix.) */
+#define TARGET_IDLE 300     /* pictures (replay_frames) */
+static void targets_trim(void)
+{
+    int n = 0;
+
+    for (int i = 0; i < ntargets; i++) {
+        rtarget *r = &targets[i];
+        if (r->depth_only || !r->depth || replay_frames - r->drawn_cur < TARGET_IDLE)
+            continue;
+        SDL_ReleaseGPUTexture(dev, r->depth);
+        SDL_ReleaseGPUTexture(dev, r->ms);
+        r->depth = r->ms = NULL;
+        r->stale = false;
+        n++;
+    }
+    if (n)
+        targets_log("video memory, targets no longer drawn to");
 }
 
 static rtarget *target_for_surface_as(const gvr_surface *s, bool depth_only)
@@ -2430,7 +2515,7 @@ static rtarget *target_for_surface_as(const gvr_surface *s, bool depth_only)
     r->pw = target_px(r->w, depth_only);
     r->ph = target_px(r->h, depth_only);
     r->depth_only = depth_only;
-    if (!make_target_as(r->pw, r->ph, &r->color, &r->depth, &r->ms, depth_only)) {
+    if (!make_new_target(r)) {
         SDL_Log("gfx: cannot create a %ux%u render target (%s)", r->pw, r->ph, SDL_GetError());
         return NULL;
     }
@@ -2960,6 +3045,16 @@ static void apply_quality(void)
     SDL_ReleaseGPUTexture(dev, frame_depth);
     SDL_ReleaseGPUTexture(dev, frame_ms);
     SDL_ReleaseGPUTexture(dev, output);
+    if (frame_alt)
+        SDL_ReleaseGPUTexture(dev, frame_alt);
+    frame_alt = NULL;
+    for (int i = 0; i < ntargets; i++) {
+        SDL_ReleaseGPUTexture(dev, targets[i].color);
+        SDL_ReleaseGPUTexture(dev, targets[i].depth);
+        SDL_ReleaseGPUTexture(dev, targets[i].ms);
+        targets[i].color = targets[i].depth = targets[i].ms = NULL;
+    }
+    SDL_WaitForGPUIdle(dev);    /* gone now, before the new ones are made: never both at once */
     if (!make_target((Uint32)sc(frame_w), (Uint32)sc(frame_h), &frame_color, &frame_depth,
                      &frame_ms)) {
         SDL_Log("gfx: cannot render at %gx with %d samples (%s); back to 1x, no anti-aliasing",
@@ -2976,13 +3071,10 @@ static void apply_quality(void)
      * draws still find them as targets, not as textures in guest memory. */
     for (int i = 0; i < ntargets; i++) {
         rtarget *r = &targets[i];
-        SDL_ReleaseGPUTexture(dev, r->color);
-        SDL_ReleaseGPUTexture(dev, r->depth);
-        SDL_ReleaseGPUTexture(dev, r->ms);
         r->pw = target_px(r->w, r->depth_only);
         r->ph = target_px(r->h, r->depth_only);
         r->stale = false;
-        if (!make_target_as(r->pw, r->ph, &r->color, &r->depth, &r->ms, r->depth_only)) {
+        if (!make_new_target(r)) {
             targets[i--] = targets[--ntargets];
             continue;
         }
@@ -4777,8 +4869,10 @@ static void replay(SDL_GPUCommandBuffer *cmd)
         prof_cut(&cmd, 5);
     }
     cur_target = NULL;
-    if (!replay_again)      /* target_redrawn counts pictures */
+    if (!replay_again) {    /* target_redrawn and targets_trim count pictures */
         replay_frames++;
+        targets_trim();
+    }
     bg_collect();
     vkcache_maybe_save();
     if (bloom)
@@ -4825,6 +4919,8 @@ static void replay(SDL_GPUCommandBuffer *cmd)
             }
             pass = NULL;
             cur_target = target_of(&c->surf, &c->surf2);
+            if (cur_target && !target_buffers(cmd, cur_target))
+                cur_target = NULL;
             target_drawn(cur_target);
             continue;
         }
