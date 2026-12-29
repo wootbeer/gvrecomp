@@ -32,10 +32,13 @@ enum {
  * (GVR_PAD_AXIS + SDL_GamepadAxis), or none (-1). */
 #define GVR_PAD_AXIS 100
 
+/* The mouse wheel, as two more mouse buttons after SDL's five. */
+enum { GVR_WHEEL_UP = SDL_BUTTON_X2 + 1, GVR_WHEEL_DOWN };
+
 typedef struct gvr_binding {
     SDL_Scancode key;       /* SDL_SCANCODE_UNKNOWN: none */
     int          pad;
-    int          mouse;     /* SDL_BUTTON_LEFT..X2, 0: none */
+    int          mouse;     /* SDL_BUTTON_LEFT..X2, GVR_WHEEL_UP/DOWN, 0: none */
 } gvr_binding;
 
 gvr_binding *gvr_input_bindings(void);          /* GVR_IN_ALL of them */
@@ -59,11 +62,29 @@ void gvr_mouse_take(float *dx, float *dy);
 /* Whether the game has the mouse (held in the window): mouse buttons play
  * the game only then, so the click that takes the mouse back does not. */
 void gvr_mouse_set_captured(bool on);
-SDL_MouseButtonFlags gvr_mouse_buttons(void);    /* none while not captured */
+SDL_MouseButtonFlags gvr_mouse_buttons(void);    /* none while not captured; the wheel's too */
+/* The wheel turned (renderer.c, from its events; up is positive): each
+ * notch is one short press of GVR_WHEEL_UP or GVR_WHEEL_DOWN. */
+void gvr_mouse_wheel(const SDL_MouseWheelEvent *ev);
+float gvr_mouse_wheel_y(const SDL_MouseWheelEvent *ev);     /* up positive, natural scrolling undone */
 
 /* Settings file lines (config.c): key_<button>=<key name>,
  * pad_<button>=<controller input name>. */
 bool gvr_input_load_line(const char *name, const char *value);
 size_t gvr_input_save(char *out, size_t cap);
+
+/* Quick taps. The game looks at what is held once a frame, so a press let
+ * go again before that look was lost. Each press is noted and counts for
+ * one of the game's frames, held or not.
+ * gvr_taps_event: SDL's event watch, called as SDL's own held state changes
+ *   (from whichever thread pumped), not when the event is handled: later,
+ *   a press already read as held could count again.
+ * gvr_taps_frame: before each read, with the game's frame number; reads in
+ *   one frame see the same taps.
+ * gvr_taps_clear: the options opened, or the window lost the focus. */
+bool SDLCALL gvr_taps_event(void *unused, SDL_Event *ev);
+void gvr_taps_frame(uint64_t frame);
+void gvr_taps_clear(void);
+bool gvr_key_pressed(SDL_Scancode key);         /* held or tapped (never SDL_SCANCODE_UNKNOWN) */
 
 #endif

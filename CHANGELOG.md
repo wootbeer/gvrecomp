@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.1.6 (alpha)
+
+### Added
+
+- **Mouse wheel** (GitHub issue 6). Wheel up and wheel down can each be
+  set to a button in F1, Controls, such as changing weapons. Each notch
+  is one press. Nothing is on the wheel until you set it.
+
+### Fixed
+
+- **Very quick taps are no longer lost.** A key, mouse button or
+  controller button pressed and let go within one frame of the game could
+  be missed. Now every tap counts, once.
+- **Android: a stretched picture with black bars at the sides.** This
+  could happen if the system bars went away at just the wrong moment
+  while the game was starting. (Seen in another of our ports, not in
+  this one.)
+- **Less video memory used in long sessions.** The game makes new
+  pictures for its effects (such as the boost's heat haze) from level to
+  level, and each one kept all of its memory until you quit. At high
+  resolution with anti-aliasing that could fill the graphics card. Now
+  most of it is given back a few seconds after a picture stops being
+  used.
+
 ## v0.1.5 (alpha)
 
 ### Added

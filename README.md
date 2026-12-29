@@ -42,7 +42,8 @@ Android has been tried on one device (a Retroid Pocket 6).
   deep bass, as on the Xbox) or mono, and a master volume.
 - **Controls:** controllers with vibration (and its strength), keyboard
   and mouse (the mouse aims; left click shoots, right click boosts), every
-  button rebindable for keyboard, mouse and controller, inverted aiming
+  button rebindable for keyboard, mouse (side buttons and the wheel too)
+  and controller, inverted aiming
   (Invert Y), and the aim can stay where you leave it instead of springing
   back (Look spring). Extra buttons for the special attack and a 180 turn,
   and an option to put boost on the bumpers.
