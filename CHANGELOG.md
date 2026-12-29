@@ -1,6 +1,6 @@
 # Changelog
 
-## Next version (not released yet)
+## v0.1.6 (alpha)
 
 ### Added
 
