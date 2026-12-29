@@ -573,6 +573,10 @@ default.xbe's (the only one recognised).
   blue and dv in green as two's complement bytes around 0, red a
   constant 0x84; the bump matrix is a rotation of magnitude 8 that turns
   each frame.
+- The first frame of that shot has no water: the game draws the reflection
+  into the 64x64 target but sends the water quad (from 0x001568AF) only
+  from the next frame on. Seen with every shader ready, so it is not a
+  draw of ours left out; not compared with an Xbox.
 - The pool's water quad maps the 64x64 target in texel coordinates the
   game computes from the reflection pass's own projection (-45..109 both
   ways at 4:3). With that projection squeezed for widescreen, u became
